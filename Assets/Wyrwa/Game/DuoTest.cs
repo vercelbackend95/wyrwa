@@ -46,11 +46,11 @@ namespace Wyrwa
 
             // Close together: each pad moves only its own hero
             Put(g, 0, 53, 34); Put(g, 2, 60, 34); Put(g, 1, 66, 36); Put(g, 3, 10, 47); Free(); yield return new WaitForSeconds(2.2f); yield return Shot("4_close"); float x0 = g.players[0].pos.x, x2 = g.players[2].pos.x; Hold(0, Vector2.left, default); yield return new WaitForSeconds(.35f); Want(g.players[0].pos.x < x0 - 1 && Mathf.Abs(g.players[2].pos.x - x2) < .5f, "the left stick of pad 1 moves only player 1");
-            x0 = g.players[0].pos.x; Free(); yield return new WaitForSeconds(.3f); Hold(1, default, new Vector2(.7f, .7f), GamepadButton.RightShoulder); int fired = 0; float e = Time.time + .5f; while (Time.time < e) { foreach (var r in g.rockets) if (r.owner == 2) fired++; foreach (var r in g.spears) if (r.owner == 2) fired++; yield return null; } Want(fired > 0 && Mathf.Abs(g.players[2].aim - .785f) < .1f && Mathf.Abs(g.players[0].aim - .785f) > .3f, "pad 2 aims and shoots for player 2"); Free();
+            x0 = g.players[0].pos.x; Free(); yield return new WaitForSeconds(.3f); Hold(1, default, new Vector2(.7f, .7f), GamepadButton.RightShoulder); int fired = 0; float e = Time.time + .5f; while (Time.time < e) { if (g.players[2].fireCd > 0) fired++; yield return null; } Want(fired > 0 && Mathf.Abs(g.players[2].aim - .785f) < .1f && Mathf.Abs(g.players[0].aim - .785f) > .3f, "pad 2 aims and shoots for player 2"); Free();
             Hold(0, default, Vector2.right, GamepadButton.West); yield return new WaitForSeconds(.5f); Want(g.players[0].cd1 > 0 && g.players[2].cd1 <= 0, "X breathes fire for player 1 only"); yield return Shot("5_fire"); Free();
 
             // Far apart on two levels, then too far
-            Put(g, 0, 38, 47); Put(g, 2, 74, 34); yield return new WaitForSeconds(1.2f); Want(Seen(0, .02f) && Seen(2, .02f), "far apart: both in one picture"); yield return Shot("6_far");
+            if (g.mode.Flags) { Put(g, 0, 38, 42); Put(g, 2, 70, 28.2f); } else { Put(g, 0, 38, 47); Put(g, 2, 74, 34); } yield return new WaitForSeconds(1.2f); Want(Seen(0, .02f) && Seen(2, .02f), "far apart: both in one picture"); yield return Shot("6_far");
             Put(g, 0, 10, 47); Put(g, 2, 53, 34); yield return new WaitForSeconds(.5f); Put(g, 2, 66, 36); Hold(1, Vector2.right, default); e = Time.time + 1; while (Time.time < e && g.duo.leaver < 0) yield return null; yield return new WaitForSeconds(.8f); Want(g.duo.leaver == 2 && Seen(0), "whoever runs off leaves the picture, the other one stays in it"); yield return Shot("7_too_far"); yield return new WaitForSeconds(2); Free(); Want(g.duo.hops == 1 && (g.players[0].pos - g.players[2].pos).Len < 20, "and is brought back"); yield return new WaitForSeconds(.5f); yield return Shot("8_back");
 
             // A bot is carried along both cards and the clock: its name must stay readable everywhere
@@ -63,7 +63,7 @@ namespace Wyrwa
             Want(covered == 0, $"names are never under the skill buttons ({spots} places)"); Debug.Log($"DUOTEST fps {frames / (Time.realtimeSinceStartup - from):0}, worst frame {slow * 1000:0} ms, pictures included"); Put(g, 1, 66, 36);
 
             // Dead, silenced, a rare weapon
-            Put(g, 0, 53, 34); Put(g, 2, 58, 34); yield return new WaitForSeconds(1.5f); g.players[0].silence = 5; g.players[0].weapon = 3; g.players[0].shots = 5; g.players[0].hp = 35; g.players[2].shield = 0; g.Damage(2, 1, 500, new V2(4, 6), Cause.Rocket); yield return new WaitForSeconds(.5f); yield return Shot("9_down"); yield return new WaitForSeconds(3); Want(g.players[2].alive && Seen(2) && Seen(0), "comes back to life inside the picture");
+            Put(g, 0, 53, 34); Put(g, 2, 58, 34); yield return new WaitForSeconds(1.5f); g.players[0].silence = 5; g.players[0].weapon = 3; g.players[0].shots = 5; g.players[0].hp = 35; g.players[2].shield = 0; g.Damage(2, 1, 500, new V2(4, 6), Cause.Rocket); yield return new WaitForSeconds(.5f); yield return Shot("9_down"); yield return new WaitForSeconds(g.mode.Flags ? Tune.FlagRespawn : 3); Want(g.players[2].alive && Seen(2) && Seen(0), "comes back to life inside the picture");
 
             // A pad is switched off in the middle of the match
             InputSystem.RemoveDevice(pad[1]); yield return null; yield return null; yield return new WaitForSeconds(.4f); Want(ui.Paused, "a lost pad pauses the match"); yield return Shot("10_lost"); uint tick = g.tick; yield return new WaitForSeconds(.3f); Want(g.tick == tick, "nothing happens meanwhile");

@@ -9,7 +9,7 @@ namespace Wyrwa
     /// on everyone's own screen friends are blue and opponents red. Add it to the match display right after the layer with
     /// the name tags: it updates itself, disappears with the display, and keeps clear of everything added after it.
     /// </summary>
-    public sealed class AllyArrows : VisualElement
+    public sealed partial class AllyArrows : VisualElement
     {
         public static readonly Color Friend = new Color32(0x6C, 0xC4, 0xF2, 255), Foe = new Color32(0xFF, 0x4A, 0x45, 255);
         const float Margin = 48, Radius = 32, Beside = 60, Gap = 12;          // in panel units, the screen is 900 high
@@ -46,10 +46,12 @@ namespace Wyrwa
         readonly Camera cam; readonly Session s; readonly AllySight sight = new AllySight(); readonly Pointer[] friends = new Pointer[Tune.MaxPlayers], foes = new Pointer[Tune.MaxPlayers];
         readonly List<Rect> blocks = new List<Rect>(); readonly List<Vector2> taken = new List<Vector2>(); Rect area; float scan;
 
-        public AllyArrows(VisualElement hud, Camera cam, Session s)
+        /// <param name="flags">Point at the flags too, see AllyArrows.Flags.cs.</param>
+        /// <param name="people">False: only at the flags. Two people at one screen have pointers of their own.</param>
+        public AllyArrows(VisualElement hud, Camera cam, Session s, bool flags = false, bool people = true)
         {
-            this.cam = cam; this.s = s; pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = style.right = style.top = style.bottom = 0;
-            for (int i = 0; i < foes.Length; i++) Add(foes[i] = new Pointer(true)); for (int i = 0; i < friends.Length; i++) Add(friends[i] = new Pointer(false));
+            this.cam = cam; this.s = s; this.flags = flags; this.people = people; pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = style.right = style.top = style.bottom = 0;
+            for (int i = 0; i < foes.Length; i++) Add(foes[i] = new Pointer(true)); for (int i = 0; i < friends.Length; i++) Add(friends[i] = new Pointer(false)); MakePins();
             hud.Add(this); schedule.Execute(() => Tick(Time.deltaTime)).Every(0);
         }
         /// <summary>For tests: how many blue and red pointers are on screen.</summary>
@@ -60,12 +62,12 @@ namespace Wyrwa
         void Tick(float dt)
         {
             if (!(layout.width > 1) || cam == null) return; bool live = s.phase == Phase.DropIn || s.phase == Phase.Playing;
-            if (!live || s.me < 0) { sight.marks.Clear(); foreach (var p in friends) p.Hide(); foreach (var p in foes) p.Hide(); return; }
-            sight.Update(s.terrain, s.real, s.me, dt, s.players); if ((scan -= dt) <= 0) { scan = .2f; Scan(); } taken.Clear(); byte team = s.players[s.me].team;
+            if (!live || s.me < 0) { sight.marks.Clear(); HidePins(); foreach (var p in friends) p.Hide(); foreach (var p in foes) p.Hide(); return; }
+            if ((scan -= dt) <= 0) { scan = .2f; Scan(); } taken.Clear(); Pins_(dt); if (!people) return; sight.Update(s.terrain, s.real, s.me, dt, s.players); byte team = s.players[s.me].team;
             for (int i = 0; i < friends.Length; i++)
             {
                 var p = s.players[i]; var f = friends[i]; if (i == s.me || !p.used || !p.alive || p.team != team) { f.Hide(); continue; }
-                var body = At(p.pos, 1); var head = At(p.pos, 3) + new Vector2(0, -Radius + 4); float edge = f.onHead ? -14 : 14;
+                var body = At(p.pos, 1); var head = At(p.pos, 3) + new Vector2(0, -Radius + 4); float edge = f.onHead ? -14 : 14; if (flags && p.flag) head.y -= Beside + 4;      // the flag has the place right over his head
                 f.onHead = body.x > area.xMin + edge && body.x < area.xMax - edge && body.y > area.yMin + edge && body.y < area.yMax - edge && Free(head, 0);
                 var at = f.onHead ? head : Edge(body); taken.Add(at); f.Show(at, f.onHead ? at + new Vector2(0, 50) : body, dt);
             }

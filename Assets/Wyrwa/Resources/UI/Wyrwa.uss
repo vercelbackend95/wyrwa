@@ -81,7 +81,6 @@ Label { margin: 0; padding: 0; }
 .menu .square { margin-right: -10px; }
 .level-head { position: absolute; left: 0; top: 0; flex-direction: row; align-items: center; }
 .level-head .h1 { font-size: 32px; margin: 0 0 6px 4px; }
-.levels { position: absolute; left: 0; top: 54px; flex-direction: row; }
 .level { width: 114px; height: 82px; margin: 0 -11px 0 0; padding: 0; border-width: 0; background-color: rgba(0,0,0,0); background-image: resource("UI/poziom"); align-items: center; justify-content: center; transition-property: translate; transition-duration: 80ms; }
 .level Label { font-size: 24px; margin-bottom: -1px; text-shadow: 0 2px 0 rgb(11,14,14); }
 .level .row { height: 18px; margin-bottom: 4px; }
@@ -91,7 +90,31 @@ Label { margin: 0; padding: 0; }
 .level.on .pic { -unity-background-image-tint-color: rgb(240,201,135); }
 .level:active { translate: 0 3px; }
 .level:hover Label, .level:focus Label { color: rgb(255,236,196); }
-.choices .btn.start { position: absolute; left: 0; right: 0; top: 126px; }
+
+/* which map: big cards before a match, a small one in the rooms */
+.choose-head { margin: -8px 0 4px -14px; }
+.choose-head .h1 { margin: 0 0 4px 4px; }
+.map { flex-grow: 1; flex-basis: 0; height: 164px; margin: 0; padding: 0; border-width: 3px; border-radius: 0; border-color: rgb(60,71,72); background-color: rgb(15,20,21); }
+.map.next { margin-left: 12px; }
+.map-pic { position: absolute; left: 0; right: 0; top: 0; bottom: 0; -unity-background-scale-mode: scale-and-crop; -unity-background-image-tint-color: rgb(140,140,140); }
+.map-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 10px 3px 10px; background-color: rgba(15,20,21,0.86); -unity-text-align: middle-left; }
+.map-name .g { font-size: 25px; margin-bottom: -4px; color: rgb(200,197,180); text-shadow: 0 2px 0 rgb(11,14,14); }
+.map-name .small { color: rgb(200,197,180); }
+.map:hover .map-pic, .map.on .map-pic, .map-small .map-pic { -unity-background-image-tint-color: rgb(255,255,255); }
+.map.on { border-color: rgb(240,201,135); }
+.map:focus { border-color: rgb(255,246,226); }
+.map.on .g, .map:hover .g { color: rgb(255,236,196); }
+.map.on .small { color: rgb(240,201,135); }
+.map:active { translate: 0 2px; }
+.map-goal { font-size: 16px; margin: 6px 0 2px 2px; }
+.choose-foot { margin: 0 -12px -12px -4px; }
+.choose-foot .btn.grow { flex-grow: 1; }
+.choose-bots { font-size: 22px; margin-right: 2px; text-shadow: 0 2px 0 rgb(11,14,14); }
+.map-small { width: 168px; height: 50px; margin: 0 0 0 12px; padding: 0; flex-shrink: 0; border-width: 2px; border-radius: 0; border-color: rgb(60,71,72); background-color: rgb(15,20,21); }
+.map-small:hover, .map-small:focus { border-color: rgb(240,201,135); }
+.map-small .map-name { top: 0; padding: 2px 8px; background-color: rgba(15,20,21,0.5); }
+.map-small .g { font-size: 19px; margin-bottom: -3px; color: rgb(234,223,200); }
+.map-hint { position: absolute; right: 7px; bottom: 3px; }
 .hero { position: absolute; -unity-background-scale-mode: scale-to-fit; }
 .menu-hero { right: 20px; bottom: -32px; width: 360px; height: 450px; scale: -1 1; -unity-background-image-tint-color: rgb(236,230,224); }
 .leave { position: absolute; right: -10px; top: 4px; }
@@ -174,12 +197,24 @@ Label { margin: 0; padding: 0; }
 .wing Label { position: absolute; left: 0; right: 0; top: 3px; bottom: 0; font-size: 27px; -unity-text-align: middle-center; }
 .clock { position: absolute; left: 52px; top: -2px; width: 116px; height: 66px; background-image: resource("UI/wynik"); font-size: 27px; -unity-text-align: middle-center; padding-bottom: 4px; text-shadow: 0 2px 0 rgb(11,14,14); }
 .clock.late { color: rgb(255,170,110); }
+.bone-t { color: rgb(234,223,200); }
 .strip { background-color: rgba(15,20,21,0.9); padding: 2px 9px; }
 .under { position: absolute; top: 62px; left: 0; right: 0; align-items: center; }
 .goal { transition-property: opacity; transition-duration: 400ms; font-size: 14px; margin-top: 2px; }
 .gone { opacity: 0; }
 .curse { width: 244px; height: 54px; background-image: resource("UI/belka_doom"); flex-direction: row; align-items: center; justify-content: center; padding: 0 22px 2px 0; font-size: 20px; color: rgb(205,166,255); }
 .curse .pic { width: 24px; height: 24px; margin-right: 8px; -unity-background-image-tint-color: rgb(205,166,255); }
+/* capture the flag: both flags beside the score, news under the clock, and what a carrier has to do */
+.chip { position: absolute; top: 12px; width: 40px; height: 35px; align-items: center; justify-content: center; }
+.chip.l { left: -34px; }
+.chip.r { right: -34px; }
+.chip .pic { width: 23px; height: 23px; }
+.chip-word { position: absolute; top: 50px; font-size: 14px; padding: 0 5px 1px 5px; background-color: rgba(15,20,21,0.9); }
+.chip-word.l { left: -34px; }
+.chip-word.r { right: -34px; }
+.news { height: 48px; margin: 2px 0 -8px 0; padding: 0 26px 2px 20px; flex-direction: row; align-items: center; font-size: 19px; background-image: resource("UI/belka"); -unity-slice-left: 60; -unity-slice-right: 60; -unity-slice-top: 0; -unity-slice-bottom: 0; -unity-slice-scale: 0.3333px; }
+.news .pic { width: 19px; height: 19px; margin-right: 8px; }
+.order { font-size: 16px; margin-top: 4px; color: rgb(240,201,135); }
 .haunt { background-image: resource("UI/winieta_doom"); -unity-background-scale-mode: stretch-to-fill; }
 .feed { position: absolute; right: -10px; top: 8px; align-items: flex-end; }
 .kill { flex-direction: row; align-items: center; justify-content: center; height: 48px; margin-bottom: -18px; padding: 0 22px 2px 22px; font-size: 17px; background-image: resource("UI/belka"); -unity-slice-left: 60; -unity-slice-right: 60; -unity-slice-top: 0; -unity-slice-bottom: 0; -unity-slice-scale: 0.3333px; transition-property: opacity, translate; transition-duration: 220ms; transition-timing-function: ease-out-circ; }

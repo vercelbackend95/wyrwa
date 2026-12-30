@@ -5,7 +5,7 @@ namespace Wyrwa
 {
     /// <summary>
     /// A map: starting terrain plus the things modes need. The left half is authored and mirrored, so both teams
-    /// get the same ground. Flag bases and zones are already here for capture the flag later.
+    /// get the same ground.
     /// </summary>
     public sealed class MapData
     {
@@ -18,14 +18,23 @@ namespace Wyrwa
         public readonly List<float[]> bridges = new List<float[]>();     // rope rails: x0, y0, x1, y1, sag
         public readonly List<float[]> piers = new List<float[]>();       // stone shafts that carry the upper levels: x, bottom, top, depth
         public readonly List<float[]> chains = new List<float[]>();      // x, bottom, top
-        public V2[] flagBase = new V2[2];
+        public V2[] flagBase = new V2[2];                        // feet of the flag stand, one per team
+        /// <summary>Where the team on the left comes in when the mode wants everybody at home: x0, y0, x1, y1. Null: anywhere. The other team's is the mirror image.</summary>
+        public float[] home;
+        /// <summary>Points in the middle of the map, one on every way across. Bots pick one, mostly from the first three, so that they do not all come the same way.</summary>
+        public readonly List<V2> ways = new List<V2>();
         public byte[] hull;                                      // back wall mask, one value per terrain node
+        public byte[] keep;                                      // back wall made of masonry: rooms and yards of a castle, with holes for windows. Null on a map without one
+        public readonly List<float[]> windows = new List<float[]>();     // holes in it, left half only: x, sill, width, height
         public byte[] moss;                                      // where the original surface was, for grass
+        /// <summary>Its number in Arenas.All, so that the screen can dress it.</summary>
+        public int arena;
+        public readonly List<float[]> banners = new List<float[]>();     // cloth in the colours of a team, left half only: x, top, length, width, depth
         public static readonly float[] LevelY = { 5, 17, 33, 44, 55 };
     }
 
     /// <summary>Map 1, "Kopalnia Zmierzch": bridges on top, a contested surface in the middle, tunnels and vaults below.</summary>
-    public static class MapBuilder
+    public static partial class MapBuilder
     {
         const int NX = Terrain.NX, NY = Terrain.NY; const float C = Terrain.Cell;
 

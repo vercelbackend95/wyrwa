@@ -21,7 +21,7 @@ namespace Wyrwa
         public const float Darkness = 1f;
 
         sealed class Lamp { public Light l; public float power, seed, flicker, fade, near; public bool dead, yields; }      // yields: gives way to torches when there are more lamps than MaxLamps
-        readonly List<Lamp> lamps = new List<Lamp>(); Light[] ember; Light breath; readonly float[] emberFade = new float[Tune.MaxPlayers]; float breathFade; SkyLight daylight; static Volume deepVolume; float depth;
+        readonly List<Lamp> lamps = new List<Lamp>(); Light[] ember; Light breath; readonly float[] emberFade = new float[Tune.MaxPlayers]; float breathFade; SkyLight daylight; static Volume deepVolume; static Light theSun; float depth;
 
         static Color Hex(int h) => new Color((h >> 16 & 255) / 255f, (h >> 8 & 255) / 255f, (h & 255) / 255f);
 
@@ -30,7 +30,7 @@ namespace Wyrwa
             Shader.SetGlobalTexture("_SkyMap", Texture2D.whiteTexture); Shader.SetGlobalFloat("_Darkness", Darkness);
             var g = new GameObject("Camera"); var c = g.AddComponent<Camera>(); c.fieldOfView = Fov; c.nearClipPlane = 3; c.farClipPlane = 320; c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Hex(0x0B1518); g.AddComponent<AudioListener>(); var d = g.AddComponent<UniversalAdditionalCameraData>(); d.renderPostProcessing = true; d.renderShadows = true; d.dithering = true; d.antialiasing = AntialiasingMode.FastApproximateAntialiasing;      // also moves the shrinking of the large picture (Sharpness.cs) behind the tone curve; before it, bright edges keep their stairs
             // Late sun from the upper left. Its slope across the map must match SkyLight.sun.
-            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.transform.rotation = Quaternion.Euler(46, 38, 0); sun.color = Hex(0xFFC98A); sun.intensity = 4.2f; sun.shadows = LightShadows.Soft; sun.shadowStrength = .88f; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
+            var sun = theSun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.transform.rotation = Quaternion.Euler(46, 38, 0); sun.color = Hex(0xFFC98A); sun.intensity = 4.2f; sun.shadows = LightShadows.Soft; sun.shadowStrength = .88f; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
             var top = Profile("Post surface", 0); Grade(top, .30f, 12, 6, new Color(1, .985f, .96f), .24f, .50f, .95f);
             Split(top, new Vector4(.96f, 1.0f, 1.06f, 0), new Vector4(1.05f, 1.0f, .94f, 0)); top.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;
             var low = Profile("Post deep", 1); Grade(low, .52f + .6f * (1 - Darkness), 18, -10, new Color(.94f, 1, 1.0f), .40f, .62f, .90f); Split(low, new Vector4(.80f, 1.02f, 1.12f, 0), new Vector4(1.07f, .99f, .90f, 0)); return c;
@@ -45,7 +45,7 @@ namespace Wyrwa
 
         void Backdrop()
         {
-            var sky = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(sky.GetComponent<Collider>()); sky.name = "Sky"; sky.transform.SetParent(props, false); sky.transform.position = new Vector3(56, 50, 190); sky.transform.localScale = new Vector3(620, 420, 1); var sr = sky.GetComponent<Renderer>(); sr.sharedMaterial = new Material(Shader.Find("Wyrwa/Sky")); sr.shadowCastingMode = ShadowCastingMode.Off;
+            var sky = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(sky.GetComponent<Collider>()); sky.name = "Sky"; sky.transform.SetParent(props, false); sky.transform.position = new Vector3(56, 50, 190); sky.transform.localScale = new Vector3(620, 420, 1); var sr = sky.GetComponent<Renderer>(); sr.sharedMaterial = new Material(Shader.Find("Wyrwa/Sky")); look0.Sky(sr.sharedMaterial); sr.shadowCastingMode = ShadowCastingMode.Off;
 #pragma warning disable CS0162
             if (SceneryBehindMap) Scenery();
 #pragma warning restore CS0162
@@ -58,7 +58,7 @@ namespace Wyrwa
 
         void LightInit()
         {
-            Backdrop(); daylight = new SkyLight(s.terrain, s.map.hull); ember = new Light[MaxEmbers];
+            look0.Set(theSun); Backdrop(); daylight = new SkyLight(s.terrain, s.map.hull, s.map.keep); ember = new Light[MaxEmbers];
             for (int i = 0; i < ember.Length; i++) { var l = ember[i] = new GameObject("Ember " + i).AddComponent<Light>(); l.transform.SetParent(live, false); l.type = LightType.Point; l.color = Hex(0xFF8A45); l.shadows = LightShadows.None; l.enabled = false; }
             breath = new GameObject("Breath").AddComponent<Light>(); breath.transform.SetParent(live, false); breath.type = LightType.Point; breath.color = Hex(0xFF8430); breath.range = 13; breath.shadows = LightShadows.None; breath.enabled = false;
         }

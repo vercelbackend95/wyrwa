@@ -8,7 +8,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Wyrwa
 {
     /// <summary>Runs only with "-selftest folder": plays through every screen with no window and saves pictures.</summary>
-    public sealed class SelfTest : MonoBehaviour
+    public sealed partial class SelfTest : MonoBehaviour
     {
         public static Func<Session, PlayerInput> Drive; string dir; Camera cam; Ui ui; App app; RenderTexture a, b; int w = 1600, h = 900; int errors;
         static string Arg(string n) { var v = Environment.GetCommandLineArgs(); int i = Array.IndexOf(v, n); return i >= 0 && i + 1 < v.Length ? v[i + 1] : null; }
@@ -16,7 +16,7 @@ namespace Wyrwa
         {
             dir = Arg("-selftest"); if (dir == null) { Destroy(this); return; } this.app = app; this.cam = cam; this.ui = ui; if (Arg("-size") is string z) { var q = z.Split('x'); w = int.Parse(q[0]); h = int.Parse(q[1]); }
             Directory.CreateDirectory(dir); if (Arg("-plan") == "input") { AudioListener.volume = 0; Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception) errors++; }; StartCoroutine(RealInput()); return; } a = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; b = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.aspect = w / (float)h; ui.panel.targetTexture = b; ui.panel.clearColor = true; ui.panel.colorClearValue = Color.clear;
-            AudioListener.volume = 0; Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception) errors++; }; StartCoroutine(Arg("-plan") switch { "host" => Host(), "guest" => Guest(), "touch" => TouchRun(), "input" => RealInput(), "look" => LookRun(), _ => Main() });
+            AudioListener.volume = 0; Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception) errors++; }; StartCoroutine(Arg("-plan") switch { "host" => Host(), "guest" => Guest(), "touch" => TouchRun(), "input" => RealInput(), "look" => LookRun(), "castles" => CastleRun(), _ => Main() });
         }
         void Update() { if (Time.realtimeSinceStartup > 120) { Debug.LogError("SELFTEST timed out"); Application.Quit(4); enabled = false; } }
         IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var rq = new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = a }; UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(cam, rq); Save(a, n + "_a"); Save(b, n + "_b"); }

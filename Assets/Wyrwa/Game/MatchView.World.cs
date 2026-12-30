@@ -22,13 +22,18 @@ namespace Wyrwa
         }
         bool NearPad(float x, float y, float d) { foreach (var p in s.map.pads) if (Mathf.Abs(p.x - x) < d && Mathf.Abs(p.y - y) < 3) return true; return false; }
 
+        /// <summary>The field between the castles has few trees left; the rocks in the sky keep theirs.</summary>
+        static readonly (float x, float from, string m, float k)[] BattleTrees =
+        {
+            (45.0f, 34, "TreeDead", .80f), (66.6f, 34, "TreeDead", .72f), (38.4f, 52, "TreeD", .62f), (73.6f, 52, "TreeD", .62f), (50.0f, 54, "TreeB", .66f), (62.4f, 54, "TreeC", .62f), (56.4f, 54, "TreeDead", .60f)
+        };
         void Decorate()
         {
             var t = s.terrain; var map = s.map; var r = new System.Random(5); float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
             var leaf = Art.Foliage("tree", 1, .7f); var low = Art.Foliage("low", .8f, .5f); var dead = Art.Foliage("relic", 1, 0); var perch = new List<Vector3>(); var bloom = new List<Vector3>(); var crowns = new List<Vector3>();
 
             // Trees are placed by hand: x, height to search from, model, size. They stand behind the play line.
-            (float x, float from, string m, float k)[] trees =
+            (float x, float from, string m, float k)[] trees = map.arena == Arenas.Castles ? BattleTrees : new (float x, float from, string m, float k)[]
             {
                 (2.6f, 41, "TreeD", .70f), (7.4f, 41, "TreeA", .86f), (19.2f, 37, "TreeB", 1.0f), (29.2f, 36.5f, "TreeC", .84f), (41.6f, 38, "TreeA", .98f), (45.2f, 38, "TreeDead", .86f), (50.6f, 36, "TreeB", .92f), (56.9f, 36, "TreeC", 1.12f), (62.2f, 36, "TreeD", .95f), (67.6f, 38, "TreeB", .95f), (71.2f, 38, "TreeC", .86f), (83.6f, 36.5f, "TreeA", .8f), (92.2f, 37, "TreeC", 1.0f), (102.6f, 41, "TreeB", .95f), (109.2f, 41, "TreeDead", .74f),
                 (3.4f, 50, "TreeC", .92f), (42.8f, 45, "TreeD", .92f), (69.8f, 45, "TreeB", .82f), (107.8f, 50, "TreeA", 1.0f), (50.8f, 58, "TreeDead", .62f), (57.4f, 58, "TreeA", .84f), (60.9f, 58, "TreeD", .66f), (93.9f, 52, "TreeD", .55f)
@@ -39,7 +44,7 @@ namespace Wyrwa
                 crowns.Add(new Vector3(q.x, y + 3.3f * k, z)); perch.Add(new Vector3(q.x + R(-.5f, .5f), y + (q.m == "TreeDead" ? 3.75f : 4.3f) * k, z - .3f));
             }
             // What the mine left behind
-            foreach (var q in new (float x, float from, string m, float k, float turn)[] { (27.4f, 36.5f, "Cart", 1.15f, 14), (11.2f, 40, "Crane", 1.0f, 0), (86.2f, 36.5f, "Cart", 1.1f, -24), (73.4f, 38, "Crane", 1.0f, 180), (104.4f, 50, "Cart", .8f, 30) })
+            if (map.arena == Arenas.Mine) foreach (var q in new (float x, float from, string m, float k, float turn)[] { (27.4f, 36.5f, "Cart", 1.15f, 14), (11.2f, 40, "Crane", 1.0f, 0), (86.2f, 36.5f, "Cart", 1.1f, -24), (73.4f, 38, "Crane", 1.0f, 180), (104.4f, 50, "Cart", .8f, 30) })
                 if (!NearPad(q.x, 0, .1f) && Top(q.x, q.from, out float y, out bool moss) && moss) Plant(q.m, dead, q.x, y, q.m == "Crane" ? 2.6f : 1.9f, q.k, q.turn, true, true);
 
             // Undergrowth: low things may stand in front, everything above the knee stays behind
@@ -56,12 +61,12 @@ namespace Wyrwa
                 {
                     if (!Top(x, from, out float y, out bool moss) || y < 31) continue; bool stone = t.MatAt(x, y - .3f) == Mat.Brick;
                     if (stone && t.Solid(x - .4f, y - 1.1f) && t.Solid(x + .4f, y - 1.1f)) { var g = Art.Make("Ivy", low, props, new Vector3(x, y - .02f, -.70f), R(.5f, .8f), false); g.transform.localRotation = Quaternion.Euler(0, R(-8, 8), 0) * Art.Flip; deco.Add((g.transform, new Vector2(x, y), false)); }
-                    if (y < 41 || !(moss || stone && R(0, 1) < .4f)) continue; float b = y; while (b > y - 8 && t.Solid(x, b - .2f)) b -= .2f; if (b < y - 7.5f) continue;
+                    if (y < 41 || !(moss || stone && R(0, 1) < .4f)) continue; float b = y; while (b > y - 8 && t.Solid(x, b - .2f)) b -= .2f; if (b < y - 7.5f || s.map.arena == Arenas.Castles && (stone || !t.Solid(x - 1.2f, b + .3f) || !t.Solid(x + 1.2f, b + .3f))) continue;      // walls have no roots, and none may hang past an edge
                     var h = Art.Make("RootBeard", low, props, new Vector3(x, b + .12f, R(.7f, 2.4f)), R(.45f, .95f), false); h.transform.localRotation = Quaternion.Euler(0, R(-30, 30), 0) * Art.Flip; deco.Add((h.transform, new Vector2(x, b + .55f), false));
                 }
 
             // What carries the upper levels. Everything here is mirrored like the ground itself
-            var stoneMat = new Material(ground.Material); stoneMat.SetFloat("_Prop", (int)Mat.Brick); stoneMat.SetFloat("_Back", 0); var chain = Art.Foliage("chain", 0, 0);
+            var stoneMat = Masonry; var chain = Art.Foliage("chain", 0, 0);
             for (int side = 0; side < 2; side++)
             {
                 float X(float x) => side == 0 ? x : Terrain.Width - x;
@@ -81,7 +86,9 @@ namespace Wyrwa
                 foreach (var b in map.bridges)
                 {
                     float Y(float x) { float u = Mathf.Clamp01((x - b[0]) / (b[2] - b[0])); return b[1] + (b[3] - b[1]) * u - b[4] * 4 * u * (1 - u); } int n = Mathf.Max(1, Mathf.RoundToInt((b[2] - b[0]) / 2.4f)); float w = (b[2] - b[0]) / n; if (side == 1 && b[2] > 57) continue;
-                    for (int i = 0; i < n; i++) { float x0 = b[0] + i * w, x1 = x0 + w; if (side == 1) (x0, x1) = (Terrain.Width - x1, Terrain.Width - x0); float y0 = Y(side == 1 ? Terrain.Width - x0 : x0), y1 = Y(side == 1 ? Terrain.Width - x1 : x1); var g = Art.Make("Rail", dead, props, new Vector3(x0, y0 - .02f, 3.1f)); g.transform.localScale = new Vector3(w / 2.4f, 1, 1); g.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Art.Flip; deco.Add((g.transform, new Vector2(x0 + .15f, y0), false)); }
+                    for (int i = 0; i < n; i++) { float x0 = b[0] + i * w, x1 = x0 + w; if (side == 1) (x0, x1) = (Terrain.Width - x1, Terrain.Width - x0); float y0 = Y(side == 1 ? Terrain.Width - x0 : x0), y1 = Y(side == 1 ? Terrain.Width - x1 : x1); var g = Art.Make("Rail", dead, props, new Vector3(x0, y0 - .02f, 3.1f)); g.transform.localScale = new Vector3(w / 2.4f, 1, 1); g.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Art.Flip; deco.Add((g.transform, new Vector2(x0 + .15f, y0), false));
+                        if (map.arena == Arenas.Castles && (side == 1 ? i == 0 : i == n - 1)) { var o = Art.Make("Rail", dead, props, new Vector3(x1, y1 - .02f, 3.1f)); o.transform.localScale = g.transform.localScale; o.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Quaternion.Euler(0, 180, 0) * Art.Flip; deco.Add((o.transform, new Vector2(x1 - .15f, y1), false)); }      // the same piece the other way round: a post for the end of the rope
+                    }
                 }
             }
             foreach (var p in map.pads) pads.Add((Art.Make("Pad", Art.Toon("pad", .02f), props, new Vector3(p.x, p.y - .02f, .3f)).transform, 0));

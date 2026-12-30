@@ -19,8 +19,11 @@ static partial class Program
     static int Main(string[] a)
     {
         string what = a.Length > 0 ? a[0] : "all"; var sw = Stopwatch.StartNew();
-        if (what == "map") { DumpMap(a.Length > 1 ? a[1] : "map.ppm", 0); return 0; }
-        if (what == "after") { DumpMap(a[1], 180); return 0; }
+        if (what == "map") { DumpMap(a.Length > 1 ? a[1] : "map.ppm", 0, a.Length > 2 ? int.Parse(a[2]) : 0); return 0; }
+        if (what == "after") { DumpMap(a[1], 180, a.Length > 2 ? int.Parse(a[2]) : 0); return 0; }
+        if (what == "flagruns") { FlagRuns(); return 0; }
+        if (what == "flagtrace") { FlagTrace(int.Parse(a[1]), int.Parse(a[2]), byte.Parse(a[3]), float.Parse(a[4]), float.Parse(a[5])); return 0; }
+        if (what == "flagstats") { FlagStats(int.Parse(a[1]), int.Parse(a[2]), a.Length > 3 ? int.Parse(a[3]) : BotLevels.Medium); return 0; }
         if (what == "all" || what == "terrain") TerrainTests();
         if (what == "all" || what == "move") MoveTests();
         if (what == "all" || what == "skill") SkillTests();
@@ -34,17 +37,18 @@ static partial class Program
     }
     static partial void Extra(string what, string[] a);
 
-    static void DumpMap(string file, float seconds)
+    static void DumpMap(string file, float seconds, int arena)
     {
-        var w = new World(Four(), 5); for (int i = 0; i < seconds * 60; i++) w.Step(); var t = w.terrain;
+        var w = new World(Four(), 5, null, BotLevels.Medium, arena); for (int i = 0; i < seconds * 60; i++) w.Step(); var t = w.terrain;
         int[] col = { 0xC97B4A, 0x7B5EA7, 0xD0543F, 0xE8B04B, 0x2B3A67, 0x3FD0C0 };
         using var f = File.Create(file); var h = System.Text.Encoding.ASCII.GetBytes($"P6 {Terrain.NX} {Terrain.NY} 255\n"); f.Write(h);
         for (int y = Terrain.NY - 1; y >= 0; y--) for (int x = 0; x < Terrain.NX; x++)
         {
-            int i = Terrain.Idx(x, y), c = t.dens[i] >= 128 ? col[t.mat[i]] : w.map.hull[i] >= 128 ? 0x3A2438 : 0xBFE6EE; if (t.dens[i] >= 128 && w.map.moss[i] > 0) c = 0x2FB89A;
+            int i = Terrain.Idx(x, y), c = t.dens[i] >= 128 ? col[t.mat[i]] : w.map.keep != null && w.map.keep[i] >= 128 ? 0x5A5060 : w.map.hull[i] >= 128 ? 0x3A2438 : 0xBFE6EE; if (t.dens[i] >= 128 && w.map.moss[i] > 0) c = 0x2FB89A;
             foreach (var cr in w.crates) if (Math.Abs(cr.pos.x - x * .25f) < .5f && Math.Abs(cr.pos.y - y * .25f) < .5f) c = cr.revealed ? 0xFFFFFF : 0xFFFF00;
             foreach (var p in w.players) if (p.alive && Math.Abs(p.pos.x - x * .25f) < .45f && y * .25f >= p.pos.y && y * .25f < p.pos.y + 1.7f) c = p.team == 0 ? 0x0050FF : 0xFF0000;
             foreach (var p in w.map.pads) if (Math.Abs(p.x - x * .25f) < 1 && Math.Abs(p.y - y * .25f) < .3f) c = 0x00FF40;
+            if (w.mode.Flags) for (int k = 0; k < 2; k++) if (Math.Abs(w.flags[k].pos.x - x * .25f) < .2f && y * .25f >= w.flags[k].pos.y && y * .25f < w.flags[k].pos.y + 2.4f || Math.Abs(w.flags[k].pos.x + .6f - x * .25f) < .6f && Math.Abs(w.flags[k].pos.y + 2 - y * .25f) < .5f) c = k == 0 ? 0x0050FF : 0xFF0000;
             f.WriteByte((byte)(c >> 16)); f.WriteByte((byte)(c >> 8)); f.WriteByte((byte)c);
         }
     }

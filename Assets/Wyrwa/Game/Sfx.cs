@@ -51,6 +51,14 @@ namespace Wyrwa
             Add("reveal", .9f, .50f, true, 1, (g, v) => { for (int i = 0; i < 6; i++) g.Ring(i * .042f + g.Rnd(0, .02f), .25f, .016f, g.Rnd(1300, 2100), 1, g.Rnd(2300, 3400), .6f); g.Bell(.22f, .6f, 146.8f, .30f); });
             Add("win", 3.6f, .85f, false, 1, (g, v) => { g.Drum(0, 1, 62); g.Bell(0, .45f, 146.8f, .8f); g.Drum(.5f, .8f, 62); g.Bell(.5f, .42f, 174.6f, .8f); g.Drum(1, 1, 62); g.Bell(1, .45f, 220, .9f); g.Drum(1.5f, 1.2f, 55); g.Bell(1.5f, .6f, 73.4f, 1.1f); g.Bell(1.5f, .4f, 293.7f, 1); });
             Add("lose", 3.6f, .80f, false, 1, (g, v) => { g.Bell(0, .5f, 146.8f, .9f); g.Bell(.7f, .5f, 138.6f, .9f); g.Bell(1.4f, .65f, 73.4f, 1.2f); g.Drum(1.4f, 1.1f, 46); });
+            // Capture the flag: horns from the castle walls, cloth and chains
+            Add("flagtaken", 1.5f, .72f, true, 1, (g, v) => { g.Cloth(0, .5f); g.Drum(.02f, .7f, 72); g.Horn(.04f, .34f, .8f, 146.8f); g.Horn(.34f, .85f, 1, 220); });
+            Add("flaglost", 1.9f, .80f, true, 1, (g, v) => { g.Drum(0, 1.1f, 54); g.Horn(0, .42f, 1, 116.5f); g.Horn(.46f, 1.1f, 1.1f, 110); g.Horn(.46f, 1.1f, .5f, 155.6f); g.Bell(.46f, .3f, 77.8f, .7f); });
+            Add("flagdown", .9f, .60f, true, 1, (g, v) => { g.Tone(0, .3f, 1.1f, .06f, 128, 46); g.Ring(0, .5f, .07f, 340, 1, 610, .6f, 1090, .4f); g.Ring(.13f, .3f, .05f, 355, 1, 640, .6f); g.Cloth(.05f, .45f); });
+            Add("flaghome", 1.4f, .60f, true, 1, (g, v) => { for (int i = 0; i < 5; i++) g.Ring(i * .05f + g.Rnd(0, .012f), .24f, .014f, g.Rnd(1100, 1900), 1, g.Rnd(2100, 3300), .6f); g.Bell(.24f, .6f, 174.6f, .35f); g.Bell(.40f, .55f, 261.6f, .45f); });
+            Add("flagscore", 3.2f, .90f, false, 1, (g, v) => { g.Drum(0, 1, 62); g.Horn(0, .24f, .8f, 146.8f); g.Drum(.26f, .8f, 62); g.Horn(.26f, .24f, .85f, 185); g.Drum(.52f, 1.2f, 55); g.Horn(.52f, 1.5f, 1.1f, 220); g.Horn(.52f, 1.5f, .8f, 146.8f); g.Horn(.52f, 1.5f, .5f, 293.7f); g.Bell(.52f, .5f, 73.4f, 1); g.Cloth(.5f, .5f); });
+            Add("flagscored", 2.6f, .85f, true, 1, (g, v) => { g.Drum(0, 1.2f, 50); g.Horn(0, .5f, 1, 110); g.Horn(.55f, 1.6f, 1.1f, 87.3f); g.Horn(.55f, 1.6f, .6f, 130.8f); g.Drum(.55f, 1.2f, 46); g.Bell(.55f, .6f, 65.4f, 1.1f); });
+            Add("overtime", 2.8f, .90f, true, 1, (g, v) => { for (int i = 0; i < 5; i++) g.Drum(i * .17f, .5f + i * .15f, 66 - i * 2); g.Drum(.88f, 1.3f, 50); g.Bell(.88f, .6f, 98, 1); g.Horn(.88f, 1.5f, 1, 98); g.Horn(.88f, 1.5f, .7f, 146.8f); });
             // The hero's skills
             Add("roar", 1.0f, .92f, true, 1, (g, v) => { g.Growl(0, .9f, .9f, 78, 58, 430, 950); g.Noise(0, .95f, 1.7f, .34f, 500, 1500, .8f, 0, .05f); g.Tone(0, .5f, .8f, .16f, 90, 42); g.Drive(1.6f); });
             Add("doom", 1.15f, .80f, true, 1, (g, v) => { g.Bell(0, .7f, 69.3f, .42f); g.Bell(0, .4f, 98.7f, .36f); g.Noise(0, 1.1f, .9f, .30f, 1700, 180, .5f, 2); g.Growl(0, .8f, .35f, 52, 47, 380, 800); g.Reverse(); g.Tone(1.02f, .12f, 1, .03f, 120, 60); });
@@ -146,6 +154,17 @@ namespace Wyrwa
         /// <summary>A large dark bell: hum, prime, minor third, fifth, octave, slightly detuned so it beats.</summary>
         public void Bell(float at, float amp, float f, float decay) { Ring(at, amp, decay * 1.5f, f, 1, f * 1.004f, .5f, f * 2.0f, .55f, f * 2.39f, .55f, f * 3.01f, .25f, f * 4.03f, .30f, f * 5.42f, .16f, f * 6.8f, .09f); }
         public void Drum(float at, float amp, float f) { Tone(at, .8f, 1.4f * amp, .16f, f * 2.1f, f); Noise(at, .12f, .9f * amp, .022f, 1500, 260, .7f, 0); Ring(at, .25f * amp, .10f, f * 1.6f, 1, f * 2.3f, .6f, f * 3.1f, .35f); }
+        /// <summary>A signal horn: a buzzing reed that grows brighter as it is blown harder, a little unsure of its pitch at the start.</summary>
+        public void Horn(float at, float len, float amp, float f)
+        {
+            Span(at, len + .12f, out int a, out int b); float ph = 0, p2 = 0, l1 = 0, l2 = 0, l3 = 0; for (int i = a; i < b; i++)
+            {
+                float t = (i - a) / (float)hz, u = t / len, up = Math.Min(1, t / .055f), env = up * up * (3 - 2 * up) * (t < len ? 1 - .25f * u : .75f * Exp(-(t - len) * 38)), q = f * (1 - .05f * Exp(-t * 28)) * (1 + .004f * Sin(t * 33) * Math.Min(1, t * 2)); ph += q / hz; if (ph >= 1) ph -= 1; p2 += q * 1.0045f / hz; if (p2 >= 1) p2 -= 1;
+                float x = (ph * 2 - 1) * .6f + (p2 * 2 - 1) * .4f + N() * .03f, cut = Math.Min(.6f, 6.2832f * f * (2.2f + 5.5f * env) / hz); l1 += (x - l1) * cut; l2 += (l1 - l2) * cut; l3 += (l2 - l3) * Math.Min(.5f, cut * 2.4f); d[i] += l3 * env * amp * 1.5f;
+            }
+        }
+        /// <summary>Heavy cloth caught by the wind.</summary>
+        public void Cloth(float at, float amp) { for (int i = 0; i < 4; i++) { float q = at + i * .085f + Rnd(0, .02f); Noise(q, .12f, amp * (1.5f - i * .3f), .026f, 700 + 160 * i, 260, .6f, 2, .012f); Noise(q, .06f, amp * .6f, .012f, 2600, 1100, .7f, 2, .006f); } }
         /// <summary>Falling stones: many short knocks, dense first and rare later.</summary>
         public void Stones(float at, float len, int count, float amp, float lo, float hi) { for (int i = 0; i < count; i++) { float u = Rnd(0, 1); u *= u; float f = lo * (float)Math.Pow(hi / lo, Rnd(0, 1)), a = amp * Rnd(.25f, 1) * (1 - u * .75f); Ring(at + u * len, a, Rnd(.006f, .016f), f, 1, f * Rnd(1.5f, 1.9f), .6f); Noise(at + u * len, .012f, a * 1.4f, .003f, f * 2.4f, f, .7f, 0); } }
         /// <summary>A throat: rough pulses through two mouth resonances.</summary>

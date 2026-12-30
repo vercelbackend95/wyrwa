@@ -28,7 +28,7 @@ namespace Wyrwa
         public PlayerInput Think(World w)
         {
             const float dt = Tune.Dt; var p = w.players[me]; var inp = new PlayerInput { seq = ++seq, aim = aim };
-            if (!p.alive || w.phase != Phase.Playing) { path.Clear(); eyes.Forget(); target = -1; return inp; }
+            if (!p.alive || w.phase != Phase.Playing) { path.Clear(); eyes.Forget(); target = -1; NewLife(); return inp; }
             rethink -= dt; replan -= dt; errTimer -= dt; strafeTimer -= dt; fireDelay -= dt; jumpHold -= dt;
             if (eyes.Look(w, me) && !(target >= 0 && eyes.Sees(target))) rethink = 0;
             if (rethink <= 0) { rethink = 0.3f + rng.Value * 0.2f; Choose(w, p); }
@@ -65,7 +65,7 @@ namespace Wyrwa
 
             // ---- moving ----
             float mx = 0; bool jump = false;
-            if (see && dist < 9 && !hasCrate) { mx = strafe; if (dist < 4) mx = -Math.Sign(eyes.Seen(target).pos.x - p.pos.x); if (p.grounded && rng.Value < lv.hop) jump = true; }
+            if (see && dist < 9 && !hasCrate && !errand) { mx = strafe; if (dist < 4) mx = -Math.Sign(eyes.Seen(target).pos.x - p.pos.x); if (p.grounded && rng.Value < lv.hop) jump = true; }
             else if (step < path.Count)
             {
                 while (step < path.Count - 1 && (Math.Abs(path[step].x - p.pos.x) < 0.7f && Math.Abs(path[step].y - p.pos.y) < 0.9f)) step++;
@@ -83,6 +83,7 @@ namespace Wyrwa
                     if (u.y < -0.75f && Ready(p, SkillKind.Slam)) inp.buttons |= Key(p, SkillKind.Slam);
                     else if (fireDelay <= 0 && !see) { wantAim = da; inp.buttons |= Btn.Fire; fireDelay = 0.5f; }
                 }
+                else if (!see && fireDelay <= 0 && Tight(p)) { wantAim = dir.Angle + rng.Range(-0.45f, 0.45f); inp.buttons |= Btn.Fire; fireDelay = 0.45f; }
                 else digging = false;
             }
             else mx = strafe;
@@ -134,6 +135,7 @@ namespace Wyrwa
             hasCrate = false; float cb = p.hp < 50 ? 26 : 15;
             foreach (var c in w.crates) if (c.revealed) { float d = (c.pos - p.pos).Len; if (d < cb) { cb = d; goal = c.pos; hasCrate = true; } }
             if (!hasCrate) goal = target >= 0 ? eyes.Seen(target).pos : eyes.Wander(w, p);
+            FlagGoal(w, p);
         }
 
         static void Scan(World w)
@@ -150,11 +152,11 @@ namespace Wyrwa
 
         void Plan(World w, in PlayerState p, V2 to)
         {
-            Scan(w); path.Clear(); step = 0;
+            Scan(w); path.Clear(); step = 0; bool far = w.mode.Flags; int most = far ? 26000 : 9000; float digUp = far ? 18 : 0, digAny = far ? 6.5f : 4.5f;      // castles have doors and stairs: worth a longer search and a detour
             int sx = M.Clamp((int)p.pos.x, 1, W - 2), sy = M.Clamp((int)(p.pos.y + 0.3f), 1, H - 3), gx = M.Clamp((int)to.x, 1, W - 2), gy = M.Clamp((int)(to.y + 0.3f), 1, H - 3);
             seenId++; heap.Clear(); int start = (sy * W + sx) * Air, end = -1; cost[start] = 0; from[start] = -1; seen[start] = seenId; Push(0, start);
             float bestH = 1e9f; int bestS = start, n = 0;
-            while (heap.Count > 0 && n++ < 9000)
+            while (heap.Count > 0 && n++ < most)
             {
                 int s = Pop(out float f), c = s / Air, air = s % Air, x = c % W, y = c / W; float g = cost[s], h = Math.Abs(x - gx) + Math.Abs(y - gy) * 1.2f;
                 if (f > g + h * 1.15f + 0.01f) continue;
@@ -168,7 +170,7 @@ namespace Wyrwa
                     int nc = ny * W + nx; byte b0 = cell[nc], b1 = cell[nc + W]; if (b0 == 2 || b1 == 2) continue;
                     if (dx != 0 && dy != 0 && (cell[y * W + nx] == 2 || cell[ny * W + x] == 2)) continue;
                     float stepCost = dx != 0 && dy != 0 ? 1.4f : 1f; int na = a;
-                    bool dig = b0 == 1 || b1 == 1; if (dig) { stepCost += 4.5f; na = Math.Min(na, 3); }
+                    bool dig = b0 == 1 || b1 == 1; if (dig) { stepCost += digAny + (dy > 0 ? digUp : 0); na = Math.Min(na, 3); } if (far) stepCost += Bore(nx, ny);
                     if (dy > 0) { stepCost += 0.5f; if (!pad) na++; } else if (dy == 0 && !ground) na++; else if (dy < 0 && dx == 0) na = a;
                     if (na >= Air) continue;
                     int ns = nc * Air + na; float ng = g + stepCost;

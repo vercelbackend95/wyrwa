@@ -7,7 +7,7 @@ namespace Wyrwa
     /// <summary>What Grok brings into the picture: the flying hook on its chain, the scrap from his shotgun, the stench, the feast, and how those he has caught hang in it.</summary>
     public sealed class GrokStage : HeroStage
     {
-        const float Gap = .098f, Size = 1.15f; const int Row = 4;                    // links on the chain, and how many are joined into one mesh
+        const float Gap = .118f, Size = 1.18f; const int Row = 4;                    // links on the chain, and how many are joined into one mesh
         static Mesh row; readonly List<Transform> rows = new List<Transform>(), links = new List<Transform>(), hooks = new List<Transform>(); int nRow, nLink, nHook; readonly float[] tilt = new float[Tune.MaxPlayers], deep = new float[Tune.MaxPlayers]; float chokeT, wallT;
         struct Stuck { public Transform t; public float left; }
         readonly List<Transform>[] bits = { new List<Transform>(), new List<Transform>(), new List<Transform>(), new List<Transform>() }; readonly int[] nBit = new int[ScrapTune.Kinds]; readonly Queue<Stuck> stuck = new Queue<Stuck>(); readonly List<GameEvent> struck = new List<GameEvent>();
@@ -33,7 +33,7 @@ namespace Wyrwa
         // ---------- the scrap ----------
 
         const int MostStuck = 48; const float StuckTime = 5;
-        static Material Scraps() { var m = Art.Toon("grokscrap", .014f); m.SetFloat("_Rim", 1.1f); m.SetFloat("_Lift", .30f); return m; }
+        static Material Scraps() { var m = Art.Toon("grokscrap", .011f); m.SetFloat("_Ink", 1); m.SetFloat("_Rim", 1.1f); m.SetFloat("_Lift", .30f); return m; }
         /// <summary>Every nail and nut of every shot in the air, tumbling; and what stuck in the ground, for a few seconds.</summary>
         void Scrap(float dt)
         {
@@ -68,7 +68,7 @@ namespace Wyrwa
             for (int i = 0; i < Row; i++) { int k = v.Count; Vector3 T(Vector3 q) => i % 2 == 0 ? q : new Vector3(q.x, -q.z, q.y); foreach (var q in mv) v.Add(T(q) + new Vector3((i + .5f) * Gap, 0, 0)); foreach (var q in mn) n.Add(T(q)); c.AddRange(m.colors); u0.AddRange(m.uv); u1.AddRange(m.uv2); foreach (var q in mt) t.Add(k + q); }
             row = new Mesh { name = "GLinks" }; row.SetVertices(v); row.SetNormals(n); row.SetColors(c); row.SetUVs(0, u0); row.SetUVs(1, u1); row.SetTriangles(t, 0); row.RecalculateBounds(); return row;
         }
-        static Material Iron() { var m = Art.Toon("grokchain", .018f); m.SetFloat("_Rim", .9f); m.SetFloat("_Lift", .10f); return m; }
+        static Material Iron() { var m = Art.Toon("grokchain", .0125f); m.SetFloat("_Ink", 1); m.SetTexture("_Paint", Art.Icon("grok_paint")); m.SetFloat("_Rim", .9f); m.SetFloat("_Lift", .10f); return m; }
         Transform Get(List<Transform> pool, ref int n, string mesh, Mesh own = null)
         {
             if (n == pool.Count) { var g = Art.Make(mesh, Iron(), view.Live, default, Size); if (own) g.GetComponent<MeshFilter>().sharedMesh = own; pool.Add(g.transform); }
@@ -81,7 +81,7 @@ namespace Wyrwa
             var a = g.Fist; var tip = new Vector3(h.pos.x, h.pos.y, h.state == 2 ? -.30f : -.12f); g.hookAt = tip; var d = tip - a; float len = d.magnitude; if (len < .25f) return; d /= len;
             // The hook itself points away from him, and wobbles while nothing pulls at it
             float t = Time.time, turn = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg + (h.state == 1 ? Mathf.Sin(t * 26 + h.id) * 5 : h.state == 3 ? Mathf.Sin(t * 19 + h.id) * 16 : 0);
-            var hook = Get(hooks, ref nHook, "GHook"); var eye = tip - d * (h.state == 2 ? .34f : .42f); hook.position = eye; hook.rotation = Quaternion.Euler(0, 0, turn) * Quaternion.Euler(h.state == 1 ? t * 340 : 0, 0, 0) * Art.Flip;
+            var hook = Get(hooks, ref nHook, "GHook"); var eye = tip - d * (h.state == 2 ? .28f : .375f); hook.position = eye; hook.rotation = Quaternion.Euler(0, 0, turn) * Quaternion.Euler(h.state == 1 ? t * 340 : 0, 0, 0) * Art.Flip;
             // The chain: straight when it pulls, waving when it flies, slack on the way back. Laid from the hook towards the hand, so the links do not crawl
             var way = a - eye; len = way.magnitude; if (len < .1f) return; var side = new Vector3(-way.y, way.x, 0) / len; float wave = h.state == 2 ? .015f : h.state == 1 ? .07f : .13f, sag = h.state == 3 ? .05f * len : h.state == 1 ? .018f * len : 0; const float link = Gap * Size;
             Vector3 At(float x) { float u = Mathf.Clamp01(x / len), belly = 4 * u * (1 - u); return eye + way * (x / len) + side * (Mathf.Sin(x * 2.6f - t * 34) * wave * belly) + Vector3.down * (sag * belly); }

@@ -52,7 +52,7 @@ namespace Wyrwa
             else
             {
                 Unstick(t, ref p);
-                float target = mx * Tune.Run * (rules?.Run(p) ?? 1) * (p.slow > 0 ? p.slowTo : 1);
+                float target = mx * Tune.Run * (rules?.Run(p) ?? 1) * (p.slow > 0 ? p.slowTo : 1) * (p.flag ? Tune.FlagRun : 1);
                 if (p.stun <= 0)
                 {
                     if (p.grounded)

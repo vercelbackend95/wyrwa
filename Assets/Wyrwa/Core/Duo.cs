@@ -34,6 +34,7 @@ namespace Wyrwa
             if (!Far(p.pos, q.pos)) { strain = Math.Max(0, strain - dt * 2); leaver = -1; return; }
             // Changes its mind only when it is clear, so the picture does not jump from one to the other
             if (leaver < 0) leaver = awayB > awayA ? b : a; else if ((leaver == a ? awayB - awayA : awayA - awayB) > 4) leaver = Other(leaver);
+            if (p.flag != q.flag) leaver = p.flag ? b : a;      // whoever has a flag stays, the other one comes to him
             strain += dt; if (strain < Grace) return;
             w.Bring(leaver, Other(leaver)); hops++; strain = 0; leaver = -1; awayA = awayB = 0;
         }

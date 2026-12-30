@@ -108,9 +108,9 @@ namespace Wyrwa
     public sealed class HostSession : Session
     {
         public readonly World world; readonly HostServer server; float acc; Btn latch, latch2; uint seq; readonly V2[] prev = new V2[Tune.MaxPlayers];
-        public HostSession(IList<PlayerSetup> setup, uint seed, int me, HostServer server, int botLevel = BotLevels.Medium, int second = -1)
+        public HostSession(IList<PlayerSetup> setup, uint seed, int me, HostServer server, int botLevel = BotLevels.Medium, int second = -1, int arena = 0)
         {
-            this.server = server; this.me = me; this.second = second; world = new World(setup, seed, null, botLevel); if (second >= 0) world.duo = duo = new Duo(me, second); terrain = world.terrain; map = world.map; real = world.players; Array.Copy(world.names, names, names.Length); Publish(1);
+            this.server = server; this.me = me; this.second = second; world = new World(setup, seed, null, botLevel, arena); if (second >= 0) world.duo = duo = new Duo(me, second); terrain = world.terrain; map = world.map; real = world.players; Array.Copy(world.names, names, names.Length); Publish(1);
         }
         /// <summary>What the second person at this screen does. Set it before every Update.</summary>
         public PlayerInput input2;
@@ -147,9 +147,11 @@ namespace Wyrwa
         sealed class Peer { public Pipe pipe; public IPEndPoint udp; public uint token; public int slot = -1; public bool hello; public double born; public uint lastSeq; public readonly SortedDictionary<uint, PlayerInput> queue = new SortedDictionary<uint, PlayerInput>(); public PlayerInput last; public bool needTerrain; }
         readonly TcpListener tcp; readonly UdpClient udp; readonly Lan.Beacon beacon; readonly List<Peer> peers = new List<Peer>(); readonly Random rnd = new Random();
         public readonly Slot[] slots; public readonly int port; public readonly string name; public bool inMatch; public bool lobbyDirty; double now;
-        World current; int botLevel = BotLevels.Medium;
+        World current; int botLevel = BotLevels.Medium, arena;
         /// <summary>How good the bots will be. Guests see it in the room.</summary>
         public int BotLevel { get => botLevel; set { if (value == botLevel) return; botLevel = value; lobbyDirty = true; } }
+        /// <summary>Which map and mode comes next. Guests see it in the room.</summary>
+        public int Arena { get => arena; set { if (value == arena) return; arena = value; lobbyDirty = true; } }
 
         public HostServer(string hostName, int teamSize)
         {
@@ -183,7 +185,7 @@ namespace Wyrwa
         void SendStart(Peer p)
         {
             p.queue.Clear(); p.last = default; p.lastSeq = 0;
-            p.pipe.Send(Msg.Start, w => { w.Write((byte)p.slot); w.Write((byte)slots.Length); foreach (var s in slots) w.Write(s.name); });
+            p.pipe.Send(Msg.Start, w => { w.Write((byte)p.slot); w.Write((byte)current.map.arena); w.Write((byte)slots.Length); foreach (var s in slots) w.Write(s.name); });
             p.pipe.Send(Msg.TerrainFull, w => Wire.WriteTerrain(w, current.terrain));
         }
         public void EndMatch()
@@ -212,7 +214,7 @@ namespace Wyrwa
             }
             if (lobbyDirty) { lobbyDirty = false; foreach (var p in peers) if (p.slot >= 0) p.pipe.Send(Msg.Lobby, w => WriteLobby(w, p.slot)); }
         }
-        void WriteLobby(BinaryWriter w, int you) { w.Write((byte)botLevel); w.Write((byte)slots.Length); for (int i = 0; i < slots.Length; i++) { var s = slots[i]; w.Write((byte)((s.bot ? 1 : 0) | (s.ready ? 2 : 0) | (i == you ? 4 : 0))); w.Write(s.team); w.Write(s.hero); w.Write(s.name); } }
+        void WriteLobby(BinaryWriter w, int you) { w.Write((byte)botLevel); w.Write((byte)arena); w.Write((byte)slots.Length); for (int i = 0; i < slots.Length; i++) { var s = slots[i]; w.Write((byte)((s.bot ? 1 : 0) | (s.ready ? 2 : 0) | (i == you ? 4 : 0))); w.Write(s.team); w.Write(s.hero); w.Write(s.name); } }
 
         void On(Peer p, Msg m, BinaryReader r)
         {
@@ -269,7 +271,8 @@ namespace Wyrwa
         const double Delay = 0.075;
         readonly Pipe pipe; readonly UdpClient udp; readonly IPEndPoint host; uint token, seq; float acc; Btn latch; double now, clock = double.NaN;
         public Slot[] lobby = new Slot[0]; public string hostName = ""; /// <summary>How good the bots are in this room, -1 until the host says.</summary>
-        public int botLevel = -1; public bool connected, inMatch, justStarted, backToLobby;
+        public int botLevel = -1; /// <summary>The map and mode of this room, a place in Arenas.All.</summary>
+        public int arena; public bool connected, inMatch, justStarted, backToLobby;
         readonly List<Snapshot> snaps = new List<Snapshot>(); readonly List<PlayerInput> history = new List<PlayerInput>(); PlayerState mine; bool haveMine, terrainReady; V2 smooth; uint lastTick;
         public int resyncs; public float maxCorrection; public int DropEvery;   // test hooks
 
@@ -289,10 +292,10 @@ namespace Wyrwa
             {
                 case Msg.Refused: error = r.ReadString(); pipe.Close(); break;
                 case Msg.Welcome: token = r.ReadUInt32(); hostName = r.ReadString(); connected = true; break;
-                case Msg.Lobby: { botLevel = Math.Min((int)r.ReadByte(), 2); var l = new Slot[Math.Min((int)r.ReadByte(), Tune.MaxPlayers)]; for (int i = 0; i < l.Length; i++) { byte f = r.ReadByte(); l[i] = new Slot { used = true, bot = (f & 1) != 0, ready = (f & 2) != 0, you = (f & 4) != 0, team = (byte)(r.ReadByte() & 1), hero = r.ReadByte(), name = Wire.Text(r, 24) }; names[i] = l[i].name; } lobby = l; break; }
+                case Msg.Lobby: { botLevel = Math.Min((int)r.ReadByte(), 2); arena = Math.Min((int)r.ReadByte(), Arenas.All.Length - 1); var l = new Slot[Math.Min((int)r.ReadByte(), Tune.MaxPlayers)]; for (int i = 0; i < l.Length; i++) { byte f = r.ReadByte(); l[i] = new Slot { used = true, bot = (f & 1) != 0, ready = (f & 2) != 0, you = (f & 4) != 0, team = (byte)(r.ReadByte() & 1), hero = r.ReadByte(), name = Wire.Text(r, 24) }; names[i] = l[i].name; } lobby = l; break; }
                 case Msg.Start:
-                    me = Math.Min((int)r.ReadByte(), Tune.MaxPlayers - 1); int n = Math.Min((int)r.ReadByte(), Tune.MaxPlayers); for (int i = 0; i < n; i++) names[i] = Wire.Text(r, 24);
-                    MapBuilder.Build(out map); terrain = new Terrain(); snaps.Clear(); history.Clear(); fx.Clear(); haveMine = terrainReady = false; lastTick = 0; seq = 0; clock = double.NaN; phase = Phase.HeroSelect; timer = Tune.HeroSelectTime; winner = -1; score[0] = score[1] = 0; Array.Clear(players, 0, players.Length); real = players; inMatch = justStarted = true; break;
+                    me = Math.Min((int)r.ReadByte(), Tune.MaxPlayers - 1); arena = Math.Min((int)r.ReadByte(), Arenas.All.Length - 1); int n = Math.Min((int)r.ReadByte(), Tune.MaxPlayers); for (int i = 0; i < n; i++) names[i] = Wire.Text(r, 24);
+                    Arenas.Get(arena).Build(out map); terrain = new Terrain(); snaps.Clear(); history.Clear(); fx.Clear(); haveMine = terrainReady = false; lastTick = 0; seq = 0; clock = double.NaN; phase = Phase.HeroSelect; timer = Tune.HeroSelectTime; winner = -1; score[0] = score[1] = 0; Array.Clear(players, 0, players.Length); real = players; inMatch = justStarted = true; break;
                 case Msg.TerrainFull: if (terrain != null) { Wire.ReadTerrain(r, terrain); terrainReady = true; } break;
                 case Msg.Events:
                     { int c = r.ReadUInt16(); for (int i = 0; i < c; i++) { var e = Wire.ReadEvent(r); if (e.type == Ev.TerrainOp && terrainReady) terrain.Apply(e.op); fx.Add(e); } if (r.ReadBoolean() && terrainReady && r.ReadUInt32() != terrain.Hash()) { resyncs++; pipe.Send(Msg.NeedTerrain); } break; }

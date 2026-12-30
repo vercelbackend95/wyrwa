@@ -9,7 +9,7 @@ namespace Wyrwa
     public sealed partial class MatchView : MonoBehaviour
     {
         public Camera cam; public Effects fx; public readonly HeroBody[] heroes = new HeroBody[Tune.MaxPlayers]; public System.Action<GameEvent> onEvent; public bool demo;
-        Session s; readonly HeroStage[] stages = HeroStage.All(); TerrainView ground; Transform props, live;
+        Session s; MapLook look0; readonly HeroStage[] stages = HeroStage.All(); TerrainView ground; Transform props, live;
         Vector2 focus; float zoom = 36; int spectate = -1; readonly DuoCamera pair = new DuoCamera();
         const float Fov = 30;
         /// <summary>Test cameras: x, y and distance. Null in normal play.</summary>
@@ -21,9 +21,9 @@ namespace Wyrwa
         }
         void Build()
         {
-            ground = new GameObject("Ground").AddComponent<TerrainView>(); ground.transform.SetParent(transform, false); ground.Init(s.terrain, s.map);
+            ground = new GameObject("Ground").AddComponent<TerrainView>(); ground.transform.SetParent(transform, false); ground.Init(s.terrain, s.map, look0 = MapLook.Of(s.map.arena));
             props = new GameObject("Props").transform; props.SetParent(transform, false); live = new GameObject("Live").transform; live.SetParent(transform, false); fx = new GameObject("Effects").AddComponent<Effects>(); fx.transform.SetParent(transform, false); fx.Init(s); foreach (var h in stages) h.Enter(this, s, fx);
-            LightInit(); Decorate(); UnderInit(); Cover(); focus = new Vector2(Terrain.Width / 2, 36);
+            LightInit(); Decorate(); UnderInit(); Castles(); Cover(); focus = new Vector2(Terrain.Width / 2, 36);
         }
         // ---------- per frame ----------
 
@@ -37,7 +37,7 @@ namespace Wyrwa
                 if (!s.players[i].used) continue; if (heroes[i] && heroes[i].hero != s.players[i].hero) { Destroy(heroes[i].gameObject); heroes[i] = null; } if (!heroes[i]) heroes[i] = HeroBody.Create(s.players[i].hero, s.Side(s.players[i].team), live);
                 heroes[i].Pose(s.players[i], FrostRules.Frozen(s.players[i]) ? 0 : dt, s.phase == Phase.Ended && s.winner == s.players[i].team); if (heroes[i].stepped) { sfx.At("step", P(i), .35f); fx.Dust(P(i), .55f, Pale(P(i)), 1); }
             }
-            foreach (var h in stages) h.Tick(dt); Things(dt); Cam(dt); LightTick(dt); WorldTick(dt); UnderTick(dt);
+            foreach (var h in stages) h.Tick(dt); Things(dt); Flags(dt); Cam(dt); LightTick(dt); WorldTick(dt); UnderTick(dt);
         }
         // For the stages of the heroes
         /// <summary>Parent for moving things.</summary>

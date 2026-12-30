@@ -17,10 +17,12 @@ half3 LevelTint(float y)
     return lerp(c, half3(.27, .165, .105), smoothstep(23, 32, y));
 }
 // Light without a source. Under open sky: cool from above, warm bounce from below.
+float _Dusk;          // 0 late day, 1 the last light. Set by MapLook.cs, 0 when nobody sets it
 half3 Ambient(half3 n, float y)
 {
     half depth = smoothstep(33, 10, y);
     half3 up = lerp(half3(.72, .96, 1.25), half3(.30, .44, .60), depth), dn = lerp(half3(.66, .46, .32), half3(.13, .14, .18), depth);
+    up = lerp(up, half3(.50, .66, 1.02), _Dusk * (1 - depth)); dn = lerp(dn, half3(.62, .36, .24), _Dusk * (1 - depth));
     return lerp(dn, up, n.y * .5 + .5);
 }
 // The little light that is left in a closed tunnel. Upward faces keep more, so floors carry a pale lip.

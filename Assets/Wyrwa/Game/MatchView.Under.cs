@@ -26,7 +26,7 @@ namespace Wyrwa
         bool Solid(float x, float y) => s.terrain.Solid(x, y);
         bool Inside(float x, float y) { int ix = Mathf.RoundToInt(x * 4), iy = Mathf.RoundToInt(y * 4); return ix > 2 && iy > 2 && ix < Terrain.NX - 2 && iy < Terrain.NY - 2 && s.map.hull[Terrain.Idx(ix, iy)] >= 128; }
         /// <summary>Open air inside the hill.</summary>
-        bool Cave(float x, float y) => Inside(x, y) && !Solid(x, y) && Inside(x, y + 1.5f);
+        bool Cave(float x, float y) => Inside(x, y) && !Solid(x, y) && Inside(x, y + 1.5f) && !Walled(x, y);      // the cellar of a castle has its own dressing
         bool Roof(float x, float y, float reach, out float at) { for (at = y; at < y + reach; at += .1f) if (Solid(x, at)) return true; return false; }
         bool Floor(float x, float y, float reach, out float at) { for (at = y; at > y - reach; at -= .1f) if (Solid(x, at)) { at += .05f; return true; } return false; }
         bool Level(float x, float y, float half) => Floor(x - half, y + .6f, 1.4f, out var a) && Floor(x + half, y + .6f, 1.4f, out var b) && Mathf.Abs(a - y) < .45f && Mathf.Abs(b - y) < .45f;
@@ -59,9 +59,9 @@ namespace Wyrwa
             int k = 0;
             foreach (var l in s.map.lamps)
             {
-                float x = l.x, y = l.y; if (!Inside(x, y)) continue; for (int i = 0; i < 20 && Solid(x, y); i++) y -= .25f; if (Solid(x, y) || !Roof(x, y, 8, out var top) || !Floor(x, y, 9, out var bot)) continue; float room = top - bot;
-                if (room > 5.2f && k++ % 3 != 2) { var h = Hold("UBasket", Hang, new Vector3(x, top + .1f, 2.3f), 1.15f, D(0, 90), Mat.Metal, 1, new Vector2(x, top + .3f)); Burn(h, new Vector3(x, top - 2.33f, 2.3f), 1.25f, 13, 26); }
-                else { float h0 = Mathf.Min(bot + 2.7f, top - 1.3f); var h = Hold("UTorch", Iron, new Vector3(x, h0, 3.38f), 1.35f, D(-22, 22), Mat.Metal, .5f); Burn(h, new Vector3(x, h0 + .74f, 2.75f), 1.15f, 12, 21); }
+                float x = l.x, y = l.y; bool hall = Walled(x, y); if (!Inside(x, y) && !hall) continue; for (int i = 0; i < 20 && Solid(x, y); i++) y -= .25f; float top = y + 2, bot = y - 2; if (Solid(x, y) || !hall && (!Roof(x, y, 8, out top) || !Floor(x, y, 9, out bot))) continue; float room = top - bot;
+                if (!hall && room > 5.2f && k++ % 3 != 2) { var h = Hold("UBasket", Hang, new Vector3(x, top + .1f, 2.3f), 1.15f, D(0, 90), Mat.Metal, 1, new Vector2(x, top + .3f)); Burn(h, new Vector3(x, top - 2.33f, 2.3f), 1.25f, 13, 26); }
+                else { float h0 = hall ? y : Mathf.Min(bot + 2.7f, top - 1.3f); var h = Hold("UTorch", Iron, new Vector3(x, h0, 3.38f), 1.35f, D(-22, 22), Mat.Metal, .5f); Burn(h, new Vector3(x, h0 + .74f, 2.75f), 1.15f, 12, 21); }
             }
             foreach (var c in s.map.crystals)
             {

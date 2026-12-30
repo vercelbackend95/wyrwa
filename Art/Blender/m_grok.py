@@ -1,344 +1,390 @@
 # blender -b --factory-startup -t 4 -P m_grok.py -- [preview.png]
-# Sculpts Grok the Hooker: a rotting butcher, his hook on a chain, his nail shotgun in four rarities and the scrap it spits.
+# Sculpts Grok the Hooker after Bart's picture: a fat pink brute with a grin from ear to ear, a leather harness, iron shackles, orange trousers,
+# steel toe caps, a huge blunt hook on a chain, and his nail shotgun in four rarities with the scrap it spits.
 # Same tools as the devil (m_hero.py) and the same rules: joints at the origin, front +X, limbs hang down -Z. The near side (towards the camera) is -Y.
-# He is lopsided on purpose: the torn cheek, the open eye and the stapled belly are on the near side, which the game always shows.
-# Team colour: trousers, the sash round his belly and the rag on the pack.
+# Style: big clean forms with flat planes, few colours, ink lines laid on the surface as thin black tubes. The light is painted by Toon.shader (_Ink).
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import m_hero as H
 from m_hero import *
 sc = H.sc
 PAINT.update({
-    'skin': ('8b8566', '33232a', 'b5ad86', .40, 0, .30, .45), 'gum': ('74252c', '22060a', 'a84a4c', .16, 0, .4, .3), 'ivory': ('c4aa60', '3a220e', 'e2d298', .30, 0, .7, .4), 'eyew': ('cfc27e', '7a5a2a', 'efe6b0', .08, 0, .1, 0),
-    'apron': ('b9ae93', '3a2c1e', 'd8cfb4', .46, 0, .55, .6), 'gauze': ('9a8c6c', '30241a', 'c4b894', .85, 0, .6, .6), 'welly': ('34362a', '0e0d0a', '74755c', .30, 0, .6, .7), 'sole': ('1d1a18', '080706', '4a423a', .7, 0, .5, .8),
-    'rust': ('33281f', '100a07', '604636', .70, .35, .9, .9), 'pipe': ('43403d', '15110f', 'a39c92', .40, 1, .8, 1.0), 'slime': ('8f8c48', '3e3c1a', 'c4c07c', .06, 0, .3, 0), 'drool': ('8a8864', '4a472a', 'c0bf98', .05, 0, .2, 0), 'gore': ('4c070b', '1a0304', '7a1a1a', .12, 0, .5, .2),
-    'meat': ('6d2b2a', '1e0a0c', 'a86058', .22, 0, .6, .4), 'fat': ('b5a273', '54402a', 'd8cb9c', .28, 0, .5, .4), 'bone': ('b3a27a', '3a2917', 'dccfa6', .45, 0, .7, .5), 'thread': ('1f1715', '0a0706', '4a3a32', .7, 0, .3, .3), 'hair': ('1c1712', '0a0806', '3a3024', .25, 0, .3, .2), 'tag': ('b8901e', '4a3408', 'e0bc50', .45, 0, .5, .6),
-    'hot': ('ff7a24', 'c8380e', 'ffd27a', .4, 2.9, .3, 0)})
-def solid(f, m, tris, *a, **k): return H.solid(f, m, tris * (1 if m == 'eyew' else .58), *a, **k)
-def tube(pts, rad, m, sides=6, *a, **k): return H.tube(pts, rad, m, sides if HI else max(3, (sides + 1) // 2), *a, **k)       # there are hundreds of teeth, nails and drips
-def cell(P, f, s=0):
-    """Distance to the nearest of a cloud of random points, and that point's own number 0..1: spots, drops, pores."""
-    q = P * f; i = np.floor(q).astype(np.int64); best = np.full(len(P), 9, F); num = np.zeros(len(P), F)
-    for d in np.stack(np.meshgrid(*[[-1, 0, 1]] * 3, indexing='ij'), -1).reshape(-1, 3):
-        c = i + d; r = ln(c + np.stack([hsh(c, s), hsh(c, s + 7), hsh(c, s + 13)], -1) - q); k = r < best; best[k] = r[k]; num[k] = hsh(c, s + 21)[k]
-    return best, num
+    'pink': ('d3938c', '84404c', 'e6b0a2', .92, 0, .10, .35), 'ink': ('0d0709', '0d0709', '0d0709', 1, 0, 0, 0), 'crease': ('4a1f2c', '4a1f2c', '4a1f2c', 1, 0, 0, 0), 'gash': ('8c2430', '4c1018', 'b04040', .6, 0, .1, 0), 'iris': ('a8482e', '7a2c1e', 'c86a40', .5, 0, 0, 0), 'mouth': ('6a1c20', '22060a', '9a3a38', .5, 0, .1, 0),
+    'toot': ('f0b04c', '9a4c18', 'ffe6a4', .35, 0, .10, .55), 'eyew': ('f4ece2', 'b89a98', 'ffffff', .25, 0, .02, 0), 'nail': ('b4a6a8', '5c4a50', 'e2d8d6', .35, 0, .05, .4),
+    'forged': ('5f4d57', '3a2b35', 'b09aa6', .35, 1, .03, .85), 'met': ('4a3b44', '1c1319', '8a7680', .35, 1, .05, .75), 'metd': ('342830', '140d12', '6a5862', .4, 1, .05, .75), 'capm': ('55454d', '21171c', '8c7a82', .35, 1, .05, .6), 'gold': ('9c5a26', '42200f', 'e0a052', .4, 1, .12, .8),
+    'strap': ('3c2728', '170d10', '7e5444', .6, 0, .14, .85), 'lea': ('6e4030', '2c1514', 'b87848', .6, 0, .14, .8), 'glove': ('553634', '1f1117', '8a5848', .55, 0, .10, .5), 'dark': ('38262a', '150c11', '6c4c46', .6, 0, .10, .7),
+    'oran': ('cc5f0e', '66260f', 'ee8c24', .8, 0, .12, .5), 'patch': ('765240', '35211e', 'a67c5c', .8, 0, .12, .5), 'sole': ('4e3834', '241618', '9a7862', .7, 0, .08, .9), 'hair': ('2a1f26', '0d080c', '5c4a56', .5, 0, .1, .4),
+    'wood': ('8a5430', '3a1c12', 'c98a4c', .6, 0, .22, .7), 'rust': ('83503a', '35191a', 'c07e52', .6, 1, .25, .8), 'hot': ('ff7a24', 'c8380e', 'ffd27a', .4, 2.9, .3, 0)})
 
-# ---- skin, blood, filth
-def smear(P, seed, cover, runs=.3):
-    """Where blood has run and splashed, 0..1; cover is a number or a field."""
-    q = np.stack([P[:, 0], P[:, 1], P[:, 2] * runs], 1); k = ss(1 - cover, 1.08 - cover, fbm(q, 13, seed) * .75 + fbm(P, 37, seed + 1) * .25)
-    for f, r in ((22, .34), (48, .30)): d, n = cell(P, f, seed + int(f)); k = np.maximum(k, ss(r * n + .04, r * n - .04, d) * (n > .985 - .42 * cover))
-    return k
-def blood(C, M, P, k, seed=1):
-    k = np.clip(k, 0, 1); t = fbm(P, 24, seed + 3); M = M.copy(); C = mix(C, mix(rgb('5a090d'), rgb('220405'), ss(.35, .65, t)[:, None]), (k * .94)[:, None]); M[:, 0] = mix(M[:, 0], .13 + .25 * t, k); M[:, 1] *= 1 - k * .9; return C, M
-def dead(seed=2, raw=None, rot=None, wet=None, k=1):
-    """Skin of somebody who should be buried: grey-yellow, green and purple blotches, blue veins, sores, cold sweat."""
+# ---- paint: flat colours with a few broad brush patches, plum in the hollows, light along the edges
+def solid(f, m, tris, lo, hi, h=.006, **kw):
+    if hasattr(f, 'forge'): return f.forge(m, **{k: v for k, v in kw.items() if k not in ('hide',)})
+    kw.pop('sub', 0); return H.solid(f, m, tris * (.58 if m in ('pink', 'oran', 'dark') else .62), lo, hi, h, **kw)
+def paint(p, scene):
+    base, hol, worn, ro, me, nz, es = PAINT[p.m]; es = getattr(p, 'es', es); P, N = p.V, p.N; seed = sum(map(ord, p.m)); a, b = fbm(P, 7, seed), fbm(P * A(1, 1, .45), 17, seed + 5); C = mix(rgb(base), rgb(hol), ((ss(.52, .60, a) * .6 + ss(.50, .56, b) * .4) * nz * 1.6)[:, None]); C = mix(C, rgb(worn), ((ss(.44, .38, b)) * nz * 1.4)[:, None]); ao = np.ones(len(P), F)
+    if scene:
+        for h, w in ((.018, .35), (.05, .40), (.12, .35)): ao *= 1 - w * np.clip(1 - scene(P + N * h) / h, 0, 1)
+    if getattr(p, 'rim', None) is not None: C = mix(C, rgb(worn), (p.rim * es * (.35 + .65 * ss(.40, .55, fbm(P, 12, seed + 9))))[:, None])
+    elif p.f:
+        e = .009; edge = (sum(p.f(P + A(*d) * s) for d in ((e, 0, 0), (0, e, 0), (0, 0, e)) for s in (1, -1)) - 6 * p.f(P)) / e; C = mix(C, rgb(hol), np.clip(-edge * .9, 0, .75)[:, None]); C = mix(C, rgb(worn), (ss(.16, .55, edge) * es)[:, None])
+    if p.along is not None and p.m == 'toot': t = p.along[:, None]; C = mix(C * mix(.62, 1, np.clip(t * 2.4, 0, 1)), rgb(worn), ss(.45, .95, t) * .55)
+    M = np.stack([np.full(len(P), ro, F), np.full(len(P), me, F)], 1)
+    if me < 2 and p.m not in ('ink', 'crease'): C = C * mix(rgb('4a2c42'), 1, ao[:, None])
+    al = np.zeros(len(P), F) if p.team is True else np.ones(len(P), F) if p.team is False else 1 - np.clip(p.team(P), 0, 1).astype(F)
+    if p.hook: r = p.hook(C, M, P, N); C, M = r[0], r[1]; al = r[2] if len(r) > 2 else al
+    p.C = np.concatenate([np.clip(C, 0, 1), al[:, None]], 1).astype(F); p.M = M
+H.paint = paint
+def tint(h, k, how=mix): return lambda C, M, P, N: (how(C, rgb(h), np.clip(k(P), 0, 1)[:, None]), M)
+def both(*hs):
     def hook(C, M, P, N):
-        L = np.clip(C.mean(1, keepdims=True) / .56, .15, 1.35); M = M.copy(); f = lambda a: a[:, None]
-        C = mix(C, rgb('76804a') * L, f(ss(.50, .74, fbm(P, 6.5, seed)) * .62 * k)); C = mix(C, rgb('77485c') * L, f(ss(.50, .72, fbm(P, 8, seed + 3)) * .66 * k)); C = mix(C, rgb('d2caa4') * L, f(ss(.46, .26, fbm(P, 11, seed + 6)) * .45))
-        v = np.abs(fbm(P, 7.5, seed + 9) - .5); C = mix(C, rgb('3b4058') * np.minimum(L, 1), f(ss(.020, .004, v) * ss(.42, .58, fbm(P, 5, seed + 11)) * .62))
-        d, n = cell(P, 30, seed); C = mix(C, rgb('53302a') * L, f(ss(.30 * n, .16 * n, d) * (n > .55) * .6)); d, n = cell(P, 75, seed + 2); C = mix(C, rgb('3f2a28') * L, f(ss(.42, .20, d) * (n > .45) * .35))
-        if raw: C = mix(C, rgb('8a302c') * L, f(np.clip(raw(P) * (.6 + .8 * fbm(P, 20, seed + 5)), 0, 1) * .8))
-        if rot: g = np.clip(rot(P) * (.55 + .9 * fbm(P, 18, seed + 4)), 0, 1); C = mix(C, rgb('3c4420') * L, f(g * .8)); M[:, 0] = mix(M[:, 0], .16, g)
-        M[:, 0] = mix(M[:, 0], .17, ss(.48, .66, fbm(P, 10, seed + 8)) * .8)
-        if wet: C, M = blood(C, M, P, wet(P), seed)
+        for h in hs: C, M = h(C, M, P, N)[:2]
         return C, M
     return hook
-def flab(f, a=.0045, s=1, fr=17):
-    """Loose, lumpy skin with swollen veins and pores."""
-    return lambda P: f(P) - (fbm(P, fr, s) - .5) * a - .0024 * ss(.030, .0, np.abs(fbm(P, 7.5, s + 60) - .5)) * ss(.42, .58, fbm(P, 5, s + 62)) + .0010 * ss(.35, .1, cell(P, 95, s)[0]) * HI
-def folds(f, n, w, q, a): return lambda P: f(P) - a * np.sin((P @ A(*n) + .010 * fbm(P, 9, 3)) * w) * q(P)
-def ring_(p, n, prof, m, hook, sides=8, line=0):
-    """A small round thing standing on the skin: prof is (radius, height) from the rim to the tip."""
-    s = unit(np.cross(n, A(.3, .9, .2))); w = np.cross(n, s); k = sides * 2 if HI else max(5, sides * 3 // 4); V, N, T = [], [], []; prof = np.array(prof, F); g = np.gradient(prof, axis=0)
-    for i, (r, h) in enumerate(prof):
-        for j in range(k): a = j / k * math.tau; e = s * math.cos(a) + w * math.sin(a); V.append(p + e * r + n * h); N.append(unit(e * g[i, 1] - n * g[i, 0]))
-    for i in range(len(prof) - 1):
-        for j in range(k): a, b = i * k + j, i * k + (j + 1) % k; T += [(a, b, a + k), (b, b + k, a + k)]
-    al = np.repeat(np.linspace(0, 1, len(prof)), k).astype(F); return add(Piece(np.array(V, F), np.array(T), np.array(N, F), m, None, line), hook=lambda C, M, P, N: hook(al, C, M))
-PUS = lambda al, C, M: (np.stack([np.interp(al, [0, .25, .5, .72, 1], c) for c in np.array([rgb(h) for h in ('7c6454', '5e2a26', '4e1c1c', '7c6c3a', 'a39c68')]).T], 1).astype(F), np.stack([np.interp(al, [0, .5, 1], [.40, .28, .16]), al * 0], 1).astype(F))
-BLISTER = lambda al, C, M: (np.stack([np.interp(al, [0, .3, 1], c) for c in np.array([rgb(h) for h in ('7a5a56', '4a1a2a', '64163a')]).T], 1).astype(F), np.stack([np.interp(al, [0, 1], [.3, .06]), al * 0], 1).astype(F))
-def boil(p, n, r, kind=PUS, h=1.0): ring_(p, n, [(r * a, r * b * h) for a, b in ((2.0, -.22), (1.45, .06), (1.05, .40), (.78, .70), (.45, .92), (.02, 1.0))], 'gum', kind)
-def boils(src, count, lo, hi, mask, seed=1, bunch=3, dark=.25):
-    """Clusters of sores on a sculpted piece, where mask is high."""
-    g = np.random.default_rng(seed); V, T = src.V, src.T; tri = V[T]; ar = ln(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])) * mask(tri.mean(1)); got = []
-    for i in g.choice(len(T), count * 4, p=ar / ar.sum()):
-        c = tri[i].mean(0)
-        if any(ln(c - q) < .055 for q in got): continue
-        got.append(c)
-        for j in range(1 + int(g.random() * bunch)):
-            r = (lo + (hi - lo) * g.random() ** 2) * (1 if j == 0 else .55); q, n = stick(src.f, c + (g.normal(0, r * 1.7, 3) if j else 0)); boil(q, n, r, BLISTER if g.random() < dark else PUS, .7 + .5 * g.random())
-        if len(got) >= count: break
-def chainfield(pts, r):
-    pts = [A(*p) for p in pts]; n = len(pts) - 1; rr = [r * (.35 + .65 * math.sin(math.pi * (i + .5) / (n + 1)) ** .5) for i in range(n + 1)]; return U(*[rc(pts[i], pts[i + 1], rr[i], rr[i + 1]) for i in range(n)], k=r * .4)
-def staple(f, p, along, w=.030, m='steel', r=.0042):
-    """A bent iron staple across a wound."""
-    p, n = stick(f, p); s = unit(np.cross(n, unit(A(*along)))); a, na = stick(f, p - s * w); b, nb = stick(f, p + s * w); h = .013; tube([a - na * .008, a + n * h * .8, a + s * w * .25 + n * h, b - s * w * .25 + n * h, b + n * h * .8, b - nb * .008], [r] * 6, m, 5, line=0)
-    for q, m_ in ((a, na), (b, nb)): ring_(q, m_, [(.0105, -.002), (.007, .003), (.002, .004)], 'gore', lambda al, C, M: (C, M), 6)
-def nail(p, d, l, r=.0055, m='rust', head=2.0, bend=0):
-    """A nail: p is where it goes in, d points to the head."""
-    p, d = A(*p), unit(A(*d)); s = unit(np.cross(d, A(.2, .9, .3))); tube([p - d * .01, p + d * l * .5 + s * bend * .4, p + d * l + s * bend], [r, r, r], m, 5, line=.4); e = p + d * l + s * bend; ring_(e - d * .001, d, [(r * head * .9, -.002), (r * head, .001), (r * head, .005), (r * .3, .0075)], m, lambda al, C, M: (C, M), 7)
-def string(p, l, r, m='drool', sway=(0, 0), n=6, bead=1.7):
-    """Spit or slime that hangs, thins out and ends in a drop."""
-    k = np.linspace(0, 1, n); pts = np.stack([p[0] + sway[0] * k ** 2, p[1] + sway[1] * k ** 2, p[2] - l * k], 1); rad = r * (.34 + .50 * (1 - k) ** 3) ; rad[-2:] = r * bead * .42, r * bead * .62; tube(pts, rad, m, 5, line=0)
-def strand(f, pts, r, m='hair', lift=.002, seed=1):
-    g = np.random.default_rng(seed); q = [stick(f, A(*p) + g.normal(0, .004, 3)) for p in pts]; tube([p + n * lift for p, n in q], [r * (1 - .7 * i / (len(q) - 1)) for i in range(len(q))], m, 4, line=0)
-def stain(seed, cover, dirt=.35, runs=.3, hem=None):
-    """Cloth, rubber and leather of a butcher: old brown grease under fresh blood."""
-    def hook(C, M, P, N):
-        g = fbm(P, 7, seed + 40); C = mix(C, C * rgb('9a8458') * 1.2, (ss(.42, .62, g) * dirt * 1.1)[:, None]); C = mix(C, rgb('2a1c10'), (ss(.55, .78, fbm(P, 15, seed + 41)) * dirt)[:, None]); C, M = blood(C, M, P, smear(P, seed + 5, (cover(P) if callable(cover) else cover) * .9 + .06, runs) * .55, seed + 1); C, M = blood(C, M, P, smear(P, seed, cover(P) if callable(cover) else cover, runs), seed)
-        if hem: C = mix(C, rgb('1c1510'), np.clip(hem(P), 0, 1)[:, None] * .8)
-        return C, M
-    return hook
+def ball(c, r, soft=.5): c = A(*c); return lambda P: ss(r, r * (1 - soft), ln(P - c))
+
+# ---- forms
+def frame(d, up): d = unit(A(*d)); u = A(*up); u = u - d * (u @ d); u = unit(u) if ln(u) > .02 else unit(np.cross(d, A(.3, .8, .2))); return np.stack([d, np.cross(u, d), u], 1)
+def obx(c, M, h, bev):
+    c, h = A(*c), A(*h)
+    def f(P): q = np.abs((P - c) @ M) - h; d = q.max(1); return np.maximum(d, np.maximum(np.maximum(q[:, 0] + q[:, 1], q[:, 1] + q[:, 2]), q[:, 0] + q[:, 2]) * .7071 + bev * .7071)
+    f.forge = lambda m, **kw: forge([c - M[:, 0] * h[0], c + M[:, 0] * h[0]], [h[1]] * 2, [h[2]] * 2, bev, M[:, 2], m, f, **kw); return f
+def beam(pts, w, t, bev, up, ends=0.0, k=0):
+    """A bar forged in straight pieces through the points: w half its width in the plane of the bend, t half its thickness along up."""
+    pts = [A(*p) for p in pts]; n = len(pts) - 1; w = [w] * (n + 1) if np.isscalar(w) else w; t = [t] * (n + 1) if np.isscalar(t) else t; ds = [unit(pts[i + 1] - pts[i]) for i in range(n)]; loop = n > 2 and ln(pts[0] - pts[-1]) < 1e-3; segs = []
+    for i in range(n):
+        L = float(ln(pts[i + 1] - pts[i])); cuts = []
+        for j, q, s in ((i - 1, pts[i], -1), (i + 1, pts[i + 1], 1)):
+            if loop: j %= n
+            cuts.append((unit(ds[i] + ds[j]) * s, q) if 0 <= j < n else (ds[i] * s, q + ds[i] * s * ends))          # clean mitres between the pieces
+        segs.append((pts[i], frame(ds[i], up), L, w[i], w[i + 1], t[i], t[i + 1], cuts))
+    def one(sg):
+        a, M, L, w0, w1, t0, t1, cuts = sg
+        def f(P):
+            q = (P - a) @ M; h = np.clip(q[:, 0] / L, -.3, 1.3); x, y = np.abs(q[:, 1]) - (w0 + (w1 - w0) * h), np.abs(q[:, 2]) - (t0 + (t1 - t0) * h); d = np.maximum(np.maximum(x, y), (x + y + bev) * .7071)
+            for nn, c in cuts: d = np.maximum(d, (P - c) @ nn)
+            return d
+        return f
+    f = U(*[one(g) for g in segs], k=k); f.forge = lambda m, **kw: forge(pts if not ends else [pts[0] - ds[0] * ends] + pts[1:-1] + [pts[-1] + ds[-1] * ends], w, t, bev, up, m, f, **kw); return f
+def forge(pts, w, t, bev, up, m, f, sub=1, **kw):
+    """The exact mesh of a beam: flat planes that meet in narrow bevels, light along the edges. A closed path makes a ring."""
+    pts = [A(*p) for p in pts]; n = len(pts) - 1; loop = n > 2 and ln(pts[0] - pts[-1]) < 1e-3; ds = [unit(pts[i + 1] - pts[i]) for i in range(n)]; V, N, X, T = [], [], [], []; Q = 4 + 2 * (sub - 1); ins = [0, *np.linspace(.18, .82, Q - 2), 1]; first = None; base = 0
+    def prof(wi, ti, b, k=1.0):
+        o = []
+        for a, c in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            for q in ins: s = q * 2 - 1; o.append((a * wi - c * s * (wi - b), c * ti + a * s * (ti - b), a, c, 1.0 if q in (0, 1) else 0.0))
+        return np.array(o, F)
+    K = 4 * Q; rings = 0
+    def ring(P, Nn, e): nonlocal rings; V.append(P); N.append(Nn); X.append(e); rings += 1
+    for i in range(n):
+        M = frame(ds[i], up); L = float(ln(pts[i + 1] - pts[i])); b = min(bev, *(np.array([w[i], w[i + 1], t[i], t[i + 1]]) * .8)); A0, A1 = prof(w[i], t[i], b), prof(w[i + 1], t[i + 1], b); E = []
+        for j, q, Z in ((i - 1, pts[i], A0), (i + 1, pts[i + 1], A1)):
+            if loop: j %= n
+            P = q + Z[:, :1] * M[:, 1] + Z[:, 1:2] * M[:, 2]
+            if 0 <= j < n: nn = unit(ds[i] + ds[j]); P = P + ds[i] * (((q - P) @ nn) / (ds[i] @ nn))[:, None]
+            else: P = P - ds[i] * (b if j > 0 else -b)
+            E.append(P)
+        Nn = unit(A0[:, 2:3] * M[:, 1] + A0[:, 3:4] * M[:, 2]); g = min(.012 / max(L, .013), .2)
+        if i == 0 and not loop: Z = prof(w[0] - b, t[0] - b, b * .08); ring(pts[0] + (Z[:, :1] * M[:, 1] + Z[:, 1:2] * M[:, 2]) * .84, np.repeat(-ds[0][None], K, 0), np.zeros(K, F)); ring(pts[0] + Z[:, :1] * M[:, 1] + Z[:, 1:2] * M[:, 2], np.repeat(-ds[0][None], K, 0), np.ones(K, F))
+        for h, e in ((g * .4, .35), (g * 1.4, 0), *[(x, 0) for x in np.linspace(g * 1.4, 1 - g * 1.4, sub + 1)[1:-1]], (1 - g * 1.4, 0), (1 - g * .4, .35)): h = 0 if (h < g * .9 and i == 0 and not loop) else 1 if (h > 1 - g * .9 and i == n - 1 and not loop) else h; ring(E[0] + (E[1] - E[0]) * h, Nn, np.maximum(A0[:, 4], e))
+        if i == n - 1 and not loop: Z = prof(w[-1] - b, t[-1] - b, b * .08); ring(pts[-1] + Z[:, :1] * M[:, 1] + Z[:, 1:2] * M[:, 2], np.repeat(ds[-1][None], K, 0), np.ones(K, F)); ring(pts[-1] + (Z[:, :1] * M[:, 1] + Z[:, 1:2] * M[:, 2]) * .84, np.repeat(ds[-1][None], K, 0), np.zeros(K, F))
+    for i in range(rings - (0 if loop else 1)):
+        a, c = i * K, (i + 1) % rings * K
+        for j in range(K): k = (j + 1) % K; T += [(a + j, a + k, c + j), (a + k, c + k, c + j)]
+    if not loop: T += [q for j in range(1, K - 1) for q in ((0, j + 1, j), ((rings - 1) * K, (rings - 1) * K + j, (rings - 1) * K + j + 1))]
+    V = np.concatenate(V); T = np.array(T); T = T[ln(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])) > 2e-7]
+    return add(Piece(V.astype(F), T, np.concatenate(N).astype(F), m, f), rim=np.concatenate(X), **kw)
+def bound(pts, r): p = np.array(pts, F); return p.min(0) - r, p.max(0) + r
+def bar(pts, w, t, bev, up, m, tris, h=.0062, ends=0.0, k=0, **kw): f = beam(pts, w, t, bev, up, ends, k); lo, hi = bound(pts, max(np.max(w), np.max(t)) * 1.5 + .02 + ends); return solid(f, m, tris, lo, hi, h, **kw)
+def curve(pts, n):
+    p = np.array(pts, F); p = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]); k = np.linspace(0, len(pts) - 1 - 1e-4, n); i = k.astype(int); t = (k - i)[:, None].astype(F); a, b, c, d = p[i], p[i + 1], p[i + 2], p[i + 3]; return ((2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) * .5).astype(F)
+def lay(f, pts, n, relax=6):
+    """A path over the surface f: pulled taut, but never inside."""
+    q = np.array([stick(f, p)[0] for p in curve(pts, n)], F)
+    for _ in range(relax): q[1:-1] = (q[:-2] + q[1:-1] * 2 + q[2:]) / 4; d = f(q); N = normals(f, q, .004); q = q - N * np.minimum(d, 0)[:, None]
+    return q
+def line(f, pts, r=.0045, m='ink', n=None, lift=.0012, taper=1, hook=None):
+    """An ink stroke on the surface f, thin at both ends."""
+    n = (n or max(4, len(pts) * 3)) * (3 if HI else 1); q = lay(f, pts, n, 1); N = normals(f, q, .004); k = np.linspace(0, 1, n); rad = (r * ((np.sin(k * math.pi) ** .55) * taper + (1 - taper) + .06))[:, None]; S = unit(np.cross(N, unit(np.gradient(q, axis=0)))); V = np.stack([q + S * rad - N * .002, q + N * (lift + rad * .7), q - S * rad - N * .002], 1).reshape(-1, 3); T = []
+    for i in range(n - 1):
+        for a in (i * 3, i * 3 + 1): T += [(a, a + 3, a + 1), (a + 1, a + 3, a + 4)]
+    return add(Piece(V.astype(F), np.array(T), np.stack([unit(N + S * .7), N, unit(N - S * .7)], 1).reshape(-1, 3).astype(F), m, None, 0), **({'hook': hook} if hook else {}))
+def strap(f, pts, w, m='strap', n=26, th=.016, relax=8, hook=None, cap=True, q=None):
+    """A leather strap lying on f, with light worn edges."""
+    n = n * 3 if HI else n; q = lay(f, pts, n, relax * (6 if HI else 1)) if q is None else q; n = len(q); Nn = normals(f, q, .012); T = unit(np.gradient(q, axis=0)); S = unit(np.cross(Nn, T)); Nn = np.cross(T, S); prof = [(-1, -.012, -1, 0), (-1, th * .75, -.8, .6), (-.80, th, -.1, 1), (-.62, th * .93, 0, 1), (.62, th * .93, 0, 1), (.80, th, .1, 1), (1, th * .75, .8, .6), (1, -.012, 1, 0)]; k = len(prof); V, N, X = [], [], []
+    for a, h, ns, nn in prof: V.append(q + S * (a * w) + Nn * h); N.append(unit(S * ns + Nn * nn)); X.append(np.full(n, abs(a), F))
+    V, N, X = [np.stack(z, 1).reshape(-1, *z[0].shape[1:]) for z in (V, N, X)]; tr = []
+    for i in range(n - 1):
+        for j in range(k - 1): a = i * k + j; tr += [(a, a + k, a + 1), (a + 1, a + k, a + k + 1)]
+    if cap:
+        for i in (0, n - 1): tr += [((i * k, i * k + j + 1, i * k + j) if i else (i * k, i * k + j, i * k + j + 1)) for j in range(1, k - 1)]
+    base, dk, hi = [rgb(PAINT[m][j]) for j in (0, 1, 2)]
+    def hk(C, M, P, N_): g = fbm(P, 15, 7); C = mix(base, dk, (ss(.50, .58, g) * .45)[:, None]); C = mix(C, dk, (ss(.62, .60, X) * ss(.52, .60, X) * .7)[:, None]); C = mix(C, hi, (ss(.70, .82, X) * (.55 + .45 * ss(.4, .5, fbm(P, 22, 3))))[:, None]); return hook(C, M, P, N_) if hook else (C, M)
+    p = add(Piece(V.astype(F), np.array(tr), N.astype(F), m, None, 1), hook=hk); p.path = q; return p
+def near(q, r):
+    """1 close to the path q, 0 beyond r: the shade under a strap."""
+    q = np.array(q, F)[::2]; return lambda P: ss(r, r * .35, np.sqrt(np.min([((P - c) ** 2).sum(1) for c in q], 0)))
+def at_(f, p, d, up):
+    """Point where a ray from p along d meets f, and a frame there: x out of the surface, z along up."""
+    q, n = on(f, p, d, 2); return q, frame(n, up)
+def buckle(f, c, up, a, b, r=.011, m='met', lift=.012, tris=260):
+    """A square iron loop lying on f at c."""
+    q, n = stick(f, c); M = frame(n, up); q = q + n * lift; P4 = [q + M[:, 1] * (y * a) + M[:, 2] * (z * b) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; fs = beam(P4, r, r * .8, r * .4, n); lo, hi = bound(P4, .04); solid(fs, m, tris, lo, hi, .0052); return q, M
+def stitch(f, pts, n, w=.016, r=.0042, m='gash'):
+    """An old cut, sewn up."""
+    line(f, pts, r, m); q = lay(f, pts, n + 2, 1); g = np.random.default_rng(n)
+    for i in range(1, n + 1): t = unit(q[i + 1] - q[i - 1]); nn = normals(f, q[i:i + 1], .004)[0]; s = unit(np.cross(nn, t) + t * g.normal(0, .35)); line(f, [q[i] - s * w, q[i], q[i] + s * w], r * .72, 'ink' if i % 2 else m, 4)
+def clink(c, M, L=.090, W=.058, r=.0205, m='metd', tris=420, gap=None):
+    """A heavy chain link with flat planes: long side along the first axis of M, lying in the plane of its first two."""
+    c = A(*c); P8 = [(L, .45 * W), (.55 * L, W), (-.55 * L, W), (-L, .45 * W), (-L, -.45 * W), (-.55 * L, -W), (.55 * L, -W), (L, -.45 * W), (L, .45 * W)]; P8 = P8[gap:] + P8[1:gap] if gap else P8; pts = [c + M[:, 0] * x + M[:, 1] * y for x, y in P8]; return bar(pts, r, r, r * .55, M[:, 2], m, tris, .0058)
 
 # ---- trunk. Origin: the spine at the hips
 def torso_f():
-    rib = ell((-.03, 0, .33), (.215, .272, .225)); hump = ell((-.135, .03, .50), (.200, .245, .190)); hump2 = ell((-.10, -.115, .575), (.125, .130, .105)); belly = ell((.090, 0, .125), (.255, .288, .235)); low = ell((.115, -.01, .000), (.225, .268, .150))
-    side = U(ell((-.03, -.215, .055), (.150, .100, .120)), ell((-.03, .205, .075), (.150, .105, .115)), k=.02); dug = U(ell((.130, -.140, .305), (.092, .112, .112), rot=(.15, .12, 0)), ell((.130, .130, .325), (.092, .112, .100)), k=.02); sh = U(ell((-.010, -.300, .450), (.118, .098, .112)), ell((-.010, .300, .455), (.118, .098, .108)), k=0); trap = Mir(rc((-.03, .05, .575), (-.01, .23, .505), .100, .085)); neck = rc((.0, 0, .50), (.125, 0, .555), .165, .128)
-    roll = Mir(U(rc((-.16, .05, .245), (-.03, .240, .215), .080, .064), rc((-.17, .05, .115), (-.05, .250, .080), .088, .072))); nr = U(rc((-.11, -.10, .635), (-.10, .10, .640), .060, .060), rc((-.13, -.12, .560), (-.12, .13, .565), .070, .070), k=.012)
-    b = U(U(rib, hump, hump2, trap, sh, neck, k=.05), U(belly, low, k=.020), side, roll, nr, k=.020); b = U(b, dug, k=.016); spine = U(*[ell((-.335 + .16 * ((z - .47) / .2) ** 2, .025, z), (.030, .024, .021)) for z in (.36, .42, .48, .54, .60, .655)], k=.01); b = U(b, spine, k=.03)
-    return folds(b, (.45, 0, 1), 88, lambda P: ss(.17, .23, np.abs(P[:, 1])) * ss(.31, .23, P[:, 2]) * ss(.02, .08, P[:, 2]), .0040)
-GASH = [(.330, -.060, .245), (.300, -.165, .205), (.235, -.235, .150), (.150, -.275, .080), (.070, -.290, .020)]
-def apron_mask(P):
-    """How far inside the apron's edge a point is (negative: inside), torn on the near side."""
-    y, z = P[:, 1], P[:, 2]; w = .150 + .125 * ss(.42, .12, z); t = .016 * (fbm(P, 16, 5) - .5) * 2 + .055 * ss(.09, .02, np.abs(z - .17)) * (y < 0); return np.maximum(np.maximum(np.abs(y) - w + t, z - .435 - .02 * np.cos(y * 22)), .03 - P[:, 0])
+    belly = ell((.125, 0, .285), (.400, .450, .325)); low = ell((.10, 0, .16), (.385, .425, .215)); chest = ell((-.03, 0, .565), (.320, .450, .265)); hump = ell((-.15, 0, .700), (.255, .400, .215)); pec = U(ell((.155, -.275, .580), (.185, .215, .135), rot=(.18, .16, -.15)), ell((.170, .215, .575), (.185, .225, .135), rot=(-.18, .16, 0))); side = Mir(ell((-.03, .30, .30), (.24, .165, .150))); trap = Mir(rc((-.10, .10, .78), (-.05, .42, .700), .13, .12))
+    f = U(U(belly, low, k=.05), U(chest, hump, trap, k=.10), k=.045); f = U(f, side, k=.03); return U(f, pec, k=.022)
 def torso():
-    b0 = torso_f(); gash = chainfield([stick(b0, p)[0] for p in GASH], .024); b = flab(Cut(b0, gash, k=.020), .0075, 2)
-    pit = lambda P: ss(.15, .02, ln((np.stack([P[:, 0], np.abs(P[:, 1]), P[:, 2]], 1) - A(.02, .30, .335)) * A(1, 1, .8))) + ss(-.12, -.30, P[:, 0]) * .45
-    raw = lambda P: ss(.040, .006, gash(P)) + ss(.03, .0, np.abs(P[:, 2] - .245 + .2 * np.abs(P[:, 1]))) * ss(.0, .1, P[:, 0]) * .8
-    wet = lambda P: np.maximum(ss(.008, -.004, gash(P)), smear(P, 4, .22 + .36 * ss(.16, .0, gash(P)) * (P[:, 2] < .20) + .20 * ss(.40, .55, P[:, 2]) * ss(.02, .15, P[:, 0]), .22))
-    s = solid(b, 'skin', 7600, (-.40, -.46, -.18), (.40, .46, .76), .0070, hook=dead(2, raw, pit, wet)); s.f = b
-    # the belly has burst and was closed with whatever lay about
-    for i, t in enumerate(np.linspace(.4, 3.7, 7)): j = int(t); p = mix(A(*GASH[j]), A(*GASH[j + 1]), t - j); staple(b, p, A(*GASH[j + 1]) - A(*GASH[j]), .032 + .004 * (i % 2), 'rust' if i % 3 else 'steel', .0050)
-    for p, l in ((GASH[2], .050), (GASH[3], .075), (GASH[1], .035)): q, n = stick(b, A(*p) + A(.0, 0, -.022)); string(q + n * .006, l, .0065, 'slime', (.0, -.004))
-    # apron: stiff with grease, hung round his neck on a strap, torn open over the wound
-    ap = And(Grow(b0, .017), apron_mask, k=.007); ap2 = lambda P: ap(P) - .0045 * np.sin(P[:, 1] * 60 + 6 * vn(P, 5, 2) + P[:, 2] * 9) * ss(.0, .05, P[:, 0]); solid(ap2, 'apron', 3300, (-.02, -.34, -.20), (.42, .34, .48), .0068, hide=[Grow(b0, .003)], hook=stain(11, lambda P: .30 + .26 * ss(.30, .02, P[:, 2]) + .20 * ss(-.02, -.2, P[:, 1]), .5))
-    for sd in (-1, 1):
-        st = And(band(b0, (.16, 0, .30), (.42, sd * .80, .30), .021, .020), lambda P, sd=sd: .36 - P[:, 2], lambda P, sd=sd: -.02 - sd * P[:, 1], k=.004); solid(st, 'leatherd', 620, (-.36, -.30, .33), (.40, .30, .76), .0070, hide=[Grow(b0, .003)], hook=stain(14, .25))
-        p, n = on(Grow(b0, .018), (.7, sd * .118, .405), (-1, 0, 0)); solid(At(tor((0, 0, 0), .022, .0060), tuple(p + n * .006), (0, math.pi / 2 - .3, 0)), 'rust', 150, p - .05, p + .05, .0050)
-    # a strap for the pack, sewn cuts, sores, back hair
-    girth = band(b0, (-.05, 0, .300), (-.42, 0, 1), .026, .015); solid(And(girth, lambda P: P[:, 0] - .10 - .02 * np.abs(P[:, 1]), k=.004), 'leather', 800, (-.38, -.46, .10), (.16, .46, .50), .0072, hide=[Grow(b0, .003)], hook=stain(17, .3))
-    from_ = lambda c, r: (lambda P: ss(r, r * .4, ln(P - A(*c))))
-    boils(s, 10, .008, .016, lambda P: ss(-.05, -.18, P[:, 0]) * ss(.38, .50, P[:, 2]) + .7 * from_((.0, -.2, .60), .14)(P), 5); boils(s, 7, .008, .016, lambda P: from_((.02, -.28, .16), .16)(P) * (gash(P) > .05), 6); boils(s, 5, .007, .013, from_((.12, -.20, .37), .12), 8); boils(s, 4, .008, .015, from_((.0, .28, .2), .2), 9)
-    fur(s, 60, .070, .0042, lambda p, n: (0, 0, -1), lambda c: ss(.12, .03, ln((np.stack([c[:, 0], np.abs(c[:, 1]), c[:, 2]], 1) - A(.02, .31, .33)))) + .10 * ss(-.05, -.2, c[:, 0]), tip='241a14', root='0c0806', lift=.4, seed=8)
+    b = torso_f(); s1 = lay(b, [(-.30, -.30, .85), (-.06, -.36, .84), (.11, -.32, .77), (.23, -.22, .665)], 22, 8); ring = stick(b, (.29, -.180, .600))[0]; s2 = lay(b, [ring, (.37, -.03, .555), (.43, .16, .465), (.35, .36, .33), (.17, .45, .18), (.02, .44, .06)], 30, 8); s3 = lay(b, [ring, (.36, -.22, .50), (.43, -.25, .38), (.43, -.27, .27)], 16, 4); s4 = lay(b, [(-.25, .28, .86), (-.02, .31, .82), (.18, .30, .70), (.30, .27, .55), (.38, .23, .42)], 20, 6)
+    nip = [on(b, (.6, y, z), (-1, 0, 0), 2)[0] for y, z in ((-.335, .590), (.235, .600))]; nav = on(b, (1, .035, .205), (-1, 0, 0), 2)[0]; shade = near(np.concatenate([s1, s2, s3, s4]), .085)
+    def skin(C, M, P, N):
+        C = mix(C, rgb('c06a68'), (ss(.50, .62, fbm(P, 5, 4)) * .16 + ball((.45, 0, .12), .30)(P) * .16 + ball((.0, -.45, .78), .20)(P) * .22)[:, None]); C = mix(C, rgb('f0bcae'), (ball((.40, -.05, .42), .22)(P) * .35)[:, None])
+        C = C * mix(rgb('a06a78'), 1, (1 - shade(P) * .75)[:, None])
+        for q in nip: C = mix(C, rgb('c86a5c'), ball(q, .050, .7)(P)[:, None] * .6)
+        d = ln(P - nav); M[:, 0] = np.where(d < .03, .86, M[:, 0]); C = mix(C, rgb('7a3a2c'), ss(.024, .014, d)[:, None]); C = mix(C, rgb('c8906a'), (ss(.040, .026, d) * ss(.018, .026, d) * .7)[:, None]); return C, M
+    s = solid(Cut(b, ell(tuple(nav), (.022, .018, .020)), k=.015), 'pink', 17000, (-.48, -.62, -.12), (.62, .62, .98), .0072, hook=skin)
+    for q in nip: n = normals(b, q[None], .004)[0]; solid(ell(tuple(q + n * .004), (.019, .021, .021)), 'pink', 90, q - .05, q + .05, .006, line=.6, hook=lambda C, M, P, N: (C * 0 + rgb('d0522c'), M * A(.9, 1)))
+    # folds and creases, drawn as the picture draws them
+    for pts, r, m in (([(.02, -.47, .53), (.16, -.43, .485), (.28, -.36, .450), (.36, -.28, .440), (.40, -.23, .455)], .0062, 'ink'), ([(.42, .08, .465), (.39, .25, .45), (.27, .38, .47)], .0052, 'ink'), ([(-.10, -.47, .43), (.05, -.48, .37), (.17, -.45, .345)], .0050, 'crease'), ([(-.12, -.46, .20), (.03, -.48, .15), (.17, -.45, .155)], .0050, 'crease'), ([(.30, -.36, .60), (.25, -.41, .53)], .0040, 'crease'), ([(.45, -.02, .445), (.475, .02, .425)], .0040, 'crease'), ([(.40, .05, -.01), (.43, .09, .03), (.44, .12, .06)], .0040, 'crease'), ([(.50, .05, .25), (.505, .065, .31), (.49, .08, .36)], .0034, 'crease'), ([(.33, .33, .10), (.31, .36, .15)], .0038, 'crease')): line(b, pts, r, m)
+    # old cuts on the belly and by the shoulder
+    stitch(b, [(.46, -.135, .325), (.48, -.09, .37), (.475, -.03, .425)], 5, .024, .0050); line(b, [(.47, -.06, .455), (.49, -.005, .395)], .0045, 'gash'); stitch(b, [(.45, -.14, .13), (.46, -.12, .18), (.47, -.10, .21)], 2, .018, .0045); line(b, [(.13, -.49, .45), (.10, -.49, .40)], .004, 'gash')
+    # the harness
+    strap(b, None, .074, 'strap', th=.032, q=s1); strap(b, None, .052, 'strap', th=.025, q=s2); strap(b, None, .040, 'strap', th=.021, q=s3); strap(b, None, .048, 'strap', th=.022, q=s4)
+    n = unit(normals(b, ring[None], .01)[0] * .4 + A(.75, -.55, .25)); Mf = frame(n, (0, .3, 1)); solid(beam([ring + n * .050 + (Mf[:, 1] * math.cos(a) + Mf[:, 2] * math.sin(a)) * .086 for a in (i * math.tau / 8 for i in range(9))], .0180, .0200, .009, n), 'met', 620, ring - .15, ring + .15, .0056)
+    for q, up, a, b_ in ((s1[12], s1[13] - s1[11], .078, .032), (s2[8], s2[9] - s2[7], .064, .030), (s2[19], s2[20] - s2[18], .062, .032), (s3[4], s3[5] - s3[3], .050, .018), (s4[12], s4[13] - s4[11], .058, .026)): buckle(b, q, up, a, b_, .014, 'met', .026)
+    for q in (s1[5], s1[8], s2[13], s2[15], s3[8], s3[10]): p, n = stick(b, q); rivet(p + n * .015, n, .0085, 'gold')
+    # the pouch that hangs from the harness on the near side: a flap like a beam, a dark box under it
+    p, n = stick(b, (.40, -.285, .235)); M = frame(n, (.10, -.25, 1)); q = p + n * .045; solid(obx(q - M[:, 2] * .065, M, (.050, .068, .085), .022), 'dark', 420, q - .22, q + .22, .0066); solid(obx(q + M[:, 2] * .035 + n * .008, M, (.058, .092, .024), .014), 'lea', 320, q - .22, q + .22, .0062); solid(obx(q + M[:, 2] * .020 + M[:, 1] * -.088 + n * .012, M, (.030, .020, .036), .010), 'lea', 160, q - .2, q + .2, .0062)
+    # the holster ring on the far hip
+    p, n = stick(b, (.10, .46, .16)); M = frame(n, (0, 0, 1)); solid(obx(p + n * .030, M, (.034, .055, .110), .020), 'dark', 320, p - .2, p + .2, .0066); clink(p + n * .062 + A(0, 0, -.02), np.stack([M[:, 2], M[:, 1], M[:, 0]], 1), .075, .045, .015, 'metd', 260)
     return close('GTorso')
 def pack():
-    """A rack of rusty iron on his back: a slab of ribs gone green, his cleaver, his bone saw and the hooks. Origin: where it leans on the back."""
-    iron = []
-    for y in (-.150, .150): p = [(-.150, y, -.20), (-.165, y, .05), (-.150, y * 1.02, .30), (-.150, y * 1.05, .46), (-.195, y * 1.07, .535), (-.265, y * 1.08, .530), (-.300, y * 1.08, .465), (-.290, y * 1.08, .435)]; tube(p, [.0165, .0165, .0165, .016, .015, .013, .009, .002], 'rust', 7, up=(0, 1, 0))
-    for z in (-.15, .30): iron.append(rc((-.158, -.165, z), (-.158, .165, z), .0135, .0135))
-    solid(U(*iron), 'rust', 420, (-.20, -.20, -.18), (-.12, .20, .34), .0060); [solid(cy((-.156, y, z), .024, .020, .005, X90), 'pipe', 90, A(-.156, y, z) - .04, A(-.156, y, z) + .04, .006) for y in (-.151, .151) for z in (-.15, .30)]
-    # the slab: meat, a cap of yellow fat, and ribs sticking out of the near edge
-    m0 = bx((-.225, .015, .075), (.050, .125, .175), .045, (.0, .06, .10)); m1 = lambda P: m0(P) - .015 * (fbm(P, 9, 4) - .5) * 2 - .006 * np.sin(P[:, 2] * 105) * ss(-.02, -.1, P[:, 1]); fat = lambda P: ss(-.245, -.268, P[:, 0] + .02 * (fbm(P, 12, 2) - .5) * 2)
-    solid(m1, 'meat', 1300, (-.32, -.17, -.16), (-.13, .19, .30), .0070, hook=lambda C, M, P, N: (mix(mix(C, rgb('b7a876') * np.clip(C.mean(1, keepdims=True) / .2, .5, 1.1), fat(P)[:, None]), rgb('4d5a2c'), (ss(.50, .72, fbm(P, 8, 6)) * .75)[:, None]), np.stack([mix(M[:, 0], .10, ss(.4, .6, fbm(P, 9, 1))), M[:, 1]], 1)))
-    for i in range(6): z = -.055 + i * .052; k = 1 - .10 * abs(i - 2.5); tube([(-.235, -.02, z), (-.238, -.13, z + .004), (-.215, -.185 * k, z + .010), (-.175, -.212 * k, z + .020)], [.0135, .0130, .0120, .0125], 'bone', 6, .8, line=.6, hook=lambda C, M, P, N: blood(C, M, P, smear(P, 9, .35) + ss(-.15, -.10, P[:, 1]), 2))
-    tube([(-.225, .0, .30), (-.225, .0, .235), (-.205, .0, .205), (-.175, .0, .215), (-.170, .0, .235)], [.011, .011, .010, .007, .002], 'pipe', 6, up=(0, 1, 0))
-    # the big cleaver, stuck behind the rack, blade up
-    cl = lambda f: At(f, (-.185, .060, .43), (.42, 0, 0)); blade = Cut(And(bx((0, 0, .115), (.012, .100, .135), .010), lambda P: np.abs(P[:, 0]) - .004 - .10 * np.clip(.100 - P[:, 1], 0, .08), k=.002), cy((0, -.065, .215), .016, .05, .003, Y90), ell((0, .102, .10), (.03, .014, .010)), ell((0, .100, .17), (.03, .010, .008)))
-    solid(cl(blade), 'steel', 700, (-.23, -.20, .24), (-.14, .22, .72), .0056, hook=lambda C, M, P, N: blood(*[mix(C, rgb('7a4420'), (ss(.45, .70, fbm(P, 14, 3)) * .7)[:, None]), M], P, smear(P, 21, .40, .5), 3)); solid(cl(cy((0, -.03, -.11), .020, .10, .006, sq=(1, 1.3))), 'wood', 200, (-.24, -.10, .15), (-.13, .20, .46), .0062)
-    # bone saw across the near side
-    sw = lambda f: At(f, (-.160, -.185, .11), (0, .30, 0)); teeth = lambda P: P[:, 0] + .026 + .008 * np.abs(((P[:, 2] * 55) % 1) - .5) * 2; solid(sw(And(bx((.0, 0, .0), (.030, .0045, .165), .002), lambda P: -teeth(P))), 'steel', 360, (-.26, -.20, -.10), (-.05, -.17, .32), .0046, hook=lambda C, M, P, N: blood(mix(C, rgb('7a4420'), (ss(.42, .66, fbm(P, 16, 8)) * .7)[:, None]), M, P, smear(P, 23, .34), 4)); solid(sw(Cut(bx((.004, 0, .205), (.036, .014, .050), .012), bx((.004, 0, .205), (.018, .03, .028), .008))), 'wood', 200, (-.18, -.21, .22), (-.02, -.16, .42), .0060)
-    roll = cy((-.150, 0, -.235), .062, .205, .012, X90); solid(lambda P: roll(P) - .006 * np.sin(np.arctan2(P[:, 2] + .235, P[:, 0] + .150) * 6 + ln(P[:, [0, 2]] - A(-.150, -.235)) * 160), 'cloth', 620, (-.24, -.24, -.33), (-.06, .24, -.14), .0078, team=True, hook=lambda C, M, P, N: blood(C, M, P, smear(P, 31, .25), 5))
-    for y in (-.12, .12): solid(cy((-.150, y, -.235), .071, .013, .005, X90), 'leatherd', 130, (-.25, y - .03, -.33), (-.05, y + .03, -.14), .008)
+    """What he lugs on his back: a rolled hide on a yoke and three lengths of ship's chain that stick up behind his head. Origin: on the hump."""
+    roll = U(rc((-.03, -.27, .085), (-.03, .27, .085), .115, .110), rc((-.13, -.24, .02), (-.13, .24, .02), .11, .11), k=.02); solid(Disp(roll, 9, .02, 3), 'lea', 1500, (-.30, -.44, -.13), (.12, .44, .24), .0085, hook=tint('a8621e', lambda P: ss(.05, .13, P[:, 2] + .08 * (fbm(P, 10, 5) - .5)) * .6))
+    for y in (-.20, .02, .22): strap(roll, [(.085, y, .03), (.04, y, .15), (-.03, y, .19), (-.13, y, .14), (-.24, y, .05)], .030, 'strap', 14, .016, 3)
+    g = np.random.default_rng(4)
+    for i in range(9): y = -.26 + i * .062; p = A(-.03 + g.normal(0, .02), y, .165); tube([p, p + A(-.02, g.normal(0, .025), .045 + .03 * g.random()), p + A(-.06, g.normal(0, .05), .070 + .04 * g.random())], [.016, .013, .002], 'oran' if i % 3 else 'gold', 5, .5, line=.8)
+    solid(cy((-.02, -.285, .055), .070, .035, .015, X90, n=8), 'dark', 260, (-.12, -.36, -.05), (.08, -.22, .15), .0064)
+    # the open hook beside his head, the ring lower on the shoulder, the square block at the elbow
+    v = A(.7071, .7071, 0); w = A(-.7071, .7071, 0) * -1; Z = A(0, 0, 1)
+    def flat(pts, c, w_, t, m, tris, ends=.0, **k): bar([A(*c) + v * a + Z * b for a, b in pts], w_, t, .014, w, m, tris, .0066, ends, **k)
+    flat([(.050, -.13), (.062, -.03), (.058, .055), (.012, .118), (-.058, .128), (-.118, .082), (-.122, .010), (-.070, -.045)], (-.10, -.10, .300), [.056, .054, .052, .054, .055, .052, .044, .024], [.050, .050, .049, .049, .049, .047, .042, .026], 'metd', 1100, .01)
+    for z, h in ((-.135, .034), (-.200, .046)): solid(obx(A(-.10, -.10, .300) + v * .05 + Z * z, frame(Z, w), (h * .8, .092 + (z < -.15) * .02, .082), .020), 'dark' if z < -.15 else 'metd', 260, (-.26, -.28, .02), (.12, .12, .32), .0066)
+    flat([(math.cos(a) * .094 * k, math.sin(a) * .094 * k) for a, k in zip([math.pi / 6 + i * math.pi / 3 for i in range(7)], (1, 1.12, 1, 1.06, 1, 1.10, 1))], (-.212, -.342, .150), .034, .044, 'met', 1000)
+    # chain down from the ring, under the shoulder and up to the shackle at the elbow
+    c = A(-.262, -.540, -.080); path = curve([(-.215, -.330, .030), (-.200, -.330, -.060), (-.215, -.400, -.120), (-.255, -.480, -.110), c + v * .02], 6)
+    for i in range(5): d = path[i + 1] - path[i]; clink((path[i] + path[i + 1]) / 2, frame(d, unit(w + unit(np.cross(d, w)) * (1.6 if i % 2 else -.5))), .062, .044, .0215, 'metd', 300)
+    path = curve([(-.16, -.02, .16), (-.215, .10, .12), (-.225, .22, .10), (-.17, .33, .02)], 6)
+    for i in range(5): d = path[i + 1] - path[i]; clink((path[i] + path[i + 1]) / 2, frame(d, A(0, 0, 1) if i % 2 else A(-1, .3, .3)), .064, .044, .0215, 'metd', 300)
+    solid(U(obx(c, frame(v, Z), (.066, .054, .066), .026), obx(c + v * .066 - Z * .058, frame(v, Z), (.034, .050, .054), .020)), 'met', 520, c - .2, c + .2, .0066)
     return close('GPack')
+def belt_f(b): return And(Grow(b, .020), lambda P: np.abs(P[:, 2] + .20 * P[:, 0] * 0 - .010 + .055 * ss(.05, .35, P[:, 0])) - .036, k=.006)
+def patchy(f, spots):
+    """Sewn on patches: a point on f, half sizes and a turn."""
+    for c, a, b, r in spots:
+        q, n = stick(f, c); M = frame(n, (math.sin(r), 0, math.cos(r))); quad = lambda P, M=M, q=q, a=a, b=b: np.maximum(np.maximum(np.abs((P - q) @ M[:, 1] + .18 * ((P - q) @ M[:, 2])) - a, np.abs((P - q) @ M[:, 2] - .15 * ((P - q) @ M[:, 1])) - b), .0 - (P - q) @ n - .04); solid(And(Grow(f, .009), quad, k=.004), 'patch', 260, q - .13, q + .13, .0062, hide=[Grow(f, .001)])
+        for t in (-.6, .0, .6):
+            for e in (-1, 1): line(Grow(f, .010), [q + M[:, 1] * (a * t) + M[:, 2] * (e * b * .74), q + M[:, 1] * (a * t) + M[:, 2] * (e * b * 1.22)], .0032, n=3)
+def grubby(P): return ss(.52, .62, fbm(P, 8, 12)) * .35
 def pelvis():
-    b = U(ell((.02, 0, -.01), (.215, .262, .130)), Mir(ell((-.01, .125, -.085), (.165, .135, .130))), ell((-.10, 0, -.06), (.130, .20, .12)), k=.05)
-    tr = lambda P: b(P) - .010 - .0065 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 11 + 5 * vn(P, 7, 6)) * ss(.03, -.07, P[:, 2]); solid(And(tr, lambda P: P[:, 2] - .06), 'cloth', 1500, (-.27, -.32, -.26), (.28, .32, .10), .0075, team=True, hook=grime(3))
-    # the sash in the team colour, wound twice and knotted on the near side
-    sash = lambda P: And(Grow(b, .036), lambda P: np.abs(P[:, 2] - .022 + .14 * P[:, 0]) - .046, k=.014)(P) - .0055 * np.sin((P[:, 2] + .14 * P[:, 0] + .05 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 2)) * 150 + 3 * vn(P, 8, 4)); solid(sash, 'cloth', 1000, (-.31, -.34, -.08), (.32, .34, .14), .0076, team=True, hide=[Grow(b, .012)], hook=grime(5, .30))
-    p, n = on(sash, (.10, -.6, .010), (0, 1, 0)); solid(lambda P: ell(tuple(p + n * .012), (.044, .036, .040))(P) - .006 * np.sin(P[:, 0] * 120 + P[:, 2] * 70), 'cloth', 240, p - .10, p + .10, .0072, team=True, hook=grime(6, .3))
-    # knives and a pouch full of nails
-    for (x, l, lean) in ((-.085, .150, .15), (-.145, .120, .05)):
-        q, m = on(sash, (x, -.6, .02), (0, 1, 0)); q = q + m * .010; t = A(lean, -.05, -1); t = unit(t); sheath = rc(q, q + t * l, .020, .009); solid(And(sheath, lambda P: np.abs((P - q) @ m) - .010, k=.004), 'leatherd', 150, q - .20, q + .10, .0066); solid(rc(q - t * .02, q - t * .085, .012, .015), 'wood', 90, q - .02, q + .14, .0062); solid(rc(q - t * .012, q - t * .022, .018, .018), 'pipe', 50, q - .05, q + .07, .0062)
+    b = U(ell((.02, 0, -.030), (.345, .385, .150)), Mir(ell((.0, .19, -.09), (.21, .20, .13))), k=.05); f = lambda P: b(P) - .008 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 9 + 5 * vn(P, 6, 6)) * ss(.0, -.08, P[:, 2]); f2 = And(f, lambda P: P[:, 2] - .045); solid(f2, 'oran', 1900, (-.40, -.46, -.27), (.42, .46, .10), .0085, hook=tint('8a3a10', grubby)); 
+    for pts in ([(.33, -.02, -.07), (.30, -.02, -.13), (.22, -.02, -.17)], [(.34, -.12, -.06), (.31, -.17, -.11)], [(.30, .20, -.06), (.27, .22, -.12)], [(.12, -.38, -.05), (.14, -.38, -.12)]): line(f, pts, .0050)
+    # the torn flap of orange cloth above the near pocket
+    q, n = stick(f, (.25, -.31, -.02)); M = frame(n, (0, 0, 1)); T = q + n * .030; tube([T + M[:, 2] * .05, T - M[:, 2] * .03 + n * .012, T - M[:, 2] * .10 + n * .004], [.052, .046, .004], 'oran', 5, .35, up=tuple(n)); line(f, [q + M[:, 1] * .06 + M[:, 2] * .03, q + M[:, 1] * .05 - M[:, 2] * .08], .006)
+    solid(belt_f(b), 'lea', 1500, (-.42, -.48, -.12), (.46, .48, .10), .0075, hide=[Grow(b, .004)], hook=tint('2a1614', lambda P: ss(.006, .0, np.abs(np.abs(P[:, 2] - .010 + .055 * ss(.05, .35, P[:, 0])) - .024)) * .6))
+    q, n = on(Grow(b, .024), (.9, .02, -.045), (-1, 0, 0), 2); M = frame(n, (0, 0, 1)); P4 = [q + n * .010 + M[:, 1] * (y * .092) + M[:, 2] * (z * .040) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; solid(beam(P4, .017, .016, .008, n), 'gold', 520, q - .16, q + .16, .0056); solid(obx(q + n * .004, M, (.010, .066, .016), .005), 'capm', 200, q - .12, q + .12, .0056)
+    for y in (-.20, -.31): q, n = on(Grow(b, .024), (.9, y, -.030), (-1, 0, 0), 2); M = frame(n, (0, 0, 1)); solid(obx(q + n * .006, M, (.012, .020, .050), .007), 'strap', 150, q - .1, q + .1, .0060)
     return close('GPelvis')
-def grime(seed, cover=.16):
-    """Dirt and blood on cloth that still has to show the team colour: only darkens."""
-    def hook(C, M, P, N): C = mix(C, C * .42, (ss(.50, .74, fbm(P, 8, seed)) * .75)[:, None]); k = smear(P, seed + 3, cover, .35); C = C * (1 - .80 * k[:, None]); M = M.copy(); M[:, 0] = mix(M[:, 0], .25, k); return C, M
-    return hook
 
-# ---- head: origin where it sits on the neck, about .29 tall
-def lip(P): x, y = P[:, 0], P[:, 1]; return mix(.045, .040 - 1.25 * y * y + .10 * y, ss(-.02, .09, x))                       # where the jaws meet; the near corner hangs
-def torn(P): return ss(-.055, -.085, P[:, 1]) * ss(.165, .125, P[:, 0]) * ss(-.020, .020, P[:, 0])                           # the near cheek is gone
-CAV = ell((.066, 0, .034), (.122, .100, .064)); EYE = A(.137, -.057, .152); ARCH = lambda a, r=1: A(.060 + .116 * r * math.cos(a), .096 * r * math.sin(a), 0) if abs(a) < math.pi / 2 else A(.060 - (abs(a) - math.pi / 2) * .115, math.copysign(.096 * r, a), 0)
-def skull_f():
-    cr = U(ell((-.010, 0, .142), (.140, .128, .118)), ell((-.060, .018, .175), (.100, .104, .086)), k=.03); face = U(ell((.066, 0, .092), (.112, .110, .084)), ell((.092, 0, .058), (.092, .106, .052)), k=.02); cheek = U(ell((.110, -.086, .110), (.046, .032, .024), rot=(0, -.25, 0)), ell((.105, .086, .084), (.060, .050, .056)), k=0); brow = U(rc((.146, -.012, .172), (.098, -.098, .186), .028, .024), rc((.146, .014, .174), (.100, .100, .166), .029, .030), k=.02)
-    ridge = rc((.146, 0, .166), (.166, .004, .144), .017, .009); cyst = ell((.133, .064, .150), (.046, .044, .040)); lump = U(ell((-.005, .085, .235), (.050, .048, .044)), ell((-.075, -.070, .215), (.036, .034, .030)), k=.01); f = U(U(cr, face, k=.05), cheek, brow, ridge, k=.020); f = U(f, cyst, lump, k=.016)
-    sock = ell(tuple(EYE + A(.012, 0, -.001)), (.043, .035, .031), rot=(.10, .1, -.25)); nose = U(ell((.176, -.021, .110), (.046, .0175, .030), rot=(.38, .30, 0)), ell((.178, .018, .108), (.044, .0130, .026), rot=(-.32, .30, 0)), k=.004); hollow = ell((.095, -.128, .072), (.055, .026, .026)); slit = ell((.176, .068, .146), (.030, .027, .0042), rot=(.25, 0, .3)); f = Cut(f, sock, nose, slit, k=.009); temple = ell((.060, -.150, .165), (.055, .040, .040)); f = Cut(f, temple, hollow, k=.03)
-    fw = lambda P: f(P) - .0040 * np.sin((P[:, 2] - .7 * P[:, 0] + .25 * np.abs(P[:, 1])) * 165 + 3 * vn(P, 9, 2)) * ss(.198, .212, P[:, 2]) * ss(.250, .230, P[:, 2]) * ss(.05, .10, P[:, 0]) - .0032 * np.sin(np.arctan2(P[:, 2] - .15, P[:, 0] - .14) * 9 + 2 * vn(P, 14, 5)) * ss(.070, .045, ln((P - EYE)[:, [0, 2]])) * ss(.022, .036, ln((P - EYE)[:, [0, 2]])) * (P[:, 1] < -.03)
-    return flab(fw, .0060, 7, 24), sock, nose, slit
-def teeth(up, off, n, spans, seed, miss=()):
-    """Crooked human teeth, brown at the root, black where they rot."""
-    g = np.random.default_rng(seed)
-    for i, a in enumerate(np.linspace(-spans, spans, n)):
-        if i in miss: continue
-        a += g.normal(0, .025); c = ARCH(a, 1.0 + g.normal(0, .025)); z = float(lip(c[None])[0]); o = unit(A(math.cos(a), math.sin(a) * 1.2, 0)); s = np.cross(o, A(0, 0, 1)); l = (.041 + .012 * g.random()) * (1 if abs(a) < 1 else .72); w = (.0104 + .0022 * g.random()) * (1 if abs(a) < .9 else 1.12); lean = s * g.normal(0, .006) + o * g.normal(.003, .003); e = 1 if up else -1; r = z + e * .036; broke = g.random() < .22; l *= .62 if broke else 1; tip = r - e * l
-        p = [c + A(0, 0, r + e * .008) - off, c + lean * .35 + A(0, 0, mix(r, tip, .35)) - off, c + lean * .8 + A(0, 0, mix(r, tip, .78)) - off, c + lean + A(0, 0, tip) - off]; bad = g.random()
-        def hook(C, M, P, N, r=r, tip=tip, bad=bad, s=i): t = np.clip((P[:, 2] + off[2] - r) / (tip - r), 0, 1); C = mix(rgb('3a1f10'), C * (1 - .45 * bad), ss(.0, .45, t + .4 * (fbm(P, 60, s) - .5))[:, None]); C = mix(C, rgb('160c08'), (ss(.60, .74, fbm(P, 48, s + 4) + .20 * bad) * .9)[:, None]); return blood(C, M, P, ss(.22, .05, t) * .5 + smear(P, s + 60, .18), 2)
-        tube(p, [w * .72, w, w * .98, w * (.62 if not broke else .8)], 'ivory', 6, .66, up=tuple(o), line=.4, hook=hook)
-def gumline(up, off):
-    e = 1 if up else -1
-    def f(P):
-        Q = P + off; r = (np.sqrt((np.maximum(Q[:, 0] - .060, 0) / .116) ** 2 + (Q[:, 1] / .096) ** 2) - 1) * .104; z = (Q[:, 2] - lip(Q)) * e - .046; a = np.arctan2(Q[:, 1] / .096, (Q[:, 0] - .060) / .116); return np.maximum(np.sqrt(r * r + (z * .62) ** 2) - .0090 - .0034 * np.cos(a * 17), -Q[:, 0] - .010) * .8
-    solid(f, 'gum', 620, A(-.02, -.12, -.10) - off, A(.20, .12, .13) - off, .0046, line=0, hook=lambda C, M, P, N: (mix(C * .80, rgb('1c0f12'), (ss(.42, .66, fbm(P, 30, 3)) * .8)[:, None]), M))
-def maw(P, seed, reach):
-    """Blood and spit round the mouth."""
-    d = np.abs(P[:, 2] - lip(P)); run = vn(np.stack([P[:, 1], P[:, 0] * .6, P[:, 2] * .10], 1), 58, seed); return ss(reach, reach * .15, d - reach * .8 * (run - .5)) * ss(.0, .08, P[:, 0]) * ss(.34, .52, fbm(P, 16, seed))
+# ---- head. Origin: under the chin. The grin runs in polar coordinates round the head: t is 0 at the nose, 1 in the corners
+MOUTH = 1.05
+def grin(P): t = np.abs(np.arctan2(P[:, 1], P[:, 0] + .02)) / MOUTH; return t, .300 + .092 * t ** 2, .118 + .272 * np.minimum(t, 1.4) ** 3.0
+def gap(P):
+    """Below zero inside the open mouth, roughly in metres."""
+    t, a, b = grin(P); return np.maximum(np.maximum(P[:, 2] - a, b - P[:, 2]), (t - 1) * .2)
+def skull0():
+    cran = ell((-.015, 0, .395), (.212, .205, .200)); face = ell((.018, 0, .205), (.250, .262, .205)); chin = ell((.058, 0, .085), (.240, .262, .130)); cheek = Mir(ell((.085, .150, .345), (.082, .072, .055))); return U(U(cran, face, k=.10), chin, cheek, k=.06)
+def skull():
+    f0 = skull0(); brow = U(rc((.115, -.155, .515), (.202, -.042, .446), .016, .036), rc((.115, .160, .492), (.196, .045, .442), .014, .028), rc((.160, -.140, .478), (.208, -.066, .444), .012, .021), k=.02); nose = U(ell((.232, 0, .378), (.052, .050, .034)), Mir(ell((.208, .050, .362), (.036, .032, .028))), rc((.180, 0, .455), (.222, 0, .395), .040, .040), k=.02); f = U(U(f0, brow, k=.055), nose, k=.028)
+    f = Cut(f, ell((.206, -.104, .426), (.040, .046, .056)), ell((.222, .106, .418), (.030, .030, .030)), k=.014); nost = Mir(ell((.272, .020, .357), (.014, .011, .009))); f = Cut(f, nost, k=.006); lip = lambda P: f(P) - (.014 + .012 * ss(.27, .20, P[:, 2])) * np.exp(-((gap(P) - .012) / .022) ** 2) * ss(.0, .06, P[:, 0]) * ss(1.25, .95, grin(P)[0]); inner = ell((-.02, 0, .24), (.150, .170, .20)); return Cut(lip, And(lambda P: gap(P), Neg(inner), k=.01), k=.006), f0
+EYES = (((.166, -.098, .424), .0430), ((.206, .104, .418), .0165))
 def head():
-    f, sock, nose, slit = skull_f(); zero = A(0, 0, 0); edge = lambda P: lip(P) + .013 + .006 * ss(.09, .0, np.abs(P[:, 1])) + .030 * torn(P) + .012 * (fbm(P, 34, 2) - .5) * 2; g = Cut(And(f, lambda P: edge(P) - P[:, 2], k=.008), CAV, k=.005)
-    raw = lambda P: ss(.034, .004, P[:, 2] - edge(P)) * ss(.0, .08, P[:, 0]) + ss(.016, .0, nose(P)) + ss(.030, .004, sock(P)) * 1.2 + ss(.014, .0, slit(P)) + .8 * ss(.05, .02, ln(P - A(-.02, -.05, .27)))
-    wet = lambda P: np.clip(np.maximum(np.maximum(maw(P, 3, .040), ss(.0, -.006, nose(P))), np.maximum(ss(.004, -.003, CAV(P) - .003), ss(.004, -.008, sock(P)) * .75)) + smear(P, 71, .20 + .22 * ss(.18, .26, P[:, 2]), .25), 0, 1)
-    h = solid(g, 'skin', 6400, (-.19, -.20, -.03), (.25, .20, .32), .0046, hook=dead(4, raw, lambda P: ss(-.02, -.12, P[:, 0]) * .5 + 1.3 * ss(.066, .044, ln(P - EYE)), wet)); h.f = g; solid(ell((.030, .0, .034), (.100, .074, .050)), 'gore', 260, (-.09, -.10, -.03), (.15, .10, .10), .0075, line=0, hook=lambda C, M, P, N: (C * .45, M)); gumline(True, zero); teeth(True, zero, 21, 2.05, 12, (7, 14))
-    # the open eye: no lids left, dry, bloodshot, a small dead pupil
-    r = .0262; look = unit(A(1, -.75, -.06)); 
-    def eye(C, M, P, N): q = unit(P - EYE); a = np.arccos(np.clip(q @ look, -1, 1)); s = unit(np.cross(look, A(0, 0, 1))); w = np.arctan2(q @ np.cross(s, look), q @ s); v = ss(.60, .80, vn(np.stack([np.cos(w) * 2.2, np.sin(w) * 2.2, a * .9], 1), 5, 3) + .16 * a); C = mix(rgb('ece6c8'), rgb('8a1c18'), np.clip(v * .9 * ss(.62, .95, a) + ss(1.0, 1.5, a), 0, 1)[:, None]); C = mix(C, rgb('5d6a52'), ss(.54, .47, a)[:, None]); C = mix(C, rgb('3a3a30'), (ss(.05, .0, np.abs(a - .50)))[:, None]); return mix(C, rgb('0a0605'), ss(.27, .22, a)[:, None]), np.stack([np.full(len(P), .05, F), np.zeros(len(P), F)], 1)
-    solid(ell(tuple(EYE), (r, r, r)), 'eyew', 700, EYE - .035, EYE + .035, .0030, line=0, hook=eye); rim = U(rc(EYE + A(.013, -.020, .014), EYE + A(.018, .014, .017), .0036, .0034), rc(EYE + A(.013, -.022, -.012), EYE + A(.019, .013, -.017), .0040, .0038), k=.003); solid(lambda P: rim(P) - .0012 * np.sin(P[:, 1] * 420), 'gum', 200, EYE - .05, EYE + .05, .0042, line=0)
-    q, n = stick(g, (.182, .062, .143)); string(q + n * .001, .055, .0048, 'slime', (.004, .0), 7, 1.2); q, n = stick(g, (.170, .085, .142)); string(q + n * .001, .034, .0040, 'slime', (.0, .003), 6, 1.2); q, n = stick(g, EYE + A(.03, .0, -.030)); string(q + n * .002, .034, .0050, 'gore', (.004, -.002), 5, 1.2)
-    # near ear chewed off at the top with a cattle tag through it; the other one is a hole
-    ear0 = At(Cut(ell((0, 0, 0), (.040, .015, .048)), ell((.006, -.013, .004), (.026, .012, .032)), ell((.028, 0, .044), (.024, .03, .018)), ell((-.030, 0, .026), (.014, .03, .010)), k=.005), (-.012, -.138, .140), (0, -.20, .60)); solid(flab(ear0, .004, 3, 40), 'skin', 420, (-.08, -.20, .07), (.06, -.09, .21), .0044, hook=dead(7, lambda P: ss(.170, .185, P[:, 2]) * 1.2))
-    solid(At(Cut(bx((0, 0, 0), (.022, .0035, .026), .006), cy((0, 0, .017), .005, .02, .001, X90)), (-.018, -.170, .088), (.22, .12, .5)), 'tag', 130, (-.06, -.20, .04), (.03, -.14, .13), .0044, hook=stain(3, .28)); ring_(A(-.014, -.166, .110), unit(A(-.4, -1, 0)), [(.009, 0), (.009, .004), (.002, .007)], 'rust', lambda al, C, M: (C, M))
-    # nails hammered into the skull, one still weeping, and a few greasy hairs
-    for p, d, l, b_ in (((.045, -.060, .27), (.45, -.75, 1), .040, .004), ((-.010, -.085, .24), (-.05, -1.2, .9), .030, 0), ((-.045, -.030, .28), (-.6, -.3, 1), .052, .006), ((-.020, .045, .28), (-.2, .45, 1), .036, .004), ((-.100, -.070, .20), (-1, -.7, .6), .034, .004)):
-        q, n = stick(g, p); nail(q, d, l, .0046, 'rust', 2.1, b_); ring_(q, n, [(.017, -.003), (.012, .003), (.006, .005)], 'gum', lambda al, C, M: (mix(rgb('7a4a44'), rgb('3a080c'), al[:, None]), np.stack([al * 0 + .15, al * 0], 1).astype(F))); string(q + n * .002 + A(*d) * A(1, 1, 0) * .012, .030, .0045, 'gore', (d[0] * .02, d[1] * .02), 5, 1)
-    r_ = np.random.default_rng(4)
-    for i in range(13): y = -.10 + .20 * r_.random(); strand(g, [(.03 - .05 * r_.random(), y * .7, .27), (-.05, y, .27), (-.105, y * 1.15, .22), (-.135, y * 1.25, .15), (-.145, y * 1.3, .08)], .0042, 'hair', .003, i)
-    for x, l in ((.135, .030), (.105, .042), (.070, .026), (.035, .034)): q, n = stick(g, (x, -.100, .098)); string(q - n * .004, l, .0062, 'gore', (.0, .004), 6, 1.2)      # what is left of the cheek
-    boils(h, 7, .006, .0125, lambda P: ss(.05, .02, ln(P - A(.13, .09, .10))) + ss(.06, .03, ln(P - A(.075, -.10, .205))) + .5 * ss(.05, .02, ln(P - A(.13, -.01, .225))), 3); boils(h, 5, .006, .013, lambda P: ss(.0, -.08, P[:, 0]), 14); scar_(g, [(.130, .020, .232), (.095, .055, .252), (.045, .085, .262)], 5); return close('GHead')
-def scar_(f, pts, n, w=.024):
-    """A cut sewn up with twine."""
-    crack(f, pts, .010, 3, 0, lift=.001, rough=.004); q = CURP[-1]; q.m = 'gum'; q.hook = lambda C, M, P, N: (mix(rgb('6a2a2c'), rgb('2a060a'), np.tile(A(0, .4, 1, .4, 0), len(P) // 5)[:, None]), np.stack([np.full(len(P), .15, F), np.zeros(len(P), F)], 1)); c = q.V.reshape(-1, 5, 3)
-    for i in range(n): k = int((i + .5) / n * (len(c) - 1)); s = unit(c[k, 4] - c[k, 0]); a, na = stick(f, c[k, 2] - s * w * .8); b, nb = stick(f, c[k, 2] + s * w * .8 + A(.004, 0, .003)); m = (na + nb) * .5; tube([a - na * .004, mix(a, b, .3) + m * .008, mix(a, b, .7) + m * .008, b - nb * .004], [.0036] * 4, 'thread', 4, line=0)
-def jaw():
-    """Origin at the hinge, (-.01, 0, .045) in the head."""
-    d = A(-.01, 0, .045); jf = U(ell((.082, 0, -.018), (.122, .124, .066)), ell((.145, .0, -.034), (.056, .066, .044)), Mir(rc((-.03, .104, .03), (.07, .108, -.010), .034, .034)), k=.03); wattle = U(ell((.045, -.01, -.070), (.125, .128, .058)), ell((.030, .0, -.115), (.115, .130, .055)), ell((.095, -.045, -.082), (.050, .046, .044)), k=.012); jf = U(jf, wattle, k=.014); jf = folds(jf, (.2, 0, 1), 140, lambda P: ss(-.05, -.08, P[:, 2]), .0030)
-    edge = lambda P: lip(P) - .014 - .016 * ss(.09, .0, np.abs(P[:, 1])) - .020 * torn(P) - .042 * ss(.040, -.030, P[:, 0]) + .010 * (fbm(P, 34, 8) - .5) * 2; g0 = Cut(And(flab(jf, .0060, 12, 24), lambda P: P[:, 2] - edge(P), k=.008), CAV, k=.005); w = lambda f: (lambda P: f(P + d)); g = w(g0)
-    raw = lambda P: ss(.032, .004, edge(P + d) - P[:, 2] - d[2]) * ss(.0, .08, P[:, 0]); wet = lambda P: np.clip(np.maximum(maw(P + d, 8, .105), ss(.004, -.003, CAV(P + d) - .003)) + smear(P, 74, .22, .2), 0, 1)
-    s = solid(g, 'skin', 3600, (-.16, -.20, -.24), (.24, .20, .09), .0050, hook=dead(6, raw, lambda P: ss(-.09, -.15, P[:, 2]) * .6, wet)); s.f = g; gumline(False, d); teeth(False, d, 20, 2.0, 5, (6, 12))
-    # a swollen tongue that no longer fits
-    tg = [A(*p) - d for p in ((.05, .0, .010), (.11, -.012, .030), (.165, -.030, .036), (.198, -.044, .020), (.212, -.052, -.014), (.212, -.056, -.050), (.206, -.056, -.074))]; tube(tg, [.030, .034, .034, .031, .029, .024, .010], 'gum', 8, .48, up=(1, 0, .4), line=.4, hook=lambda C, M, P, N: (mix(mix(rgb('6d3a48'), rgb('8a7a62'), ss(.45, .65, fbm(P, 26, 3))[:, None]), rgb('2c1420'), (ss(.55, .75, fbm(P, 14, 5)) * .7)[:, None]), np.stack([np.full(len(P), .08, F), np.zeros(len(P), F)], 1)))
-    for p, l, r, m in (((.207, -.058, -.078), .085, .0062, 'drool'), ((.196, .030, .004), .070, .0052, 'drool'), ((.150, -.094, -.006), .060, .0050, 'gore'), ((.110, -.110, -.012), .046, .0044, 'drool'), ((.182, .056, -.004), .040, .0046, 'gore')):
-        q = A(*p) - d
-        if l != .085: q, n = stick(g, q); q = q - n * .0025 + A(0, 0, .004)
-        string(q, l, r, m, (.004, 0), 7, 1.3)
-    boils(s, 8, .007, .015, lambda P: ss(-.05, -.10, P[:, 2]) * (P[:, 1] < .05), 21); fur(s, 26, .030, .0030, lambda p, n: (.3, 0, -1), lambda c: ss(-.03, -.06, c[:, 2]) * ss(.05, .12, c[:, 0]), tip='2a2018', root='0c0806', lift=.6, seed=5); return close('GJaw')
+    f, f0 = skull()
+    def skin(C, M, P, N):
+        g = gap(P); t = grin(P)[0]; fr = ss(-.02, .05, P[:, 0]) * ss(1.3, 1.0, t); hole = (((P - A(-.02, 0, .24)) * N).sum(1) < -.01) | (f0(P) < -.028) & (P[:, 2] < .37); hole &= (P[:, 2] < .40) & (P[:, 2] > .08) & (P[:, 0] > -.1); inside = np.maximum(ss(-.004, -.014, g) * fr, hole); k = np.exp(-((g - .004) / .017) ** 2) * fr; deep = ss(.25, .15, ln((P - A(-.02, 0, .24)) * A(1, .93, .8)))
+        C = mix(C, rgb('b4545a'), (ball((.14, -.15, .345), .12, .8)(P) * .35 + ball((.14, .15, .345), .12, .8)(P) * .35 + ball((.26, 0, .36), .06)(P) * .30 + ball(EYES[0][0], .085, .6)(P) * .40 + ball(EYES[1][0], .06, .6)(P) * .40)[:, None]); C = mix(C, rgb('eab4a8'), (ball((.02, -.10, .53), .16)(P) * .35)[:, None])
+        C = mix(C, mix(rgb('b8443e'), rgb('d8786c'), ss(.24, .20, P[:, 2])[:, None]), (k * .85)[:, None]); C = mix(C, mix(rgb('7a2022'), rgb('22060a'), np.clip(deep, 0, 1)[:, None]), inside[:, None]); M[:, 1] = np.where(inside > .3, -.5, M[:, 1]); M[:, 0] = np.where(inside > .25, .88, M[:, 0]); return C, M
+    solid(f, 'pink', 24000, (-.30, -.34, -.05), (.34, .34, .64), .0052, hook=skin)
+    # eyes: the near one wide open, the far one squinting
+    for (c, r), look, pr in zip(EYES, ((.86, -.33, -.24), (.90, -.10, -.10)), (.17, .24)):
+        c = A(*c); d = unit(A(*look)); solid(ell(tuple(c), (r, r, r * 1.22)), 'eyew', 420 if r > .04 else 260, c - .07, c + .07, .0052, hook=lambda C, M, P, N, c=c, d=d, r=r, pr=pr: (mix(mix(C, rgb('c08a86'), ss(.75, 1.1, 1 - (P - c) @ d / r)[:, None] * .7), rgb('140a0c'), 0), M * 0 + A(.9, 2.8)))
+        (rivet(c + d * r * .99, d, r * (pr + .09), 'iris', .12), rivet(c + unit(d + A(-.1, -.42, .20)) * r * 1.0, unit(d + A(-.1, -.42, .20)), r * .10, 'iris', .15)) if r > .04 else None; rivet(c + d * r * 1.03, d, r * pr, 'ink', .2)
+    fe = U(f, ell((.166, -.098, .424), (.0435, .0435, .0435 * 1.22))); line(fe, [(.112, -.168, .438), (.146, -.156, .474), (.188, -.124, .472), (.216, -.084, .444), (.232, -.052, .404)], .0085, n=20, taper=.7); line(f, [(.130, -.158, .392), (.170, -.142, .364), (.212, -.092, .366), (.224, -.062, .392)], .0036, 'gash', n=14)
+    q, n = stick(f, (.215, .104, .418)); line(f, [(.226, .066, .420), (.222, .090, .446), (.205, .132, .444)], .0095); line(f, [(.226, .072, .410), (.218, .104, .392), (.200, .134, .404)], .0075)
+    PO = lambda *q: [on(f, (-.02 + .5 * math.cos(a), .5 * math.sin(a), z), (-math.cos(a), -math.sin(a), 0), 1)[0] for a, z in q]
+    # frown, nose, cheeks, chins
+    for pts, r in (([(.262, -.045, .352), (.245, -.066, .364), (.232, -.060, .384)], .0050), ([(.268, -.030, .347), (.280, 0, .342), (.268, .030, .347)], .0050), ([(-.02, -.262, .150), (.10, -.240, .080), (.215, -.12, .048), (.250, .02, .045), (.21, .14, .055)], .0050)): line(f, pts, r)
+    # teeth: small ones above, a fence of tusks below
+    def tooth(ph, low, l, r, blunt, tilt=0):
+        c = A(math.cos(ph), math.sin(ph), 0); o = A(-.02, 0, 0); q = (o + c * .2)[None]; _, a, b = grin(q); z = float(b[0]) - .012 if low else float(a[0]) + .012; s = on(f0, o + c * .5 + A(0, 0, z), -c, 1)[0]; p = s - c * ((.026 - .030 * max(0, ph - .3)) if low else .034); d = unit(A(0, 0, 1 if low else -1) + c * (.10 if low else .0) + A(-math.sin(ph), math.cos(ph), 0) * tilt); pts = [p - d * .015, p + d * l * .35 + c * .006, p + d * l * .75 + c * .006, p + d * l]
+        n = 5 if not HI else 14; V = r * np.array([1.0, 1.04, .82 if blunt else .60, .52 if blunt else .10]); tube(pts, V, 'toot', 5, .78, up=tuple(c), line=.75)
+    for i, (l, r) in enumerate(((.040, .015), (.052, .018), (.042, .015), (.052, .018), (.042, .016), (.054, .019), (.046, .016), (.050, .017), (.040, .015))): tooth((-4 + i) * .195, False, l, r, i % 2 == 1, .05 * (i % 2 * 2 - 1))
+    for ph, l, r, bl, ti in ((-.88, .055, .018, 0, .15), (-.70, .092, .028, 0, .12), (-.46, .130, .040, 0, .10), (-.215, .066, .032, 1, -.10), (.02, .084, .027, 1, .06), (.235, .072, .031, 1, -.06), (.46, .125, .035, 0, .02), (.68, .145, .037, 0, -.10), (.88, .070, .022, 0, -.20)): tooth(ph, True, l, r, bl, ti)
+    # the ear on the near side, small and pointed
+    ear = lambda s: At(U(ell((0, 0, 0), (.056, .020, .080)), rc((-.004, 0, .045), (-.028, .0, .130), .034, .006), k=.03), (-.055, s * .222, .375), (s * -.30, 0, s * -.45)); 
+    for s in (-1, 1): e = Cut(ear(s), At(ell((.010, s * .016, .004), (.036, .015, .062)), (-.055, s * .222, .375), (s * -.30, 0, s * -.45)), k=.008); c = A(-.055, s * .222, .375); solid(e, 'pink', 700, c - .18, c + .20, .0056, hook=tint('6a2430', ball(c + A(.005, s * .010, .005), .070, .3)))
+    # three black tufts tied on the crown
+    for pts, rd in (([(-.145, -.01, .550), (-.180, -.04, .600), (-.225, -.085, .612), (-.262, -.125, .585)], [.014, .026, .023, .003]), ([(-.140, .0, .555), (-.155, -.005, .625), (-.170, -.030, .680), (-.205, -.075, .690)], [.014, .027, .024, .003]), ([(-.135, .01, .555), (-.13, .045, .620), (-.135, .060, .670), (-.170, .040, .700)], [.014, .025, .022, .003])): tube(pts, rd, 'hair', 6, .62)
+    solid(cy((-.142, .0, .560), .030, .016, .006, (0, -.4, 0)), 'lea', 160, (-.21, -.06, .50), (-.07, .06, .62), .0056)
+    # iron plate over the far temple, its strap, and leather tails behind the far cheek
+    q, n = stick(f0, (.10, .175, .49)); M = frame(n, (-.2, 0, 1)); solid(obx(q + n * .008, M, (.018, .050, .062), .016), 'capm', 260, q - .12, q + .12, .0058); rivet(q + n * .024 + M[:, 2] * .03, n, .010, 'gold'); strap(f0, [(.09, .185, .46), (.03, .21, .54), (-.06, .16, .60), (-.12, .06, .60)], .022, 'strap', 12, .013, 2)
+    for pts, w in (([(.02, .245, .40), (.045, .285, .30), (.03, .290, .20)], .030), ([(-.04, .235, .38), (-.02, .295, .26), (-.03, .300, .14)], .028)): bar(pts, w, .014, .008, (0, 1, 0), 'lea' if w > .029 else 'strap', 260, .0062)
+    solid(obx((.035, .295, .285), frame((0, 1, 0), (0, 0, 1)), (.016, .032, .030), .010), 'met', 160, (-.03, .24, .22), (.10, .34, .35), .0058); return close('GHead')
+def ring_dot(p, n, r, m): n = unit(A(*n)); rivet(A(*p) - n * r * .2, n, r, m, .35)
 
-# ---- arms
+# ---- arms. The near one is much bigger: it is modelled at full size, the far one is drawn smaller by the game
 def arm():
-    b = U(ell((0, .0, -.010), (.126, .114, .128)), ell((.030, .0, -.150), (.090, .088, .098)), ell((-.050, .008, -.185), (.084, .084, .118)), rc((0, 0, -.08), (0, 0, -.29), .084, .080), k=.022); cut = chainfield([(.075, -.105, .040), (.098, -.085, -.030), (.100, -.070, -.100)], .015); f = flab(Cut(folds(b, (0, .2, 1), 100, lambda P: ss(-.20, -.28, P[:, 2]), .0028), cut, k=.014), .0070, 21)
-    s = solid(f, 'skin', 2300, (-.17, -.16, -.42), (.17, .16, .16), .0068, hook=dead(5, lambda P: ss(.030, .004, cut(P)), lambda P: ss(.10, .02, ln((P - A(.0, .105, -.085)) * A(1, 1, .8))) * .9, lambda P: np.maximum(ss(.004, -.004, cut(P)), smear(P, 33, .22 + .25 * ss(-.05, -.25, P[:, 2]), .25)))); s.f = f
-    for z, a in ((.010, (0, 0, 1)), (-.030, (0, .1, 1)), (-.070, (0, 0, 1))): staple(f, (.095, -.085, z), a, .024, 'rust', .0042)
-    boils(s, 7, .007, .013, lambda P: ss(.03, -.06, P[:, 1]) * ss(.06, -.0, P[:, 0]), 31); return close('GArm')
-def fore_f(): return U(ell((.0, 0, -.080), (.106, .100, .125)), rc((0, 0, 0), (0, 0, -.27), .084, .064), ell((-.02, 0, -.01), (.072, .072, .077)), k=.03)
+    f = U(U(ell((-.005, -.01, -.005), (.215, .200, .200)), rc((-.01, 0, -.06), (-.01, 0, -.34), .180, .165), k=.05), ell((.055, -.045, -.215), (.165, .150, .150)), k=.05); solid(f, 'pink', 5500, (-.27, -.26, -.56), (.28, .26, .24), .0070, hook=both(tint('c06868', lambda P: ball((.05, -.2, .10), .20)(P) * .30 + ss(-.20, -.40, P[:, 2]) * .18)))
+    return close('GArm')
+def fore_f(): return U(rc((0, 0, 0), (0, 0, -.30), .172, .148), ell((0, 0, -.06), (.182, .178, .14)), k=.03)
+def wear(z):
+    """The glove starts below z: another colour and another hide."""
+    def hook(C, M, P, N): k = ss(z, z - .015, P[:, 2]); C = mix(C, rgb('553634'), k[:, None]); M[:, 0] = np.where(k > .02, .60, M[:, 0]); return C, M
+    return hook
 def fore():
-    """Near: rags wound round sores, soaked through."""
-    b = flab(fore_f(), .0060, 41); s = solid(b, 'skin', 1100, (-.15, -.14, -.33), (.15, .14, .12), .0070, hook=dead(8, None, None, lambda P: smear(P, 36, .28, .25))); s.f = b; boils(s, 4, .007, .014, lambda P: ss(-.08, -.03, P[:, 2]) * ss(.04, -.04, P[:, 1]), 33)
-    w = lambda P: P[:, 2] + .16 * P[:, 0] + .03 * np.sin(np.arctan2(P[:, 1], P[:, 0])); wr = lambda P: And(Grow(b, .013), lambda P: np.abs(w(P) + .175) - .078 - .010 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 3), k=.006)(P) - .0050 * np.sin(w(P) * 205); solid(wr, 'gauze', 1300, (-.16, -.15, -.32), (.16, .15, -.04), .0064, hide=[Grow(b, .001)], hook=stain(44, .42, .6)); sh = lambda u, v: np.stack([-.085 - .02 * v + .012 * np.sin(v * 7), -.055 + .036 * (u - .5) - .02 * v, -.195 - .115 * v], 1); sheet(sh, 4, 6, 'gauze', .008, hook=stain(45, .45, .6)); return close('GFore')
+    """Near: two iron rings with a studded strap between them and the stump of a chain."""
+    f = fore_f(); solid(f, 'pink', 1700, (-.24, -.24, -.50), (.24, .24, .22), .0082, hook=both(tint('9a5660', lambda P: ss(-.02, -.10, P[:, 2]) * .7), wear(-.10))); line(f, [(.17, .0, .03), (.15, -.10, -.02), (.08, -.16, -.05)], .0042, 'crease')
+    band_ = lambda z, a, r0, r1, bev, m, tl=0, k=12: solid(beam([(math.cos(i * math.tau / k) * (r0 + r1) / 2, math.sin(i * math.tau / k) * (r0 + r1) / 2, z + tl * math.sin(i * math.tau / k)) for i in range(k + 1)], (r1 - r0) / 2, a, bev, (0, 0, 1)), m, 900, 0, 0)
+    band_(-.075, .030, .150, .215, .014, 'metd', .012); band_(-.150, .052, .150, .192, .008, 'strap'); band_(-.232, .040, .145, .236, .018, 'met', -.010)
+    for i in range(7):
+        a = -2.7 + i * .52; d = A(math.cos(a), math.sin(a), 0); M = frame(d, (0, 0, 1)); q = d * .196 + A(0, 0, -.150)
+        if i in (1, 3, 5): clink(q + d * .010, np.stack([M[:, 1], M[:, 2], M[:, 0]], 1), .048, .036, .0135, 'metd', 260)
+        else: rivet(q - d * .002, d, .016, 'met')
+    d = unit(A(-.62, -.78, 0)); M = frame(d, (0, 0, 1)); c = d * .275 + A(0, 0, -.105); clink(c, np.stack([d, M[:, 2], M[:, 1]], 1), .085, .080, .030, 'met', 700, gap=2); solid(obx(d * .205 + A(0, 0, -.160), M, (.045, .050, .050), .016), 'metd', 260, d * .2 + A(0, 0, -.16) - .14, d * .2 + A(0, 0, -.16) + .14, .0066)
+    return close('GFore')
 def fore2():
-    """Far: the sleeve of a chain mail butcher's glove, buckled above the wrist."""
-    b = flab(fore_f(), .0060, 43); s = solid(b, 'skin', 900, (-.15, -.14, -.20), (.15, .14, .12), .0072, hook=dead(9, None, None, lambda P: smear(P, 37, .25))); m = mail(And(U(Grow(b, .012), cy((0, 0, -.245), .080, .05, .02), k=.03), lambda P: P[:, 2] + .115 + .008 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 6), k=.006)); solid(m, 'pipe', 1300, (-.16, -.15, -.34), (.16, .15, -.08), .0064, hide=[b], hook=mailpaint(3)); st = band(U(Grow(b, .012), cy((0, 0, -.245), .080, .05, .02), k=.03), (0, 0, -.165), (.12, 0, 1), .022, .013); solid(st, 'leatherd', 420, (-.17, -.16, -.24), (.17, .16, -.09), .0068, hide=[Grow(b, .012)], hook=stain(46, .3)); p, n = on(st, (.02, -.5, -.165), (0, 1, 0)); solid(Cut(bx(p + n * .004, (.030, .008, .026), .006), bx(p + n * .004, (.017, .03, .014), .004)), 'pipe', 130, p - .06, p + .06, .0055); return close('GFore2')
-def mail(f):
-    q = lambda P: np.arctan2(P[:, 1], P[:, 0]) * 13; return lambda P: f(P) - .0030 * np.abs(np.sin(P[:, 2] * 235 + (np.floor(q(P)) % 2) * 1.57)) * np.abs(np.sin(q(P) * math.pi))
-def mailpaint(seed): return lambda C, M, P, N: blood(mix(C * 1.25, rgb('5a3018'), (ss(.52, .74, fbm(P, 12, seed)) * .7)[:, None]), M, P, smear(P, seed + 50, .38, .5), seed)
-def fist(fat):
-    """Fingers curled round a bar that stands along Z at (.075, 0, 0)."""
-    palm = U(ell((.052, -.006, .002), (.088, .058, .088)), rc((-.05, 0, 0), (.03, 0, 0), .072, .068), k=.03); f = [palm]; nails = []
-    for i in range(4):
-        z = .072 - i * .047; r = (.0270, .0295, .0285, .0245)[i] * fat; p = [A(.105, -.046, z), A(.166, -.030, z * 1.04), A(.178, .022, z * 1.03), A(.130, .046, z)]; f.append(U(rc(p[0], p[1], r * 1.02, r * .96), rc(p[1], p[2], r * 1.05, r * .90), rc(p[2], p[3], r * .98, r * .82), k=.004)); nails.append((mix(p[2], p[3], .72), unit(A(.55, 1, 0)), r))
-    th = [A(.03, .020, .078), A(.090, .056, .098), A(.146, .040, .096), A(.176, .005, .092)]; f.append(U(rc(th[0], th[1], .035, .031), rc(th[1], th[2], .032, .028), rc(th[2], th[3], .029, .023), k=.006)); nails.append((mix(th[2], th[3], .8), unit(A(.25, .2, 1)), .026)); return U(*f, k=.0075), nails
-def hand():
-    """Near: bare, swollen fingers with black nails, sticky with blood."""
-    g0, nails = fist(1.04); g = flab(lambda P: g0(P) - .0018 * np.sin(P[:, 0] * 190 + 6 * vn(P, 11, 1)) * ss(.10, .14, P[:, 0]), .0045, 51, 30); s = solid(g, 'skin', 3000, (-.14, -.13, -.15), (.24, .13, .17), .0054, hook=dead(10, lambda P: ss(.135, .175, P[:, 0]) * .8, None, lambda P: smear(P, 38, .34 + .25 * ss(.10, .18, P[:, 0]), .7))); s.f = g
-    for p, n, r in nails: q, m = on(g, p + n * .06, -n); solid(And(ell(tuple(q - m * .003), (r * .62, r * .62, r * .62)), lambda P, q=q, m=m: np.abs((P - q) @ m) - .0035, k=.002), 'ivory', 50, q - .03, q + .03, .0044, line=0, hook=lambda C, M, P, N: (mix(C * .5, rgb('120a08'), ss(.40, .60, fbm(P, 40, 2))[:, None]), M))
-    boils(s, 4, .006, .011, lambda P: ss(.06, .0, P[:, 0]) * (P[:, 1] < 0), 35); w = lambda P: P[:, 0] + .1 * P[:, 2]; solid(lambda P: And(Grow(g, .008), lambda P: np.abs(w(P) + .055) - .034, k=.005)(P) - .0032 * np.sin(w(P) * 240), 'gauze', 420, (-.13, -.11, -.12), (.02, .11, .12), .0060, hide=[Grow(g, .001)], hook=stain(48, .45, .6)); return close('GHand')
-def hand2():
-    """Far: the mail glove."""
-    g0, _ = fist(1.10); q = lambda P: P[:, 0] * 105 + P[:, 1] * 60; m = lambda P: g0(P) - .0026 * np.abs(np.sin(P[:, 2] * 190 + (np.floor(q(P)) % 2) * 1.57)) * np.abs(np.sin(q(P) * math.pi)); solid(m, 'pipe', 2600, (-.14, -.13, -.15), (.24, .13, .17), .0054, hook=mailpaint(6)); return close('GHand2')
+    """Far: bare to the wrist, where the glove starts under an iron ring."""
+    f = fore_f(); solid(f, 'pink', 1700, (-.24, -.24, -.50), (.24, .24, .22), .0082, hook=both(tint('9a5660', lambda P: ss(-.10, -.20, P[:, 2]) * .6), wear(-.19))); line(f, [(.17, .0, .03), (.15, -.10, -.02), (.08, -.16, -.05)], .0042, 'crease')
+    solid(Cut(cy((0, 0, -.265), .178, .075, .022, n=12, r2=.196), cy((0, 0, -.2), .145, .3, .002)), 'dark', 900, (-.26, -.26, -.38), (.26, .26, -.15), .0074); [solid(beam([(math.cos(i * math.tau / 12) * q, math.sin(i * math.tau / 12) * q, z) for i in range(13)], .024, a, .010, (0, 0, 1)), m, 800, 0, 0) for z, a, q, m in ((-.225, .026, .188, 'metd'), (-.325, .020, .180, 'met'))]; return close('GFore2')
+def fist(nails):
+    """A gloved fist round a bar that stands along Z at (.165, 0, 0): blocks for fingers, each with its own contour."""
+    palm = U(ell((.080, -.005, .0), (.165, .118, .185), cut=.07, n=22, seed=4, k=.012), rc((-.10, 0, 0), (.02, 0, 0), .138, .140), k=.05); solid(palm, 'glove', 2200, (-.28, -.24, -.27), (.30, .24, .27), .0076)
+    for i in range(4 if nails else 3):
+        z = .138 - i * .091 if nails else (.055, -.070, -.180)[i]; r = (.052, .055, .052, .046)[i] if nails else (.068, .066, .060)[i]; q = (1, 1.03, 1.0, .93)[i] if nails else (1.10, 1.03, .90)[i]; pt = [(.165, -.104, z), (.290 * q, -.084, z * 1.03), (.330 * q, .008, z * 1.02), (.272 * q, .092, z), (.200, .108, z * .98)]; f = U(rc(pt[0], pt[1], r * .92, r * 1.05), rc(pt[1], pt[2], r * 1.05, r), rc(pt[2], pt[3], r, r * .94), rc(pt[3], pt[4], r * .94, r * .8), k=.004); solid(f, 'glove', 900, (.08, -.20, z - .10), (.44, .20, z + .10), .0062)
+        for a, b in ((1, 2), (2, 3)) if nails else (): m = (A(*pt[a]) * .25 + A(*pt[b]) * .75); line(f, [m + A(.06, .0, -.035), m + A(.07, 0, 0), m + A(.06, 0, .035)], .0040, 'ink', 8)
+    th = [(.02, -.050, .165), (.115, -.128, .170), (.205, -.152, .112), (.258, -.138, .056)] if nails else [(-.02, .080, .060), (.045, .130, .140), (.130, .165, .150), (.170, .185, .060)]; f = U(rc(th[0], th[1], .066, .070), rc(th[2], th[3], .068, .058), k=.004) if not nails else U(rc(th[0], th[1], .054, .060), rc(th[1], th[2], .060, .054), rc(th[2], th[3], .054, .045), k=.005); solid(f, 'glove', 900, (-.08, -.26, -.03), (.36, .27, .28), .0064); m = A(*th[2]) * .85 + A(*th[1]) * .15; d = -1 if nails else 1; line(f, [m + A(-.02, .05 * d, .045), m + A(.0, .06 * d, .0), m + A(-.03, .05 * d, -.04)], .0042, 'ink', 8) if nails else None
+    if nails: c = A(.232, -.186, .088); M = frame((.1, -1, .25), (-.6, 0, 1)); solid(ell(tuple(c), (.036, .012, .030), rot=(.2, .5, .1)), 'nail', 160, c - .07, c + .07, .0056, line=.8)
+def hand(): fist(True); return close('GHand')
+def hand2(): fist(False); return close('GHand2')
 
-# ---- legs: patched trousers in dark rubber wellingtons
-def fold_(b, s, a=.0075): return lambda P: b(P) - .008 - a * np.sin(P[:, 2] * 52 + 3 * np.sin(np.arctan2(P[:, 1], P[:, 0])) + 5 * vn(P, 7, s)) - .003 * np.sin(P[:, 2] * 120 + 7 * vn(P, 9, s + 2))
-def thigh():
-    b = U(ell((.0, 0, -.045), (.158, .145, .150)), ell((.025, -.005, -.150), (.128, .122, .130)), rc((0, 0, -.08), (.01, 0, -.25), .125, .110), k=.04); f = fold_(b, 6); hole = ell((.115, -.075, -.150), (.050, .055, .045)); solid(Cut(f, lambda P: hole(P) + .012 * (fbm(P, 40, 2) - .5) * 2, k=.004), 'cloth', 1900, (-.20, -.19, -.38), (.20, .18, .14), .0074, team=True, hook=grime(11, .24)); k = flab(Grow(b, -.004), .006, 61); solid(And(k, lambda P: hole(P) - .02), 'skin', 260, (.04, -.16, -.24), (.18, .02, -.07), .0066, hook=dead(12, lambda P: P[:, 0] * 0 + .6, None, lambda P: smear(P, 39, .4)))
-    c, n = stick(f, (.02, -.14, -.05)); u = unit(np.cross(n, A(0, 0, 1))); w = np.cross(u, n); pa = And(Grow(f, .008), lambda P: np.abs((P - c) @ u + .15 * ((P - c) @ w)) - .050, lambda P: np.abs((P - c) @ w) - .046, k=.006); solid(pa, 'leather', 220, c - .10, c + .10, .0066, hide=[f], hook=stain(51, .35))
-    for i in range(12): k = i % 3 - 1; e = i // 3; o = (u * (k * .033) + w * .046 * (1 if e == 0 else -1)) if e < 2 else (w * (k * .030) + u * .050 * (1 if e == 2 else -1)); t = w if e < 2 else u; p, m = stick(Grow(f, .008), c + o); tube([p - t * .011, p + m * .005, p + t * .011], [.0030, .0038, .0030], 'thread', 4, line=0)
-    return close('GThigh')
-def shin():
-    b = U(ell((.012, 0, -.010), (.114, .108, .100)), rc((0, 0, -.02), (.0, 0, -.10), .108, .104), k=.03); f = fold_(b, 9, .009); solid(And(f, lambda P: -.115 - P[:, 2]), 'cloth', 900, (-.17, -.16, -.16), (.17, .16, .12), .0074, team=True, hook=grime(13, .3))
-    s = U(rc((0, 0, -.13), (0, 0, -.27), .099, .084), cy((0, 0, -.098), .112, .030, .010), k=.018); s = Cut(s, cy((0, 0, -.07), .096, .04, .004)); solid(lambda P: s(P) - .0055 * np.sin(P[:, 2] * 85 + 4 * vn(P, 8, 2) + P[:, 0] * 16) * ss(-.12, -.17, P[:, 2]), 'welly', 1100, (-.15, -.14, -.36), (.15, .14, -.04), .0068, hook=stain(53, lambda P: .34 + .18 * ss(-.15, -.25, P[:, 2]), .6)); return close('GShin')
-def boot():
-    """Origin at the ankle, sole at z -.10."""
-    up = U(ell((-.010, 0, -.010), (.094, .086, .086)), ell((.082, 0, -.040), (.138, .092, .066)), k=.05); f = And(up, lambda P: -P[:, 2] - .076, k=.006); solid(lambda P: f(P) - .0050 * np.sin((P[:, 0] + .6 * P[:, 2]) * 92 + 3 * vn(P, 9, 4)) * ss(.13, .07, P[:, 0]) * ss(-.01, .04, P[:, 0]), 'welly', 1300, (-.14, -.13, -.11), (.26, .13, .11), .0062, hook=stain(55, lambda P: .40 + .22 * ss(-.02, -.07, P[:, 2]), .7, hem=lambda P: ss(-.045, -.075, P[:, 2]) * ss(.35, .6, fbm(P, 15, 2))))
-    so = lambda P: np.maximum(np.abs(P[:, 2] + .084) - .017, U(cy((.105, 0, -.084), .100, .03, .004, sq=(1.18, 1)), cy((-.035, 0, -.084), .090, .03, .004), bx((.03, 0, -.084), (.07, .088, .03), .004), k=.03)(P) + .006 * (np.sin(P[:, 0] * 130) > .3) * (P[:, 2] < -.088)); solid(so, 'sole', 520, (-.15, -.13, -.13), (.26, .13, -.05), .0064); return close('GBoot')
+# ---- legs: baggy orange trousers in heavy boots
+def baggy(b, s, a=.010): return lambda P: b(P) - a * np.sin(P[:, 2] * 38 + 3.2 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 1.5 + s) + 4 * vn(P, 6, s))
+def thigh(name='GThigh'):
+    b = U(ell((.0, 0, -.040), (.205, .195, .185), cut=.10, n=18, seed=3, k=.012), rc((0, 0, -.08), (.015, 0, -.22), .185, .170), k=.05); f = baggy(b, 6, .007); patchy(f, [((.19, -.035, -.045), .060, .050, .35), ((.04, .18, -.10), .055, .050, -.25)]); solid(f, 'oran', 2000, (-.26, -.26, -.44), (.26, .26, .20), .0082, hook=tint('8a3a10', grubby))
+    for pts, r in (([(.10, -.17, .02), (.15, -.13, -.06), (.17, -.09, -.13)], .0055), ([(.19, .06, -.13), (.19, .0, -.17), (.17, -.07, -.18)], .0058), ([(.18, .10, -.02), (.19, .07, -.08)], .0045), ([(.02, -.19, -.12), (.08, -.17, -.18)], .0045), ([(.13, .14, -.14), (.05, .17, -.19)], .0055), ([(-.03, .19, -.03), (-.02, .185, -.12)], .0045), ([(.11, .15, -.01), (.14, .13, -.08)], .0045)): line(f, pts, r)
+    return close(name)
+def shin(name='GShin'):
+    b = Cut(U(ell((.012, 0, -.020), (.185, .180, .135), cut=.10, n=18, seed=8, k=.012), rc((0, 0, -.03), (0, 0, -.12), .168, .172), k=.04), lambda P: P[:, 2] + .070 + .014 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 7), k=.008); f = baggy(b, 9, .007); patchy(f, [((.13, .11, -.03), .045, .042, -.3)]); solid(f, 'oran', 1500, (-.24, -.24, -.20), (.24, .24, .16), .0080, hook=tint('8a3a10', lambda P: grubby(P) + ss(-.08, -.13, P[:, 2]) * .4)); solid(cy((0, 0, -.120), .140, .085, .020), 'dark', 420, (-.18, -.18, -.24), (.18, .18, -.01), .0078)
+    return close(name)
+def knee():
+    """Leather and iron cap on the far knee."""
+    solid(obx((.175, 0, .005), frame((1, 0, 0), (0, 0, 1)), (.060, .120, .125), .046), 'glove', 420, (.06, -.18, -.18), (.30, .18, .18), .0068); solid(And(obx((.190, 0, .055), frame((1, 0, .5), (0, 0, 1)), (.062, .128, .085), .038), lambda P: -P[:, 0] + .1), 'lea', 420, (.08, -.18, -.08), (.34, .18, .22), .0068)
+    return close('GKnee')
+def boot(name='GBoot'):
+    """Origin at the ankle, sole at z -.15."""
+    out_ = lambda g: U(cy((.170, 0, 0), .150 + g, 1, .004, sq=(1.12, 1)), cy((-.045, 0, 0), .122 + g, 1, .004), bx((.06, 0, 0), (.12, .118 + g, 1), .004), k=.05); so = lambda P: np.maximum(np.maximum(out_(.022)(P), np.abs(P[:, 2] + .118) - .032), (np.abs(P[:, 2] + .118) - .032 + out_(.022)(P) + .012) * .7071); notch = bx((.035, 0, -.150), (.040, .3, .018), .010); solid(Cut(so, notch), 'sole', 1000, (-.24, -.22, -.18), (.40, .22, -.06), .0076)
+    up = U(ell((-.030, 0, -.010), (.140, .128, .125)), rc((-.035, 0, .0), (-.02, 0, .085), .120, .118), ell((.10, 0, -.045), (.150, .130, .095)), k=.05); f = And(up, lambda P: -P[:, 2] - .092, k=.006); solid(f, 'dark', 1500, (-.24, -.20, -.14), (.30, .20, .24), .0078)
+    cap = And(ell((.168, 0, -.074), (.168, .152, .118), cut=.12, n=13, seed=5, k=.010), lambda P: -P[:, 2] - .088, lambda P: .112 - P[:, 0] - .22 * np.abs(P[:, 1]), k=.010); solid(cap, 'capm', 1100, (.02, -.20, -.12), (.38, .20, .09), .0070); line(cap, [(.18, -.02, .06), (.25, -.03, .04), (.32, -.03, -.02)], .0038)
+    solid(And(Grow(ell((.168, 0, -.074), (.168, .152, .118)), .010), lambda P: np.abs(P[:, 0] + .22 * np.abs(P[:, 1]) - .108) - .020, lambda P: -P[:, 2] - .088, k=.005), 'lea', 420, (-.05, -.21, -.12), (.18, .21, .12), .0070)
+    solid(U(tor((-.022, 0, .078), .124, .034, (0, .10, 0)), tor((-.022, 0, .035), .122, .024, (0, -.08, 0)), k=.012), 'glove', 1100, (-.24, -.21, -.02), (.20, .21, .15), .0074); line(up, [(.02, -.125, .0), (.05, -.12, -.05), (.055, -.125, -.085)], .005); return close(name)
 
 # ---- what hangs and swings
-def apron():
-    """The skirt of the apron: hangs from the belly, soaked at the hem. Origin at its upper edge."""
-    q = sheet(lambda u, v: np.stack([.030 - 1.1 * ((u - .5) * .44) ** 2 + .012 * np.sin(u * 21 + v * 2) * (.3 + v) - .012 * v, (u - .5) * (.47 - .06 * v), .030 - v * (.345 + .030 * np.sin(u * 13) + .022 * np.sin(u * 37 + 1))], 1), 22, 18, 'apron', .011); q.hook = stain(11, lambda P: .40 + .34 * ss(-.05, -.28, P[:, 2]), .55, .22); return close('GApron')
-def hook_curve():
-    t = np.linspace(0, 1, 60); s = np.where(t < .36, t / .36, 1); x = s * .30; z = np.zeros(60); a = np.clip((t - .36) / .64, 0, 1) * 3.75; R = .165; x = x + np.sin(a) * R * (1 - .10 * a / 3.75); z = -(1 - np.cos(a)) * R; return np.stack([x, z], 1).astype(F), t.astype(F)
-def hook_f():
-    C, t = hook_curve(); wd = np.interp(t, [0, .12, .36, .62, .85, 1], [.034, .036, .046, .066, .050, .004]).astype(F); th = np.interp(t, [0, .36, .62, .88, 1], [.028, .032, .040, .026, .004]).astype(F); mid = A(.30, -.165)
-    def f(P):
-        q = P[:, [0, 2]]; a, b = C[:-1], C[1:]; ba = b - a; h = np.clip(((q[:, None] - a) * ba).sum(-1) / (ba * ba).sum(-1), 0, 1); d = ln(q[:, None] - a - h[..., None] * ba); i = d.argmin(1); r = np.arange(len(q)); hh = h[r, i]; D = d[r, i]; w = wd[i] * (1 - hh) + wd[i + 1] * hh; k = th[i] * (1 - hh) + th[i + 1] * hh; tt = t[i] * (1 - hh) + t[i + 1] * hh
-        inn = np.sign(ln(C[i] * (1 - hh[:, None]) + C[i + 1] * hh[:, None] - mid) - ln(q - mid)) * D * ss(.36, .46, tt); y = np.abs(P[:, 1]); edge = ss(-.2, 1.0, inn / np.maximum(w, .004)); kk = k * (1 - .90 * edge); a1, a2 = D - w, y - kk; return np.maximum(np.maximum(a1, a2), (a1 + a2 + .016 * (1 - edge)) * .7071) * .8
-    return f, mid, C
+HOOK = [(-.055, .015), (.045, -.012), (.150, .012), (.225, -.075), (.243, -.215), (.195, -.345), (.085, -.445), (-.055, -.492), (-.205, -.508)]
 def hook():
-    f, mid, C = hook_f(); g = Disp(f, 26, .009, 4); inner = lambda P: ss(.150, .112, ln(P[:, [0, 2]] - mid)) * ss(.26, .32, P[:, 0])
-    def coat(C_, M, P, N): C_ = mix(C_, rgb('6b3a1c'), (ss(.40, .66, fbm(P, 9, 3)) * ss(.60, .1, P[:, 0]) * .8)[:, None]); C_ = mix(C_, rgb('b8b4a8'), (inner(P) * .6)[:, None]); return blood(C_, M, P, np.maximum(ss(.20, .05, ln(P[:, [0, 2]] - C[-1])) * ss(.30, .5, fbm(P, 20, 8)), smear(P, 66, .30 + .25 * ss(-.1, -.3, P[:, 2]), .4)), 6)
-    solid(g, 'steel', 2800, (-.08, -.08, -.42), (.54, .08, .10), .0058, hook=coat); solid(tor_eye(), 'rust', 330, (-.11, -.05, -.08), (.05, .05, .08), .0060)
-    for t, l, m in ((44, .055, 'gore'), (50, .075, 'slime'), (56, .045, 'gore')): pass
-    wr = lambda P: ln(P[:, 1:]) - .045 - .0055 * np.abs(np.sin((P[:, 0] + .15 * P[:, 1]) * 95)); solid(And(wr, lambda P: np.abs(P[:, 0] - .155) - .075, k=.006), 'gauze', 640, (.05, -.08, -.08), (.26, .08, .08), .0060, hook=stain(58, .45, .6)); return close('GHook')
-def tor_eye(): return At(tor((0, 0, 0), .040, .0165), (-.030, 0, 0), X90)
-def link(): solid(Disp(At(tor((0, 0, 0), .030, .0118, sq=(1.55, 1, 1)), (0, 0, 0), X90), 40, .004, 2), 'rust', 280, (-.08, -.04, -.06), (.08, .04, .06), .0050, hook=lambda C, M, P, N: blood(C, M, P, smear(P, 68, .25), 2)); return close('GLink')      # one chain link along X, .105 from the next
-def dangle():
-    """A chain on his belt with a small cleaver on it."""
-    for i in range(3): solid(At(tor((0, 0, 0), .017, .0062, sq=(1, 1.4, 1)), (0, 0, -.022 - i * .038), (math.pi / 2, 0, i * math.pi / 2 + .3)), 'rust', 110, (-.05, -.05, -.072 - i * .038), (.05, .05, .028 - i * .038), .0044, line=.6)
-    solid(cy((0, 0, -.155), .0145, .040, .005, sq=(1.25, 1)), 'wood', 130, (-.04, -.04, -.21), (.04, .04, -.10), .0052); bl = Cut(And(bx((.022, 0, -.262), (.052, .008, .070), .008), lambda P: np.abs(P[:, 1]) - .0028 - .07 * np.clip(.074 - P[:, 0], 0, .07), k=.002), cy((-.008, 0, -.312), .0085, .03, .002, X90), ell((.076, 0, -.250), (.012, .03, .009)), ell((.074, 0, -.290), (.009, .03, .006))); solid(bl, 'steel', 420, (-.05, -.03, -.35), (.09, .03, -.18), .0046, hook=lambda C, M, P, N: blood(mix(C, rgb('70401e'), (ss(.45, .68, fbm(P, 18, 3)) * .7)[:, None]), M, P, smear(P, 69, .42, .5) + ss(.055, .075, P[:, 0]) * .8, 3)); return close('GDangle')
-def rag_(): r = rag('GRag', .34, .15, .10, 6, lambda u, v: .02 * np.sin(u * math.pi) + .01 * v, .24, .012, 8, 9); return r                 # torn cloth on the pack, team colour
+    """The big blunt hook, forged in planes. Origin: where the chain holds it. Its back runs along +X, the mouth opens towards -X, the bend goes to -Z."""
+    pts = [(x, y, z) for (x, z), y in zip(HOOK[1:], (0, 0, 0, 0, 0, -.005, -.025, -.075))]; w = [.054, .064, .076, .086, .090, .093, .100, .124]; t = [.052, .058, .068, .078, .082, .084, .090, .110]; f = beam(pts, w, t, .044, (0, 1, 0))
+    end = lambda P: ss(-.07, -.21, P[:, 0]) * ss(-.28, -.38, P[:, 2]); inn = lambda P: ss(.235, .175, ln(P[:, [0, 2]] - A(.02, -.24)))
+    def coat(C, M, P, N): q = unit(A(.02, 0, -.24) - P * A(1, 0, 1)); f_ = (N * q).sum(1); C = mix(C, rgb('241820'), (ss(-.2, .3, f_) * .55)[:, None]); C = mix(C, rgb('e0641a'), (ss(.55, .8, f_) * ss(.42, .56, fbm(P * A(1, 2, 1), 9, 3) + .06) * .9)[:, None]); C = mix(C, rgb('f08a24'), (ss(.30, .95, end(P) * 1.1 + (fbm(P * A(.4, 1, 1), 13, 5) - .5) * .9))[:, None]); C = mix(C, rgb('c85c14'), (ss(-.5, -.8, N[:, 0]) * ss(-.19, -.20, P[:, 0]))[:, None]); return C, M
+    solid(f, 'forged', 3600, (-.38, -.14, -.66), (.36, .14, .12), .0074, hook=coat, es=.8, sub=4); solid(beam([(.02, 0, -.012), (-.045, 0, .0)], .044, .044, .018, (0, 1, 0), .02), 'metd', 300, (-.14, -.08, -.08), (.08, .08, .08), .0064)
+    for pts, r in (([(.27, -.06, -.14), (.24, -.07, -.18), (.25, -.07, -.21)], .0038), ([(.05, -.08, -.42), (.0, -.09, -.46)], .0036), ([(.20, -.06, -.02), (.21, -.07, -.06)], .0036)): line(f, pts, r)
+    return close('GHook')
+def link(): clink((0, 0, 0), np.stack([A(1, 0, 0), A(0, 0, 1), A(0, -1, 0)], 1), .082, .052, .0260, 'metd', 460); return close('GLink')      # one chain link along X, .118 from the next
+def tail():
+    """The end of the chain under his far fist."""
+    clink((0, 0, -.045), frame((0, 0, -1), (1, .5, 0)), .064, .046, .022, 'metd', 300); P6 = [(math.sin(a) * .080, 0, -.185 + math.cos(a) * .095) for a in (i * math.tau / 6 for i in range(7))]; bar(P6, .0270, .026, .013, (0, 1, 0), 'met', 620, .0060, hook=tint('e06a1c', lambda P: ss(-.20, -.27, P[:, 2]) * .7)); return close('GTail')
+def blade():
+    """The sickle that dangles from the near shackle on two links."""
+    clink((0, 0, -.055), frame((0, 0, -1), (0, 1, 0)), .062, .040, .017, 'metd', 300); clink((0, 0, -.140), frame((0, 0, -1), (1, 0, 0)), .055, .036, .016, 'metd', 300)
+    f = beam([(.0, 0, -.18), (-.05, 0, -.27), (-.06, 0, -.39), (-.01, 0, -.50), (.10, 0, -.56)], [.032, .050, .062, .056, .010], [.026, .026, .026, .024, .008], .014, (0, 1, 0)); solid(f, 'met', 900, 0, 0, sub=2, hook=tint('d88a5c', lambda P: ss(-.44, -.52, P[:, 2]) * .5)); line(f, [(-.02, -.02, -.29), (-.015, -.02, -.38), (.03, -.02, -.46)], .0035); return close('GBlade')
+def flap(): strap(lambda P: np.abs(P[:, 0]) - .006, [(.01, 0, .02), (.01, 0, -.05), (.01, .005, -.13), (.01, .01, -.19)], .034, 'lea', 10, .012, 0); [tube([(.018, y, -.17), (.018, y * 1.1, -.205), (.012, y * 1.3, -.225)], [.016, .012, .002], 'lea', 5, .5) for y in (-.018, .022)]; return close('GStrap')
 
-# ---- the shotgun. Origin: middle of the grip where it meets the receiver; barrels along +X. Rarity 0..3
-MUZZLE = .66
+# ---- the shotgun. Origin: where the grip meets the receiver; barrels along +X. Rarity 0..3
 def shotgun(rar):
-    n = (2, 2, 3, 4)[rar]; R = (.044, .048, .044, .044)[rar]; top = .070; pos = {2: [(-.047, top), (.047, top)], 3: [(-.049, top - .028), (.049, top - .028), (0, top + .056)], 4: [(-.049, top - .034), (.049, top - .034), (-.049, top + .064), (.049, top + .064)]}[n]; pm = ('rust', 'pipe', 'pipe', 'pipe')[rar]; fit = ('pipe', 'steel', 'brass', 'brass')[rar]; end = (.62, .64, .66, .68)[rar]; mz = (.018, .024, .026, .032)[rar]
-    gore = lambda seed, cover=.26: (lambda C, M, P, N: blood(C, M, P, smear(P, seed, cover, .4), seed)); mid = float(np.mean([p[1] for p in pos]))
+    """Forged by whoever forged the hook: two fat barrels with flared mouths, a hammered block, a funnel heaped with nails, a chain round it and a meat hook under the muzzle."""
+    n = (2, 2, 3, 4)[rar]; R = .062; pos = {2: [(-.062, .055), (.062, .055)], 3: [(-.062, .030), (.062, .030), (0, .138)], 4: [(-.062, .020), (.062, .020), (-.062, .144), (.062, .144)]}[n]; pm = 'met'; fit = ('rust', 'capm', 'gold', 'gold')[rar]; end = (.66, .68, .70, .72)[rar]; mid = float(np.mean([p[1] for p in pos])); top = max(p[1] for p in pos) + R; low = min(p[1] for p in pos); E = np.eye(3, dtype=F)
     for i, (y, z) in enumerate(pos):
-        L = end - .02 * (i % 2); tb = U(cy(((L + .06) / 2, y, z), R, (L - .06) / 2, .004, Y90), cy((L - .035, y, z), R + mz * .3, .035, .006, Y90, r2=R + mz), k=.012); tb = Cut(tb, cy((L, y, z), R * .74, .16, .002, Y90, r2=R * .74 + mz * .7)); hot = lambda C, M, P, N, L=L: (mix(C, rgb('0c0807'), ss(L - .10, L - .01, P[:, 0])[:, None] * .75), M)
-        solid(Disp(tb, 30, .0035 if rar else .008, i), pm, 1100, (.03, y - .10, z - .10), (L + .03, y + .10, z + .10), .0056, hook=lambda C, M, P, N, h=hot, i=i: gore(80 + i, .2)(*h(C, M, P, N), P, N))
-        if rar == 3: solid(cy((L - .15, y, z), R * .74, .010, .002, Y90), 'hot', 60, (L - .18, y - .05, z - .05), (L - .12, y + .05, z + .05), .007, line=0)
-    # receiver: an old iron box, riveted plates; clamps round the barrels
-    w = .092 if n > 1 else .06; rec = And(bx((-.015, 0, mid - .010), (.110, w, .082 if n < 3 else .108), .016), lambda P: -(P[:, 2] - mid + .16) - .55 * (P[:, 0] + .10), k=.01); solid(Disp(rec, 24, .006, 3), 'pipe', 900, (-.15, -.13, mid - .15), (.12, .13, mid + .13), .0062, hook=gore(84, .24)); rivets(rec, [((x, -.4, mid + z), (0, 1, 0)) for x in (-.095, .065) for z in (-.045, .040)] + [((x, .4, mid + z), (0, -1, 0)) for x in (-.095, .065) for z in (-.045, .040)], .011, fit)
-    bar = U(*[cy((.30, y, z), R + .010, .30, .004, Y90) for y, z in pos], k=.03)
-    for x in ((.20, .43), (.18, .31, .46), (.18, .32, .48), (.18, .32, .48))[rar]: solid(And(bar, lambda P, x=x: np.abs(P[:, 0] - x) - .015, k=.004), fit, 420, (x - .04, -.14, mid - .15), (x + .04, .14, mid + .15), .0062, hide=[Grow(bar, -.012)]); p, m = on(bar, (x, 0, mid + .4), (0, 0, -1)); solid(U(bx((x, 0, p[2] + .012), (.013, .020, .014), .004), cy((x, 0, p[2] + .012), .007, .036, .002, X90)), 'steel', 110, (x - .04, -.06, p[2] - .03), (x + .04, .06, p[2] + .05), .0055)
-    # a tin of nails feeds it: open, full, spilling
-    hz = mid + (.082 if n < 3 else .108); hx = .02; box = Cut(bx((hx, 0, hz + .050), (.075, .070, .052), .006), bx((hx, 0, hz + .070), (.064, .059, .060), .004)); solid(lambda P: box(P) - .0025 * np.sin(P[:, 0] * 130) * (np.abs(P[:, 1]) > .055), ('rust', 'pipe', 'brass', 'brass')[rar], 520, (-.08, -.09, hz - .02), (.12, .09, hz + .12), .0058, hook=gore(86, .22)); solid(lambda P: ell((hx, 0, hz + .058), (.066, .062, .034))(P) - .012 * (fbm(P, 34, 2) - .5) * 2, 'rust', 260, (-.07, -.08, hz + .01), (.11, .08, hz + .12), .0062, line=0); g = np.random.default_rng(3 + rar)
-    for i in range(15 + rar * 3): p = A(hx + g.uniform(-.05, .05), g.uniform(-.045, .045), hz + .070); d = unit(A(g.normal(0, .8), g.normal(0, .8), .75 + g.random() * .6)); nail(p, d, .030 + .040 * g.random(), .0042, 'rust' if i % 3 else 'steel', 2.2)
-    # hammers, trigger, grip in rags, sawn-off stock
-    for y in ((-.045, .045) if n > 2 or rar else (-.045, .045)): solid(U(rc((-.095, y, mid + .060), (-.130, y, mid + .110), .013, .010), rc((-.130, y, mid + .110), (-.160, y, mid + .112), .010, .006), k=.004), fit, 130, (-.19, y - .03, mid + .03), (-.06, y + .03, mid + .14), .0052)
-    solid(U(At(tor((0, 0, 0), .036, .0062, sq=(1.25, 1, 1)), (.055, 0, mid - .112), X90), rc((.045, 0, mid - .085), (.056, 0, mid - .125), .006, .004)), 'pipe', 210, (-.01, -.03, mid - .17), (.13, .03, mid - .06), .0048)
-    gr = lambda P: rc((-.010, 0, mid - .10), (-.045, 0, mid - .255), .031, .034)(P) - .0040 * np.sin((P[:, 2] + .3 * P[:, 0]) * 190); solid(gr, 'gauze', 460, (-.11, -.06, mid - .32), (.05, .06, mid - .05), .0060, hook=stain(61, .5, .6))
-    st = And(U(rc((-.10, 0, mid - .01), (-.215, 0, mid - .055), .048, .040), bx((-.225, 0, mid - .070), (.030, .040, .062), .014, (0, .25, 0)), k=.02), lambda P: np.abs(P[:, 1]) - .038, k=.01); solid(Disp(st, 28, .008, 6), 'wood', 520, (-.29, -.06, mid - .17), (-.06, .06, mid + .06), .0062, hook=stain(62, .34, .4)); solid(And(Grow(st, .005), lambda P: np.abs(P[:, 0] + .165) - .018), fit, 160, (-.20, -.07, mid - .14), (-.13, .07, mid + .05), .0060)
-    # the fore-end: a plank held on with barbed wire
-    fz = min(z for _, z in pos) - R - .014; solid(Disp(bx((.31, 0, fz), (.115, .052, .026), .012), 26, .008, 2), 'wood', 420, (.17, -.08, fz - .05), (.45, .08, fz + .05), .0062, hook=stain(63, .4, .4)); oval = U(bar, bx((.31, 0, fz), (.13, .056, .030), .012), k=.03); wr = []
-    for i in range(97): a = i / 96 * math.tau * 4; d = A(0, math.cos(a), math.sin(a)); c = A(.245 + .13 * i / 96, 0, mid - .01); lo, hi = 0, .3; [None for _ in ()]; p, m = on(oval, c + d * .3, -d); wr.append(p + m * .004)
-    tube(wr[::1 if HI else 3], [.0036] * len(wr[::1 if HI else 3]), 'rust', 4, up=(1, 0, 0), line=0)
-    for i in range(3, 96, 7): p = wr[i]; c = unit(p - A(p[0], 0, mid)); t = unit(np.cross(c, A(1, 0, 0))); [tube([p - c * .002, p + unit(c + q) * .017], [.0036, .0006], 'steel', 4, line=0) for q in (t * .9 + A(.3, 0, 0), -t * .9 - A(.3, 0, 0))]
-    if rar >= 1:      # a saw blade screwed on as a shield
-        c = A(.115, -w - .012, mid + .010); disc = lambda P: np.maximum(ln((P - c)[:, [0, 2]]) - .083 - .010 * ((np.arctan2((P - c)[:, 2], (P - c)[:, 0]) * 14 / math.tau) % 1), np.abs(P[:, 1] - c[1]) - .0045) * .8; solid(Cut(disc, cy(c, .014, .03, .002, X90)), 'steel', 520, c - A(.11, .02, .11), c + A(.11, .02, .11), .0048, hook=gore(87, .35)); ring_(c - A(0, .003, 0), A(0, -1, 0), [(.022, 0), (.021, .008), (.006, .011)], fit, lambda al, C, M: (C, M), 6)
-    if rar >= 2:      # teeth of iron round the muzzles
-        for i in range(6): a = i * math.tau / 6 + .5; d = A(0, math.cos(a), math.sin(a)); p, m = on(bar, A(.50, 0, mid) + d * .3, -d); tube([p - m * .01, p + m * .020 + A(.03, 0, 0), p + m * .030 + A(.085, 0, 0)], [.016, .011, .0015], 'steel', 6, line=.6, hook=gore(88, .4))
-    if rar == 3:      # a pig's skull rides on top
-        sk = lambda f: At(f, (.30, 0, mid + .125), (0, .10, 0), .62); f = U(ell((-.05, 0, .06), (.110, .095, .085)), rc((.03, 0, .05), (.200, 0, .015), .060, .042), Mir(rc((-.06, .06, .11), (-.12, .10, .175), .030, .010)), k=.03); f = Cut(f, Mir(ell((.030, .070, .080), (.036, .030, .030))), Mir(ell((.245, .018, .018), (.020, .012, .016))), k=.012); solid(sk(Disp(f, 22, .012, 5)), 'bone', 1000, (.17, -.09, mid + .08), (.48, .09, mid + .27), .0054, hook=gore(89, .3)); [solid(ell((.32, y, mid + .172), (.011, .011, .011)), 'hot', 60, (.30, y - .02, mid + .15), (.34, y + .02, mid + .19), .005, line=0) for y in (-.036, .036)]
-        for s_ in (-1, 1): tube([A(.405, s_ * .022, mid + .118), A(.425, s_ * .040, mid + .130), A(.425, s_ * .048, mid + .160)], [.009, .007, .001], 'ivory', 6, line=.5)
+        L = end - .03 * (i % 2); prof = [(.02, R + .012), (.16, R + .004), (.40, R - .008), (L - .125, R - .004), (L - .085, R + .010), (L - .020, R + .036), (L, R + .034)]; K = 10 if not HI else 20; a = np.arange(8) * math.tau / 8 + math.tau / 16; V, N, T, X = [], [], [], []
+        def turn_(x0, r0, x1, r1, m, inner=False, hook=None):
+            """One ring of eight flat planes between two radii."""
+            V, N, T, X = [], [], [], []; g = 1 if not inner else -1
+            for q in range(8):
+                e0, e1 = a[q] - math.tau / 16, a[q] + math.tau / 16; c0, c1 = A(0, math.cos(e0), math.sin(e0)), A(0, math.cos(e1), math.sin(e1)); nn = unit(A((r0 - r1), 0, 0) * g / max(abs(x1 - x0), .004) * (1 if x1 > x0 else -1) + (c0 + c1) / 2 * g) if abs(x1 - x0) > 1e-4 else A(1, 0, 0); b = len(V)
+                for u, ed in ((0, 1), (.10, 0), (.90, 0), (1, 1)):
+                    for x, r_ in ((x0, r0), (x1, r1)): V.append(A(x, 0, 0) + (c0 * (1 - u) + c1 * u) * r_ / math.cos(math.tau / 16) + A(0, y, z)); N.append(unit(nn + (c0 * (1 - u) + c1 * u) * g * .35 * ed)); X.append(ed * .8)
+                for u in range(3): k = b + u * 2; t = [(k, k + 2, k + 1), (k + 1, k + 2, k + 3)]; T += t
+            V, N, T = np.array(V, F), np.array(N, F), np.array(T); fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); fl = (fn * N[T[:, 0]]).sum(1) < 0; T[fl] = T[fl][:, ::-1]; add(Piece(V, T, N, m, None), rim=np.array(X, F), **({'hook': hook} if hook else {}))
+        heat = tint('e06a1c', lambda P, L=L: ss(L - .13, L + .01, P[:, 0]) * (.40 + .5 * ss(.45, .55, fbm(P * A(.6, 1, 1), 16, 5))))
+        for (x0, r0), (x1, r1) in zip(prof, prof[1:]): turn_(x0, r0, x1, r1, pm, hook=heat)
+        turn_(L, R + .034, L, R - .004, 'met', hook=tint('f08a24', lambda P: np.full(len(P), .75))); turn_(L, R - .004, L - .13, R - .012, 'dark', True, tint('ff7a24', lambda P, L=L: ss(L - .04, L, P[:, 0]) * .6)); solid(cy((L - .13, y, z), R * .92, .006, .002, Y90), 'hot' if rar == 3 else 'ink', 60, (L - .16, y - .09, z - .09), (L - .10, y + .09, z + .09), .008, line=0)
+    hh = top - mid + .034; w = .118
+    # the block: hammered planes, wider at the breech, bolted straps over it
+    bar([(-.165, 0, mid - .01), (-.120, 0, mid), (.030, 0, mid), (.085, 0, mid)], [hh * .62, hh, hh * 1.02, hh * .84], [w * .70, w, w, w * .88], .042, (0, 1, 0), 'capm', 900, .0066)
+    for x, ww in ((-.105, .020), (.022, .022)): bar([(x, q * (w + .010), mid + e * (hh + .010)) for q, e in ((-1, -.62), (-1, .62), (-.62, 1), (.62, 1), (1, .62), (1, -.62), (.62, -1), (-.62, -1), (-1, -.62))], .011, ww, .007, (1, 0, 0), fit, 500, .0060)
+    for x in (-.105, .022):
+        for z in (-.42, .42): rivet(A(x, -w - .018, mid + hh * z), (0, -1, 0), .017, 'gold' if rar > 1 else 'met', .8); rivet(A(x, w + .018, mid + hh * z), (0, 1, 0), .017, 'met', .8)
+    bars = U(*[cy((.30, y, z), R + .010, .42, .004, Y90, n=8) for y, z in pos], k=.035)
+    for x, m, h in (((.215, 'strap', .040), (.300, 'strap', .030), (.480, fit, .026)) if rar < 2 else ((.205, 'strap', .036), (.330, fit, .024), (.500, fit, .026))): solid(And(Grow(bars, .008), lambda P, x=x, h=h: np.abs(P[:, 0] - x) - h, k=.007), m, 560, (x - .06, -.19, mid - .22), (x + .06, .19, mid + .22), .0068, hide=[Grow(bars, -.018)])
+    p, m = on(bars, (.485, 0, mid + .4), (0, 0, -1)); bar([(.470, 0, p[2] - .01), (.485, 0, p[2] + .055), (.515, 0, p[2] + .070)], [.022, .015, .005], .012, .007, (0, 1, 0), 'met', 120, .0060)
+    # the funnel: thick lips, dented, nails standing out of it
+    hz = mid + hh; lip = [(-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)]
+    for z, a_, r_, m in ((.022, .066, .030, 'metd'), (.074, .088, .026, 'met')): solid(beam([(-.030 + x * a_, y * a_ * .92, hz + z) for x, y in lip], .014, r_, .008, (0, 0, 1)), m, 560, 0, 0)
+    solid(ell((-.030, 0, hz + .082), (.082, .076, .036)), 'ink', 160, (-.14, -.11, hz), (.09, .11, hz + .14), .0070, line=0); g = np.random.default_rng(3 + rar)
+    for i in range(8 + rar * 2):
+        q = i * 2.4; p = A(-.030 + math.cos(q) * .050 * (i % 3) / 2, math.sin(q) * .046 * (i % 3) / 2, hz + .085); d = unit(A((p[0] + .03) * 9 + g.normal(0, .25), p[1] * 9 + g.normal(0, .25), 1)); l = .060 + .055 * g.random(); m = ('met', 'capm', 'rust')[i % 3]; bar([p, p + d * l], .0110, .0110, .004, (0, 1, 0), m, 60, .0062); bar([p + d * l, p + d * (l + .018)], .027, .027, .009, (0, 1, 0), m, 60, .0062)
+    # two cocks like bent claws
+    for y in (-.056, .056): bar([(-.120, y, mid + hh * .70), (-.175, y, mid + hh * 1.10), (-.225, y, mid + hh * 1.30), (-.262, y, mid + hh * 1.12)], [.026, .024, .018, .007], .019, .010, (0, 1, 0), 'met', 220, .0058, .008)
+    # trigger, leather grip, a club of a stock with an iron heel
+    bar([(.078, 0, mid - hh + .01), (.092, 0, mid - hh - .085), (.020, 0, mid - hh - .118), (-.035, 0, mid - hh - .070)], .013, .017, .008, (0, 1, 0), 'met', 260, .0056, .006); bar([(-.010, 0, mid - hh + .02), (-.035, 0, mid - hh - .12), (-.058, 0, mid - hh - .240)], [.046, .044, .054], [.040, .038, .046], .024, (0, 1, 0), 'lea', 460, .0068, .01)
+    st = bar([(-.14, 0, mid - .01), (-.225, 0, mid - .045), (-.330, 0, mid - .105)], [.058, .060, .084], [.050, .048, .060], .030, (0, 1, 0), 'wood', 700, .0072, .0); bar([(-.318, 0, mid - .098), (-.372, 0, mid - .130)], [.094, .102], [.070, .074], .030, (0, 1, 0), 'capm', 320, .0072, .006)
+    for x in (-.205, -.240, -.275): solid(And(Grow(st.f, .009), lambda P, x=x: np.abs(P[:, 0] + .35 * (P[:, 2] - mid) - x) - .014, k=.004), 'strap', 200, (x - .10, -.10, mid - .22), (x + .10, .10, mid + .08), .0064)
+    line(st.f, [(-.29, -.06, mid - .07), (-.32, -.06, mid - .11)], .0045)
+    # the meat hook under the muzzle: what the nails leave, this takes
+    hk = low - R; bar([(.455, 0, hk + .01), (.500, 0, hk - .050), (.575, 0, hk - .085), (.655, 0, hk - .070), (.700, 0, hk - .015), (.690, 0, hk + .035)], [.034, .032, .032, .030, .022, .004], [.026, .024, .024, .022, .018, .004], .014, (0, 1, 0), 'met', 520, .0062, .004, hook=tint('e06a1c', lambda P: ss(hk - .055, hk - .115, P[:, 2]) * .35))
+    # a length of chain slung along the near side
+    path = curve([(.050, -w - .030, mid + hh * .30), (.120, -w - .045, mid - hh * .35), (.230, -w - .035, mid - hh * .62), (.335, -w - .020, mid - hh * .30), (.395, -w + .010, mid + hh * .20)], 7)
+    for i in range(6): d = path[i + 1] - path[i]; clink((path[i] + path[i + 1]) / 2, frame(d, A(0, -1, .55) if i % 2 else A(0, -.45, -1)), .046, .031, .0140, 'metd', 260)
+    if rar >= 1:      # a saw blade bolted to the block
+        c = A(-.040, -w - .034, mid + .004); q = lambda P: (P - c)[:, [0, 2]]; disc = lambda P: np.maximum(ln(q(P)) - .074 - .022 * ((np.arctan2(q(P)[:, 1], q(P)[:, 0]) * 9 / math.tau) % 1), np.abs(P[:, 1] - c[1]) - .010) * .8; solid(disc, 'capm', 620, c - A(.13, .03, .13), c + A(.13, .03, .13), .0058); solid(cy(tuple(c), .030, .022, .008, X90, n=6), 'gold' if rar > 1 else 'metd', 160, c - .05, c + .05, .0058)
+    if rar >= 2:      # claws of iron round the muzzles
+        for i in range(6): t = i * math.tau / 6 + .5; d = A(0, math.cos(t), math.sin(t)); p, m = on(bars, A(.52, 0, mid) + d * .4, -d); bar([p - m * .01, p + m * .045 + A(.04, 0, 0), p + m * .055 + A(.13, 0, 0), p + m * .030 + A(.19, 0, 0)], [.026, .024, .017, .004], .016, .009, unit(np.cross(A(1, 0, 0), d)), 'met', 160, .0062)
     return close('GShotgun' + (str(rar) if rar else ''))
 
 # ---- the scrap itself, along +X, a little larger than life so it can be seen in flight
-def scrap_nail(): tube([(-.075, 0, 0), (.0, 0, .004), (.070, 0, 0), (.105, 0, 0)], [.010, .010, .010, .001], 'steel', 6, line=.5, hook=lambda C, M, P, N: (mix(C, rgb('6e3a1c'), (ss(.4, .6, fbm(P, 30, 2)) * .7)[:, None]), M)); ring_(A(-.075, 0, 0), A(-1, 0, 0), [(.021, -.004), (.023, .0), (.021, .006), (.002, .009)], 'steel', lambda al, C, M: (C, M), 8); return close('GScrap0')
-def scrap_screw():
-    b = U(rc((-.05, 0, 0), (.075, 0, 0), .0125, .006), cy((-.070, 0, 0), .026, .012, .005, Y90, n=6)); a = lambda P: np.arctan2(P[:, 2], P[:, 1]); solid(lambda P: (b(P) - .0050 * np.sin(P[:, 0] * 300 + a(P)) * (P[:, 0] > -.05)) * .8, 'steel', 420, (-.10, -.04, -.04), (.10, .04, .04), .0040); return close('GScrap1')
-def scrap_nut(): solid(Cut(cy((0, 0, 0), .040, .016, .006, X90, n=6), cy((0, 0, 0), .020, .04, .002, X90)), 'rust', 260, (-.06, -.03, -.06), (.06, .03, .06), .0050); return close('GScrap2')
-def scrap_shard(): solid(And(ell((0, 0, 0), (.095, .012, .042), cut=.25, n=16, seed=4, k=.002), lambda P: np.abs(P[:, 1]) - .010), 'steel', 260, (-.11, -.03, -.06), (.11, .03, .06), .0048, hook=lambda C, M, P, N: blood(C, M, P, smear(P, 77, .35), 1)); return close('GScrap3')
+def scrap_nail(): bar([(-.075, 0, 0), (.060, 0, 0)], .012, .012, .004, (0, 0, 1), 'met', 120, .0050); tube([(.060, 0, 0), (.110, 0, 0)], [.013, .001], 'met', 5); solid(cy((-.078, 0, 0), .028, .009, .005, Y90, n=8), 'met', 120, (-.11, -.05, -.05), (-.05, .05, .05), .0050); return close('GScrap0')
+def scrap_screw(): b = U(rc((-.05, 0, 0), (.075, 0, 0), .0155, .008), cy((-.070, 0, 0), .032, .014, .006, Y90, n=6)); a = lambda P: np.arctan2(P[:, 2], P[:, 1]); solid(lambda P: (b(P) - .0060 * np.sin(P[:, 0] * 260 + a(P)) * (P[:, 0] > -.05)) * .8, 'gold', 420, (-.10, -.05, -.05), (.10, .05, .05), .0044); return close('GScrap1')
+def scrap_nut(): solid(Cut(cy((0, 0, 0), .046, .020, .008, X90, n=6), cy((0, 0, 0), .022, .05, .002, X90)), 'met', 260, (-.07, -.04, -.07), (.07, .04, .07), .0050); return close('GScrap2')
+def scrap_shard(): solid(And(ell((0, 0, 0), (.095, .016, .046), cut=.25, n=16, seed=4, k=.002), lambda P: np.abs(P[:, 1]) - .012), 'rust', 260, (-.11, -.03, -.07), (.11, .03, .07), .0050); return close('GScrap3')
 
-PARTS = dict(GHead=head, GJaw=jaw, GTorso=torso, GPack=pack, GPelvis=pelvis, GArm=arm, GFore=fore, GFore2=fore2, GHand=hand, GHand2=hand2, GThigh=thigh, GShin=shin, GBoot=boot, GApron=apron, GHook=hook, GLink=link, GDangle=dangle, GRag=rag_,
+PARTS = dict(GHead=head, GTorso=torso, GPack=pack, GPelvis=pelvis, GArm=arm, GFore=fore, GFore2=fore2, GHand=hand, GHand2=hand2, GThigh=thigh, GThigh2=lambda: thigh('GThigh2'), GShin=shin, GShin2=lambda: shin('GShin2'), GKnee=knee, GBoot=boot, GBoot2=lambda: boot('GBoot2'), GHook=hook, GLink=link, GTail=tail, GBlade=blade, GStrap=flap,
              GShotgun=lambda: shotgun(0), GShotgun1=lambda: shotgun(1), GShotgun2=lambda: shotgun(2), GShotgun3=lambda: shotgun(3), GScrap0=scrap_nail, GScrap1=scrap_screw, GScrap2=scrap_nut, GScrap3=scrap_shard)
-TWICE = ('GArm', 'GThigh', 'GShin', 'GBoot')
+TWICE = ('GArm',)
 if __name__ == '__main__':
     only = os.environ.get('ONLY'); made = {n: f() for n, f in PARTS.items() if not only or n in only.split(',')}
     for i, o in enumerate(made.values()): o.location = (i * .75, 0, 0)
-    print('GROK TRIS', sum(len(o.data.polygons) * (4 if n == 'GLink' else 2 if n in TWICE else 1) for n, o in made.items() if 'Shotgun' not in n and 'Scrap' not in n)); export()
+    print('GROK TRIS', sum(len(o.data.polygons) * (3 if n == 'GLink' else 2 if n in TWICE else 1) for n, o in made.items() if 'Shotgun' not in n and 'Scrap' not in n)); import grok_trace; grok_trace.lay(list(made.values())); export()

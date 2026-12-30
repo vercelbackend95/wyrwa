@@ -20,6 +20,10 @@ Dotyk można włączyć na komputerze w menu: przycisk z padem obok nazwy gracza
 **Dwie osoby na jednym komputerze:** podłącz dwa pady i wybierz "Graj na 2 pady". Każdy wciska A, żeby dołączyć, i jeszcze raz A, gdy jest gotowy. Można grać razem przeciw botom albo przeciwko sobie.
 Obaj gracze mają jeden wspólny obraz, który sam się oddala i przybliża. Kto ucieknie za daleko (48 jednostek w bok albo 24 w pionie), ma 2 sekundy na powrót, potem wraca obok drugiego gracza. Menu (Start) to pauza. Liczby i zasada: `Core/Duo.cs`, pady: `Game/Couch.cs`, ekran: `Game/Ui.Duo.cs`.
 
+**Dwie mapy:** "Kopalnia Zmierzch" to drużynowy deathmatch do 20 eliminacji, "Dwa Zamki" to zdobywanie flagi. Mapę wybierasz po "Graj z botami" i "Utwórz pokój na wifi", a przy dwóch padach przyciskiem X.
+
+**Zdobądź flagę:** zabierz flagę z zamku wroga (wystarczy jej dotknąć) i zanieś na podest w swoim zamku. Punkt liczy się tylko wtedy, gdy własna flaga stoi na miejscu. Kto padnie, upuszcza flagę: kolega z drużyny niosącego może ją podnieść, a drużyna, do której należy, odsyła ją do domu dotknięciem. Leżąca flaga wraca sama po 15 sekundach, a niesiona po minucie. Mecz trwa 7 minut albo do trzech flag. Przy remisie są 2 minuty dogrywki, w której wygrywa następna flaga. Na dwóch padach w tym trybie gra się razem przeciw botom.
+
 **Boty:** poziom łatwy, średni albo trudny wybierasz po "Graj z botami" i "Utwórz pokój na wifi". Goście widzą wybrany poziom w pokoju.
 
 **Kolory:** na każdym ekranie własna drużyna jest niebieska, a przeciwnicy czerwoni. Niebieska strzałka prowadzi do sojusznika, czerwona do przeciwnika, którego sojusznik właśnie widzi.
@@ -29,8 +33,9 @@ Obaj gracze mają jeden wspólny obraz, który sam się oddala i przybliża. Kto
 
 ## Zmienianie gry
 - Liczby (prędkość, obrażenia, czas odnowienia, rzadkości): `Assets/Wyrwa/Core/Basics.cs`
-- Mapa: `Assets/Wyrwa/Core/MapData.cs`
-- Zasady meczu i skrzynki: `Assets/Wyrwa/Core/World.cs` (tryby to klasy `GameMode`; miejsca na flagi są już w mapie)
+- Mapy: `Core/MapData.cs` (Kopalnia Zmierzch), `Core/MapData.Castles.cs` (Dwa Zamki). Lista map z ich trybami: `Core/Arena.cs`
+- Wygląd mapy (kolor murów, niebo, słońce): `Game/MapLook.cs`, wystrój zamków: `Game/MatchView.Castles.cs`, flagi: `Game/FlagView.cs`
+- Zasady meczu i skrzynki: `Assets/Wyrwa/Core/World.cs` (tryby to klasy `GameMode`), zdobywanie flagi: `Core/Flags.cs`, boty przy fladze: `Core/Bot.Flag.cs`
 - Boty: `Core/Bot.cs`, poziomy trudności: `Core/BotLevels.cs`, wzrok botów i sojuszników: `Core/Sight.cs`, sieć: `Net/`, obraz i menu: `Game/`
 - Modele i tekstury: skrypty i pliki `.blend` w `Art/Blender`
 - Kierunek wyglądu: `ART_DIRECTION.md`
@@ -41,6 +46,7 @@ W edytorze: menu **Wyrwa > Zbuduj wersję Windows**.
 ## Testy
 - `Tools/coretests.sh`: ruch, umiejętności, wzrok, mecze botów, poziomy trudności, sieć i dołączanie do pokoju, bez Unity (kod w `Tools/CoreTests`)
 - `Tools/look.sh <folder>`: buduje grę i robi zdjęcia mapy z ustalonych miejsc
+- `PLAN=castles EXTRA="-arena 1" Tools/look.sh <folder>`: przechodzi drugą mapę i cały tryb z flagami, sprawdza, mierzy szybkość i robi zdjęcia
 - `Tools/selftest.sh <folder>`: zbudowana gra sama przechodzi ekrany, mecz i lobby, zapisuje obrazki
 - `Wyrwa.exe -batchmode -duotest <folder>`: dwa udawane pady przechodzą dołączanie i mecz dla dwóch osób, sprawdza i robi zdjęcia
 - `Wyrwa.exe -batchmode -arrowtest <folder> -plan local`: sprawdza strzałki i robi zdjęcia (plany: `local`, `touch`, `host`, `guest`)

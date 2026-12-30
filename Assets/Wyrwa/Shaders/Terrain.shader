@@ -6,6 +6,8 @@ Shader "Wyrwa/Terrain"
         _TilesN ("Relief: normal in rg, height in b", 2DArray) = "" {}
         [NoScaleOffset] _Grid ("Distance to air, material, moss or fresh cut, depth", 2D) = "black" {}
         _Back ("Back wall", Float) = 0
+        _Stone ("Cast on the masonry, alpha: how much of its red it takes away", Color) = (1,1,1,0)
+        _Moss ("Moss on that scenery", Float) = 1
         _Prop ("One fixed material, for scenery (-1: from the grid)", Float) = -1
     }
     SubShader
@@ -16,7 +18,7 @@ Shader "Wyrwa/Terrain"
         #define STAIN_GLOW          // hot rims and wet shine are light of their own, added after lighting
         #include "Stain.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float _Back, _Prop;
+            half4 _Stone; float _Back, _Prop, _Moss;
         CBUFFER_END
         #include "Assets/Wyrwa/Resources/Art/Fx/Ice.hlsl"
         TEXTURE2D_ARRAY(_Tiles); SAMPLER(sampler_Tiles); TEXTURE2D_ARRAY(_TilesN); SAMPLER(sampler_TilesN); TEXTURE2D(_Grid); SAMPLER(sampler_Grid);
@@ -62,7 +64,7 @@ Shader "Wyrwa/Terrain"
                 if (m == 0) { c = lerp(c, l * half3(1.18, 1.0, .88), mid * .75); c = lerp(c, l * lerp(half3(.62, .66, .80), half3(1.05, .50, .47), smoothstep(.45, .8, Noise2(ws.xy * .23 + 40))), deep * .85); }
                 else if (m == 1) { c *= lerp(1, half3(.74, .76, .84), max(mid * .4, deep)); }
                 else if (m == 5) c *= 1.05;
-                else { c = lerp(c, l * half3(1.02, .96, .96), deep * .45); if (m == 2) c *= lerp(half3(1.10, 1.02, 1.0), half3(1.30, 1.16, 1.12), mid); }
+                else { c = lerp(c, l * half3(1.02, .96, .96), deep * .45); if (m == 2) { c *= lerp(half3(1.10, 1.02, 1.0), half3(1.30, 1.16, 1.12), mid); c = lerp(c, dot(c, LUM) * _Stone.rgb, _Stone.a); } }
                 return c * (.80 + .40 * Noise2(ws.xy * .41 + 11));
             }
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
@@ -72,6 +74,14 @@ Shader "Wyrwa/Terrain"
                 float3 au = float3(1, 0, 0), av = float3(0, 1, 0); float2 uv = ws.xy;
                 if (abs(n.z) < .55) { if (abs(n.y) > abs(n.x)) { float k = n.y < 0 ? -.45 : 1; uv = float2(ws.x, ws.y + k * (ws.z + .6)); av = float3(0, 0, sign(k)); } else { float k = n.x < 0 ? -1 : 1; uv = float2(ws.x + k * (ws.z + .6), ws.y); au = float3(0, 0, k); } }      // the sign keeps depth from cancelling height on ceilings and left walls, which smeared the picture
                 uv *= .125; float2 dx = ddx(uv), dy = ddy(uv);
+                if (_Back > 1.5)
+                {   // The far walls of a castle: the same stone, one storey of air behind the fight. Darker, cooler, softer than anything one can stand on
+                    float2 bu = uv * .82 + .21; half4 rb = Relief(2, bu, dx * .82, dy * .82); half3 cb = Tile(2, bu, dx * .82, dy * .82, ws); half big = Noise2(ws.xy * .26) * .6 + Noise2(ws.xy * .83 + 9) * .4;
+                    cb = lerp(dot(cb, LUM) * half3(.90, .99, 1.12), cb, .45); half wash = smoothstep(.50, .62, Noise2(ws.xy * .31 + 21) * .7 + Noise2(ws.xy * 1.7 + 4) * .3 - rb.b * .10); cb = lerp(cb * lerp(.62, 1.14, rb.b), dot(cb, LUM) * half3(.98, 1.0, 1.02) * 1.10, wash * .55);      // old plaster still sticks to it here and there
+                    half2 tb = (rb.rg * 2 - 1) * lerp(.9, .25, wash); cb *= .40 * lerp(.70, 1.16, big); half run = smoothstep(.55, .85, Noise2(float2(ws.x * 2.7, ws.y * .22)) * .75 + Noise2(ws.xy * 1.1) * .25); cb *= 1 - .38 * run;      // rain has run down it
+                    float away = max(0, .5 - SAMPLE_TEXTURE2D(_Grid, sampler_Grid, ((ws.xy + float2(-.30, .60)) * 4 + .5) / GRID).r) * 255 / 36, near = max(0, .5 - SAMPLE_TEXTURE2D(_Grid, sampler_Grid, (ws.xy * 4 + .5) / GRID).r) * 255 / 36;
+                    cb *= lerp(.30, 1, smoothstep(0, 1.7, away)) * lerp(.45, 1, smoothstep(0, .7, near)); half3 nb = normalize(n + au * tb.x + av * tb.y); cb = Stain(cb, ws, nb); return half4(Lit(cb, nb, ws, 1.25) + stainGlow, 1);
+                }
                 if (_Back > .5)
                 {   // Back wall: another plane, never to be mistaken for ground. Big soft shapes, dark, cool, almost without contrast
                     float2 mu = uv * 1.6; half earth = smoothstep(27, 31, ws.y + (Noise2(ws.xy * .6 + 5) - .5) * 5); uv = uv * .6 + .37; half4 rb = lerp(Relief(1, uv, dx * .6, dy * .6), Relief(0, uv, dx * .6, dy * .6), earth); half2 tb = (rb.rg * 2 - 1) * lerp(.55, .85, earth);
@@ -88,7 +98,7 @@ Shader "Wyrwa/Terrain"
                 if (_Prop > -.5)
                 {   // piers behind the play line: same masonry, held back in value so nobody tries to stand on them
                     int k = (int)(_Prop + .5); half3 cp = Tile(k, uv, dx, dy, ws); half4 rp = Relief(k, uv, dx, dy); half2 tp = rp.rg * 2 - 1; cp = lerp(dot(cp, LUM) * half3(.98, 1.0, 1.02), cp, .50) * .58 * half3(.95, 1.0, 1.06) * lerp(.72, 1.1, rp.b);
-                    cp = lerp(cp, half3(.055, .085, .028), .8 * smoothstep(.62, .80, Noise2(ws.xy * .7 + 5) + .22 * saturate(n.y))); return half4(Lit(cp, normalize(n + au * tp.x + av * tp.y), ws, 1) + half3(.010, .012, .013) * SkyVis(ws), 1);      // solid stone: no veil over it, or it looks like glass
+                    cp = lerp(cp, half3(.055, .085, .028), .8 * _Moss * smoothstep(.62, .80, Noise2(ws.xy * .7 + 5) + .22 * saturate(n.y))); return half4(Lit(cp, normalize(n + au * tp.x + av * tp.y), ws, 1) + half3(.010, .012, .013) * SkyVis(ws), 1);      // solid stone: no veil over it, or it looks like glass
                 }
                 // The two strongest materials around this point. Built things keep straight borders, natural ones a ragged border.
                 int here = Node(int2(floor(xy * 4 + .5))); float wob = Built(here) ? 0 : .34; xy += (float2(Noise2(ws.xy * 2.3), Noise2(ws.xy * 2.3 + 17)) - .5) * wob;

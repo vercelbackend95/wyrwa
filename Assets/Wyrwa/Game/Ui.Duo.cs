@@ -17,7 +17,7 @@ namespace Wyrwa
         void Wifi()
         {
             choices.Clear(); var h = In(El(choices, "level-head"), "from-left", 0); Square(h, "wroc", () => Choices(), out _); Txt(h, "Gra po wifi", "h1");
-            var b = In(Btn(choices, "Utwórz pokój na wifi", () => Level(true), "left"), "from-left", 40); b.style.marginTop = 58; Focus(b); In(Btn(choices, "Dołącz do pokoju", () => app.OpenJoin(), "alt left"), "from-left", 80);
+            var b = In(Btn(choices, "Utwórz pokój na wifi", () => Choose(true), "left"), "from-left", 40); b.style.marginTop = 58; Focus(b); In(Btn(choices, "Dołącz do pokoju", () => app.OpenJoin(), "alt left"), "from-left", 80);
         }
 
         VisualElement duoBody; string duoKey;
@@ -25,10 +25,10 @@ namespace Wyrwa
         /// <summary>Draws the joining screen again whenever something on it changed.</summary>
         public void DuoState()
         {
-            if (duoBody == null) return; string key = $"{Couch.pads[0]?.deviceId} {Couch.pads[1]?.deviceId} {Couch.ready[0]} {Couch.ready[1]} {Couch.Together} {BotLevel} {Couch.Hero(0)} {Couch.Hero(1)}"; if (key == duoKey) return; duoKey = key; var p = duoBody; p.Clear();
+            if (duoBody == null) return; string key = $"{Couch.pads[0]?.deviceId} {Couch.pads[1]?.deviceId} {Couch.ready[0]} {Couch.ready[1]} {Couch.Together} {Couch.Arena} {BotLevel} {Couch.Hero(0)} {Couch.Hero(1)}"; if (key == duoKey) return; duoKey = key; var p = duoBody; p.Clear();
             // Nothing here takes the focus: pads are read directly, so that A always means "me too" and never presses a button
             Button Plain(Button b) { b.focusable = false; return b; }
-            var r = El(p, "row"); Txt(r, "Gra na 2 pady", "h1").style.flexGrow = 1; var lv = Plain(Btn(r, "Boty: " + LevelName[BotLevel], () => BotLevel = (BotLevel + 1) % 3, "flat")); lv.style.marginTop = lv.style.marginBottom = lv.style.marginRight = -10;
+            var r = El(p, "row"); Txt(r, "Gra na 2 pady", "h1").style.flexGrow = 1; MapCard(r, Couch.Arena, Couch.NextArena, "X").focusable = false; var lv = Plain(Btn(r, "Boty: " + LevelName[BotLevel], () => BotLevel = (BotLevel + 1) % 3, "flat")); lv.style.marginTop = lv.style.marginBottom = lv.style.marginRight = -10;
             r = El(p, "row"); for (int i = 0; i < 2; i++) { bool t = i == 0; var b = Plain(Bare(r, "", () => Couch.Mode(t), "duo-mode" + (t ? " gap" : "") + (Couch.Together == t ? " on" : ""))); Txt(b, t ? "Razem" : "Przeciwko sobie", "g"); Txt(b, t ? "Jedna drużyna przeciw dwóm botom" : "Każdy gracz ma bota do pomocy", "small"); }
             r = El(p, "row"); for (int i = 0; i < 2; i++)
             {
@@ -36,7 +36,7 @@ namespace Wyrwa
                 var w = Txt(b, !here ? "Wciśnij A na padzie" : ok ? "Gotowy" : "Wciśnij A, gdy gotowy", "duo-say"); w.style.color = ok ? Couch.Ink[i] : Bone; if (!here) Sign(b, "pad", new Color(.45f, .46f, .42f), "pic duo-pad");
                 else { var q = El(b, "row duo-pick"); if (!ok) Txt(q, "LB", "small lamp"); Add(El(q, "duo-face"), new Face(false, Couch.Hero(i)), "face"); Txt(q, Heroes.All[Couch.Hero(i)].name, "g"); if (!ok) Txt(q, "RB", "small lamp"); }
             }
-            r = El(p, "foot"); r.style.alignItems = Align.Center; Plain(Btn(r, "Wróć", () => app.ToMenu(), "alt")); Txt(r, "LB i RB: bohater,  gałka w bok: rodzaj gry,  Y: poziom botów,  B: cofnij", "muted small");
+            r = El(p, "foot"); r.style.alignItems = Align.Center; Plain(Btn(r, "Wróć", () => app.ToMenu(), "alt")); Txt(r, "LB i RB: bohater,  gałka w bok: drużyny,  X: mapa,  Y: poziom botów,  B: cofnij", "muted small");
         }
 
         // ---------- the match ----------
@@ -56,7 +56,7 @@ namespace Wyrwa
         void DuoMatch(Session s, VisualElement h)
         {
             cards = new Card[2]; for (int i = 0; i < 2; i++) cards[i] = MakeCard(h, i, i == 0 ? s.me : s.second, s);
-            var top = El(El(hud, "fill"), "top"); sa = Txt(Add(top, new Wing(0), "wing l"), "0", "hit"); sb = Txt(Add(top, new Wing(1), "wing r"), "0", "hit"); clock = Txt(top, "5:00", "clock"); feed = El(h, "feed duo-feed"); under = El(hud, "under"); goal = Txt(under, "Wygrywa drużyna, która pierwsza zdobędzie 20 eliminacji", "goal strip");
+            var top = El(El(hud, "fill"), "top"); sa = Txt(Add(top, new Wing(0), "wing l"), "0", "hit"); sb = Txt(Add(top, new Wing(1), "wing r"), "0", "hit"); clock = Txt(top, "5:00", "clock"); feed = El(h, "feed duo-feed"); under = El(hud, "under"); FlagMatch(top); goal = Txt(under, Arenas.Get(s.map.arena).goal, "goal strip");
             var bg = El(hud, "big"); bigT = Txt(bg, "", "t g hit"); bigS = Txt(bg, "", "sub strip"); toast = El(h, "toast");
             layer.PlaceInFront(h);      // name tags, damage and pointers over the cards, but still under the clock
             away = Add(layer, new Pointer(Couch.Ink[0]), "duo-away"); away.style.display = DisplayStyle.None; awayText = Txt(layer, "", "duo-back"); awayText.style.display = DisplayStyle.None;

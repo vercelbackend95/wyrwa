@@ -16,7 +16,7 @@ namespace Wyrwa
         /// <summary>The shotgun goes off: a wide tongue of fire, a fan of sparks as broad as the scrap flies, and filthy smoke.</summary>
         public void Scatter(Vector3 at, Vector2 dir, int weapon)
         {
-            float big = 1 + .14f * weapon, aim = Mathf.Atan2(dir.y, dir.x); Vector2 p = at; var root = at - (Vector3)dir * .20f; Blaze(at + Out * 1.2f, new Color(1, .60f, .28f), 10 * big, 11, 12); ref var c = ref Add(Core, 5, root + Out * .5f, default, 1.05f * big, .7f, .05f, White); c.drag = 0; Add(Glow, 5, at + Out * .4f, default, 2.4f * big, 1.6f, .12f, new Color32(255, 146, 56, 200));
+            float big = 1 + .14f * weapon, aim = Mathf.Atan2(dir.y, dir.x); Vector2 p = at; var root = at - (Vector3)dir * .06f; Blaze(at + Out * 1.2f, new Color(1, .60f, .28f), 10 * big, 11, 12); ref var c = ref Add(Core, 5, root + (Vector3)dir * .16f + Out * .5f, default, .50f * big, .34f, .05f, White); c.drag = 0; Add(Glow, 5, at + (Vector3)dir * .30f + Out * .4f, default, 1.5f * big, 1.0f, .12f, new Color32(255, 146, 56, 200));
             // Seven licks stay at the mouths of the barrels, which jump back with the kick; the rest is thrown forward
             for (int i = 0; i < 7; i++) { ref var b = ref Add(Smoke, 2, root + (Vector3)dir * (.05f * i), V(Dir(aim + R(-.5f, .5f)) * R(.2f, 2.2f), 0), .14f * big, R(.20f, .32f) * big, R(.12f, .24f), Oil); b.heat = 1.15f; b.drag = 5; b.soft = .1f; b.hit = Lick; }
             for (int i = 0; i < 14; i++) { float a = R(-1, 1); ref var b = ref Add(Smoke, 2, root, V(Dir(aim + a * .30f) * (R(1.5f, 17) * (1.15f - .45f * Mathf.Abs(a))), 0), .15f * big, R(.28f, .52f) * big, R(.09f, .22f), Oil); b.heat = 1.15f; b.drag = 7; b.soft = .1f; b.hit = Lick; }

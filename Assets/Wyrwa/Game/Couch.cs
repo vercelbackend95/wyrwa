@@ -17,6 +17,10 @@ namespace Wyrwa
         public static bool Possible => !Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer;
         /// <summary>True: both on one side against bots. False: against each other. The last choice is remembered.</summary>
         public static bool Together { get => PlayerPrefs.GetInt("duotogether", 1) == 1; set => PlayerPrefs.SetInt("duotogether", value ? 1 : 0); }
+        /// <summary>Which map the two play on. Rivals who would be sent to opposite ends of it cannot share one picture.</summary>
+        public static int Arena => Together || Arenas.Get(App.Arena).rivalsAtOneScreen ? App.Arena : Arenas.Mine;
+        /// <summary>The next map. Choosing one that rivals cannot share puts both on one side.</summary>
+        public static void NextArena() { int n = (Arena + 1) % Arenas.All.Length; if (!Arenas.Get(n).rivalsAtOneScreen) Mode(true); App.Arena = n; ready[0] = ready[1] = false; Sfx.I.Play("click", .5f); }
         /// <summary>Whose pad is switched off, -1 when both work.</summary>
         public static int Lost => pads[0] == null || !pads[0].added ? 0 : pads[1] == null || !pads[1].added ? 1 : -1;
 
@@ -43,6 +47,7 @@ namespace Wyrwa
                 if (i < 0) continue;
                 if (g.dpad.left.wasPressedThisFrame || g.leftStick.left.wasPressedThisFrame) Mode(true); else if (g.dpad.right.wasPressedThisFrame || g.leftStick.right.wasPressedThisFrame) Mode(false);
                 if (!ready[i]) { if (g.rightShoulder.wasPressedThisFrame || g.dpad.down.wasPressedThisFrame) NextHero(i, 1); else if (g.leftShoulder.wasPressedThisFrame || g.dpad.up.wasPressedThisFrame) NextHero(i, -1); }
+                if (g.buttonWest.wasPressedThisFrame) NextArena();
                 if (g.buttonNorth.wasPressedThisFrame) { Ui.BotLevel = (Ui.BotLevel + 1) % 3; Sfx.I.Play("click", .4f); }
             }
             Decay(); return ready[0] && ready[1] && Lost < 0;
@@ -80,6 +85,9 @@ namespace Wyrwa
                 case Ev.Slam: Rumble(Who(e.a), .9f, .4f, .25f); break;
                 case Ev.Doomed: Rumble(Who(e.a), .6f, .8f, .4f); break;
                 case Ev.Spawn: Rumble(Who(e.a), .25f, .25f, .15f); break;
+                case Ev.FlagTaken: Rumble(Who(e.a), .5f, .7f, .3f); break;
+                case Ev.FlagHome: Rumble(Who(e.a), .2f, .6f, .2f); break;
+                case Ev.FlagScored: Rumble(Who(e.a), 1, 1, .6f); break;
                 default: foreach (var h in stages) h.Rumble(e, feel); break;
             }
         }

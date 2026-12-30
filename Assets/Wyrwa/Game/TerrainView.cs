@@ -14,22 +14,27 @@ namespace Wyrwa
         Terrain t; MapData map; Texture2D grid; Color32[] px; readonly Mesh[] meshes = new Mesh[Terrain.CX * Terrain.CY], plants = new Mesh[Terrain.CX * Terrain.CY];
         readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>(); readonly List<int> tri = new List<int>();
         readonly List<Vector3> gv = new List<Vector3>(), gn = new List<Vector3>(); readonly List<Color> gc = new List<Color>(); readonly List<int> gt = new List<int>();
-        byte[] src, start; Material mat; public int rebuilt; public Material Material => mat;
+        byte[] src, start; bool far; float rim = Back - .02f; Material mat; public int rebuilt; public Material Material => mat;
         readonly bool[] cover = new bool[NX * NY];                   // sealed rooms are drawn as solid masonry
         readonly float[] deep = new float[NX * NY], z = new float[NX * NY], rough = new float[NX * NY], open = new float[NX * NY];      // cells to the nearest air, front depth, noise, cells to the nearest ground
 
-        public void Init(Terrain terrain, MapData m)
+        public void Init(Terrain terrain, MapData m, MapLook look)
         {
             t = terrain; map = m; grid = new Texture2D(NX, NY, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; px = new Color32[NX * NY];
             for (int y = 0; y < NY; y++) for (int x = 0; x < NX; x++) rough[Terrain.Idx(x, y)] = MapBuilder.Noise(x * .23f, y * .23f) * .6f + MapBuilder.Noise(x * .61f + 50, y * .61f) * .4f;
-            mat = new Material(Shader.Find("Wyrwa/Terrain")); mat.SetTexture("_Tiles", Resources.Load<Texture2DArray>("Art/Tiles")); mat.SetTexture("_TilesN", Resources.Load<Texture2DArray>("Art/TilesN")); mat.SetTexture("_Grid", grid);
+            mat = new Material(Shader.Find("Wyrwa/Terrain")); mat.SetTexture("_Tiles", Resources.Load<Texture2DArray>("Art/Tiles")); mat.SetTexture("_TilesN", Resources.Load<Texture2DArray>("Art/TilesN")); mat.SetTexture("_Grid", grid); mat.SetColor("_Stone", look.stone);
             for (int i = 0; i < meshes.Length; i++) { meshes[i] = Piece("Ground " + i, mat, true); plants[i] = Piece("Plants " + i, Art.Foliage("grass", 1, .8f), false); }
             foreach (var c in m.vaults) Cover(c, true);
             // Back wall: what the ground looked like before any tunnels, so digging reveals depth instead of sky
-            var back = new Material(mat); back.SetFloat("_Back", 1); src = map.hull;
-            for (int i = 0; i < z.Length; i++) z[i] = Back - .02f - .24f * rough[i];
+            var back = new Material(mat); back.SetFloat("_Back", 1); src = map.hull; far = true;
+            for (int i = 0; i < z.Length; i++) z[i] = Back - .02f - .24f * rough[i] + (map.keep != null && map.keep[i] >= 128 ? .5f : 0);
             for (int i = 0; i < meshes.Length; i++) Build(Piece("Back " + i, back, false), null, i % Terrain.CX, i / Terrain.CX, true);
-            src = t.dens; start = (byte[])t.dens.Clone(); t.MarkAllDirty(); Refresh();
+            if (map.keep != null)
+            {   // The far walls of a castle, with real thickness in their windows. They stay when everything in front of them is gone
+                var keep = new Material(mat); keep.SetFloat("_Back", 2); src = map.keep; rim = Back - .14f; for (int i = 0; i < z.Length; i++) z[i] = rim - .05f * rough[i];
+                for (int i = 0; i < meshes.Length; i++) Build(Piece("Keep " + i, keep, false), null, i % Terrain.CX, i / Terrain.CX, true); rim = Back - .02f;
+            }
+            far = false; src = t.dens; start = (byte[])t.dens.Clone(); t.MarkAllDirty(); Refresh();
         }
         Mesh Piece(string name, Material m, bool shadow)
         {
@@ -98,7 +103,7 @@ namespace Wyrwa
             return false;
         }
 
-        int D(int x, int y) { int i = Terrain.Idx(x, y); return cover[i] && src != map.hull ? 255 : src[i]; }
+        int D(int x, int y) { int i = Terrain.Idx(x, y); return cover[i] && !far ? 255 : src[i]; }
         Vector2 Normal(Vector2 p)
         {
             float gx = p.x * 4, gy = p.y * 4; const float e = .9f; float dx = S(gx + e, gy) - S(gx - e, gy), dy = S(gx, gy + e) - S(gx, gy - e); var r = new Vector2(-dx, -dy); return r.sqrMagnitude > 1e-4f ? r.normalized : Vector2.up;
@@ -128,7 +133,7 @@ namespace Wyrwa
         {
             int k = (y - y0) * (N + 1) + x - x0; if (shared[k] > 0) return shared[k] - 1; int i = Terrain.Idx(x, y); float gx = (z[x < NX - 1 ? i + 1 : i] - z[x > 0 ? i - 1 : i]) / .5f, gy = (z[y < NY - 1 ? i + NX : i] - z[y > 0 ? i - NX : i]) / .5f;
             var at = new Vector2(x * Cell, y * Cell);
-            if (src != map.hull && deep[i] * Cell < .7f)
+            if (!far && deep[i] * Cell < .7f)
             {   // the chipped rim is set back from the true outline: points close to it move back with it, or they stick out as little stairs
                 var q = Normal(at); at -= q * ((t.mat[i] >= 2 && t.mat[i] <= 4 || cover[i] ? .055f : Inset(at)) * (1 - deep[i] * Cell / .7f));
             }
@@ -150,12 +155,21 @@ namespace Wyrwa
             if (m < 3) return; int kind = cover[solid] ? (int)Mat.Brick : t.mat[solid]; bool hewn = kind >= 2 && kind <= 4; float lipZ = wall ? 0 : hewn ? z[solid] + .02f : -.40f, rimZ = hewn ? lipZ + .10f : -.22f;
             for (int i = 0; i < m; i++)
             {
-                if (node[i] >= 0) continue; var p = poly[i]; if (wall) { v.Add(new Vector3(p.x, p.y, Back - .02f)); n.Add(Vector3.back); node[i] = -1 - v.Count; continue; }
+                if (node[i] >= 0) continue; var p = poly[i]; if (wall) { v.Add(new Vector3(p.x, p.y, rim)); n.Add(Vector3.back); node[i] = -1 - v.Count; continue; }
                 var q = Normal(p); p -= q * (hewn ? .055f : Inset(p)); v.Add(new Vector3(p.x, p.y, lipZ)); n.Add(new Vector3(q.x * .55f, q.y * .55f, -.85f).normalized); node[i] = -1 - v.Count;
             }
             int Id(int i) => node[i] >= 0 ? node[i] : -node[i] - 2;
             for (int i = 1; i < m - 1; i++) { tri.Add(Id(0)); tri.Add(Id(i)); tri.Add(Id(i + 1)); }
-            if (wall) return;
+            if (wall)
+            {
+                if (src != map.keep) return;
+                for (int i = 0; i < m; i++)
+                {   // the side of a window or of a merlon
+                    int j = (i + 1) % m; if (node[i] >= 0 || node[j] >= 0) continue; int k = v.Count; for (int q = 0; q < 4; q++) { var p = q % 2 == 0 ? poly[i] : poly[j]; var o = Normal(p); v.Add(new Vector3(p.x, p.y, q < 2 ? rim : rim + 1.1f)); n.Add(new Vector3(o.x, o.y, 0)); }
+                    tri.Add(k); tri.Add(k + 2); tri.Add(k + 1); tri.Add(k + 1); tri.Add(k + 2); tri.Add(k + 3);
+                }
+                return;
+            }
             for (int i = 0; i < m; i++)
             {
                 int j = (i + 1) % m; if (node[i] >= 0 || node[j] >= 0) continue;

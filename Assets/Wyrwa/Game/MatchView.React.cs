@@ -47,6 +47,7 @@ namespace Wyrwa
                 case Ev.IslandFall:
                     fx.Debris(at, e.value * 1.2f, (int)(6 + e.value * 9), (Mat)e.kind); if (e.a != 1) fx.stains.Ground(at, e.value * 1.4f, false, false);
                     if (e.value > .5f) { fx.Dust(at, 1.2f + e.value * .5f, Art.MatColor((Mat)e.kind, at.y), 9); sfx.At("rubble", at, .8f); if (e.a == 1) fx.Shake(.2f * close, Vector2.down); } Fell(); break;
+                case Ev.FlagTaken: case Ev.FlagDropped: case Ev.FlagHome: case Ev.FlagScored: FlagEvent(e, at, close, mine); break;
                 case Ev.Drill: sfx.At("drill", at, .55f); break;
                 case Ev.Foam: sfx.At("foam", at, .7f); break;
                 case Ev.Pad: sfx.At("pad", at, .6f); fx.Clang(at); if (mine) fx.Shake(.08f, Vector2.down); for (int i = 0; i < pads.Count; i++) if (Vector2.Distance(pads[i].t.position, at) < 3) pads[i] = (pads[i].t, 1); break;

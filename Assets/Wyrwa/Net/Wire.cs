@@ -13,7 +13,7 @@ namespace Wyrwa
     /// <summary>Length-prefixed messages over a non-blocking TCP socket. Used for everything that must arrive, in order.</summary>
     public sealed class Pipe
     {
-        public const int Version = 7;
+        public const int Version = 8;
         readonly Socket s; readonly int maxIn; byte[] inBuf = new byte[8192]; int inLen; byte[] outBuf = new byte[8192]; int outLen;
         public bool Dead { get; private set; }
         public Socket Socket => s;
@@ -92,8 +92,8 @@ namespace Wyrwa
         {
             w.Write((byte)((p.used ? 1 : 0) | (p.bot ? 2 : 0) | (p.alive ? 4 : 0) | (p.grounded ? 8 : 0) | (p.facing > 0 ? 16 : 0) | (p.wall < 0 ? 32 : p.wall > 0 ? 64 : 0) | (p.Held ? 128 : 0)));
             if (!p.used) return;
-            w.Write((byte)(p.team | p.hero << 1 | (p.slow > 0 ? 128 : 0))); w.Write(p.pos.x); w.Write(p.pos.y); w.Write(p.vel.x); w.Write(p.vel.y); w.Write(S(p.aim, 10000));
-            w.Write(B(p.hp, 2)); w.Write(p.weapon); w.Write(p.shots); w.Write(B(p.shield, 40)); w.Write(B(p.respawn, 40)); w.Write(p.kills); w.Write(p.deaths); w.Write(p.slam); w.Write(B(p.fire, 100)); w.Write(B(p.silence, 40));
+            w.Write((byte)(p.team | p.hero << 1 | (p.flag ? 64 : 0) | (p.slow > 0 ? 128 : 0))); w.Write(p.pos.x); w.Write(p.pos.y); w.Write(p.vel.x); w.Write(p.vel.y); w.Write(S(p.aim, 10000));
+            w.Write(B(p.hp, 2)); w.Write(p.weapon); w.Write(p.shots); w.Write(B(p.shield, 40)); w.Write(B(p.respawn, 40)); w.Write(p.kills); w.Write(p.deaths); w.Write(p.caps); w.Write(p.returns); w.Write(p.slam); w.Write(B(p.fire, 100)); w.Write(B(p.silence, 40));
             if (p.Held) { w.Write(p.grip); w.Write(B(p.bind, 40)); w.Write(B(p.drag, 40)); if (own) { w.Write(p.bind); w.Write(p.drag); w.Write(p.dragSpeed); w.Write(p.dragTo.x); w.Write(p.dragTo.y); } }
             if (p.slow > 0) { w.Write(B(p.slow, 40)); w.Write(p.slowTo); if (own) w.Write(p.slow); }
             Heroes.Rules(p.hero)?.Write(w, p, own);
@@ -104,9 +104,9 @@ namespace Wyrwa
         {
             var p = new PlayerState(); byte f = r.ReadByte(); p.used = (f & 1) != 0; p.bot = (f & 2) != 0; p.alive = (f & 4) != 0; p.grounded = (f & 8) != 0; p.facing = (sbyte)((f & 16) != 0 ? 1 : -1); p.wall = (sbyte)((f & 32) != 0 ? -1 : (f & 64) != 0 ? 1 : 0);
             if (!p.used) return p;
-            byte t = r.ReadByte(); p.team = (byte)(t & 1); p.hero = (byte)Math.Min(t >> 1 & 63, Heroes.All.Length - 1);
+            byte t = r.ReadByte(); p.team = (byte)(t & 1); p.hero = (byte)Math.Min(t >> 1 & 31, Heroes.All.Length - 1); p.flag = (t & 64) != 0;
             p.pos = new V2(r.ReadSingle(), r.ReadSingle()); p.vel = new V2(r.ReadSingle(), r.ReadSingle()); p.aim = r.ReadInt16() / 10000f;
-            p.hp = r.ReadByte() / 2f; p.weapon = (byte)Math.Min(r.ReadByte(), Weapons.Versions - 1); p.shots = r.ReadByte(); p.shield = r.ReadByte() / 40f; p.respawn = r.ReadByte() / 40f; p.kills = r.ReadInt16(); p.deaths = r.ReadInt16(); p.slam = (byte)Math.Min((int)r.ReadByte(), 2); p.fire = r.ReadByte() / 100f; p.silence = r.ReadByte() / 40f;
+            p.hp = r.ReadByte() / 2f; p.weapon = (byte)Math.Min(r.ReadByte(), Weapons.Versions - 1); p.shots = r.ReadByte(); p.shield = r.ReadByte() / 40f; p.respawn = r.ReadByte() / 40f; p.kills = r.ReadInt16(); p.deaths = r.ReadInt16(); p.caps = r.ReadByte(); p.returns = r.ReadByte(); p.slam = (byte)Math.Min((int)r.ReadByte(), 2); p.fire = r.ReadByte() / 100f; p.silence = r.ReadByte() / 40f;
             if ((f & 128) != 0) { p.grip = (byte)Math.Min((int)r.ReadByte(), Heroes.All.Length - 1); p.bind = r.ReadByte() / 40f; p.drag = r.ReadByte() / 40f; if (own) { p.bind = r.ReadSingle(); p.drag = r.ReadSingle(); p.dragSpeed = r.ReadSingle(); p.dragTo = new V2(r.ReadSingle(), r.ReadSingle()); } }
             if ((t & 128) != 0) { p.slow = r.ReadByte() / 40f; p.slowTo = r.ReadSingle(); if (own) p.slow = r.ReadSingle(); }
             Heroes.Rules(p.hero)?.Read(r, ref p, own);

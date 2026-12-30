@@ -24,7 +24,10 @@ namespace Wyrwa
         public void CycleVolume() { float v = AudioListener.volume; v = v > .85f ? 0 : v > .55f ? 1 : v > .2f ? .7f : .35f; AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); }
 
         /// <summary>For tests: "-hero 1" on the command line plays that hero and leaves the remembered choice alone. -1 = not given.</summary>
-        public static readonly int Forced = ForcedHero(); static int ForcedHero() { var v = Environment.GetCommandLineArgs(); int i = Array.IndexOf(v, "-hero"); return i >= 0 && i + 1 < v.Length && int.TryParse(v[i + 1], out int n) ? n : -1; }
+        public static readonly int Forced = Given("-hero"); static int Given(string what) { var v = Environment.GetCommandLineArgs(); int i = Array.IndexOf(v, what); return i >= 0 && i + 1 < v.Length && int.TryParse(v[i + 1], out int n) ? n : -1; }
+        /// <summary>The map and mode of the next match, a place in Arenas.All. The last choice is remembered. The automatic tests begin on the first map, or on the one after "-arena", and leave the remembered choice alone.</summary>
+        public static int Arena { get => Mathf.Clamp(arena >= 0 ? arena : arena = Given("-arena") is int n && n >= 0 ? n : Tested ? 0 : PlayerPrefs.GetInt("arena", 0), 0, Arenas.All.Length - 1); set { arena = value; if (!Tested) PlayerPrefs.SetInt("arena", value); } }
+        static int arena = -1; static readonly bool Tested = Array.Exists(Environment.GetCommandLineArgs(), a => a == "-arena" || a.EndsWith("test") && a[0] == '-');
         /// <summary>The hero of the player at this screen. The last choice is remembered.</summary>
         public static byte Hero { get => (byte)Mathf.Clamp(Forced >= 0 ? Forced : PlayerPrefs.GetInt("hero", 0), 0, Heroes.All.Length - 1); set => PlayerPrefs.SetInt("hero", value); }
         /// <summary>A choice on the hero screen: alone at once, over wifi the host decides and everybody sees it.</summary>
@@ -45,13 +48,13 @@ namespace Wyrwa
         void Backdrop() { var h = new HostSession(new List<PlayerSetup>(), Seed, -1, null); h.me = 0; session = h; view = MatchView.Create(h, cam, true); Sfx.I.Hush(true); }
         public void ToMenu() => ToMenu(null);
         public void ToMenu(string error) { Drop(true); at = At.Menu; Backdrop(); ui.Menu(error); }
-        public void PlayBots() { Drop(true); skipped = false; Enter(new HostSession(Bots(playerName), Seed, 0, null, Ui.BotLevel)); }
+        public void PlayBots() { Drop(true); skipped = false; Enter(new HostSession(Bots(playerName), Seed, 0, null, Ui.BotLevel, -1, Arena)); }
         void Enter(Session s) { at = At.Match; session = s; Sfx.I.Hush(false); view = MatchView.Create(s, cam, false); view.onEvent = ui.OnEvent; if (s.second >= 0) view.onEvent += Couch.OnEvent; ui.Match(s, view, Offline); }
         /// <summary>Two people with two gamepads at this screen. Together: both against two bots. Otherwise each has one bot on his side.</summary>
         public void PlayDuo()
         {
             Drop(true); skipped = true; int other = Couch.Together ? 2 : 1; var cast = Heroes.Cast(Seed); var l = new List<PlayerSetup>(); for (int i = 0; i < 4; i++) { var b = HostServer.Bot(i); bool man = i == 0 || i == other; l.Add(new PlayerSetup { bot = !man, team = b.team, name = i == 0 ? "Gracz 1" : man ? "Gracz 2" : b.name, hero = man ? Couch.Hero(i == 0 ? 0 : 1) : cast[i % cast.Length] }); }
-            var h = new HostSession(l, Seed, 0, null, Ui.BotLevel, other); h.world.timer = 0; Couch.Start(h); Enter(h);
+            var h = new HostSession(l, Seed, 0, null, Ui.BotLevel, other, Couch.Arena); h.world.timer = 0; Couch.Start(h); Enter(h);
         }
         public void OpenDuo() { Drop(true); Backdrop(); at = At.Duo; Couch.Open(); ui.DuoRoom(); }
         /// <summary>The same kind of match once more.</summary>
@@ -75,7 +78,7 @@ namespace Wyrwa
         }
         public void SwitchTeam(byte t) { if (server != null) server.SetTeam(0, t); else client?.SetTeam(t); }
         public void ToggleReady() { if (client == null) return; foreach (var s in client.lobby) if (s.you) client.Ready(!s.ready); }
-        public void StartHosted() { if (server == null || !server.AllReady) return; if (view) Destroy(view.gameObject); var h = new HostSession(server.Setup(), Seed, 0, server, Ui.BotLevel); server.Begin(h.world); Enter(h); }
+        public void StartHosted() { if (server == null || !server.AllReady) return; if (view) Destroy(view.gameObject); var h = new HostSession(server.Setup(), Seed, 0, server, Ui.BotLevel, -1, server.Arena); server.Begin(h.world); Enter(h); }
 
         void Update()
         {
@@ -84,10 +87,10 @@ namespace Wyrwa
             if (at == At.Duo) { ui.DuoState(); if (Couch.Pick()) { PlayDuo(); return; } if (Couch.left) { ToMenu(); return; } }
             if (at == At.Match && session != null && session.second >= 0) Couch.Tick(ui); else if (at == At.Match && Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame) ui.TogglePause();
             if (at == At.Join) { finder?.Update(Now); if (finder != null) ui.Games(finder.games); }
-            if (at == At.HostLobby && server != null) { server.BotLevel = Ui.BotLevel; var ip = Lan.LocalAddresses(); ui.LobbyState(server.slots, 0, true, playerName, (ip.Count > 0 ? ip[0].ToString() : "127.0.0.1") + ":" + server.port); }
+            if (at == At.HostLobby && server != null) { server.BotLevel = Ui.BotLevel; server.Arena = Arena; var ip = Lan.LocalAddresses(); ui.LobbyState(server.slots, 0, true, playerName, (ip.Count > 0 ? ip[0].ToString() : "127.0.0.1") + ":" + server.port); }
             if (client != null)
             {
-                if (at == At.GuestLobby) { client.Update(Now, 0, default); int you = -1; for (int i = 0; i < client.lobby.Length; i++) if (client.lobby[i].you) you = i; if (client.lobby.Length > 0) ui.LobbyState(client.lobby, you, false, client.hostName, "", client.botLevel); if (client.justStarted && client.players.Length > 0) { client.justStarted = false; Drop(false); Enter(client); } }
+                if (at == At.GuestLobby) { client.Update(Now, 0, default); int you = -1; for (int i = 0; i < client.lobby.Length; i++) if (client.lobby[i].you) you = i; if (client.lobby.Length > 0) ui.LobbyState(client.lobby, you, false, client.hostName, "", client.botLevel, client.arena); if (client.justStarted && client.players.Length > 0) { client.justStarted = false; Drop(false); Enter(client); } }
                 if (client.error != null) { ToMenu(client.error); return; }
                 if (client.backToLobby) { client.backToLobby = false; Drop(false); Backdrop(); at = At.GuestLobby; ui.Lobby(); }
             }

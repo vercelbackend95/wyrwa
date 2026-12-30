@@ -17,6 +17,7 @@ namespace Wyrwa
         Jet = 80,
         TridentThrow = 90, TridentHit = 91, TridentLand = 92, TridentBlast = 93, TridentEnd = 94,
         // heroes: events
+        FlagTaken = 100, FlagDropped = 101, FlagHome = 102, FlagScored = 103, Overtime = 104,      // a: who, b: whose flag (FlagScored: which team)
     }
     public enum Cause : byte
     {
@@ -44,11 +45,21 @@ namespace Wyrwa
 
     public struct PlayerSetup { public bool bot; public byte team, hero; public string name; }
 
-    /// <summary>Rules of a mode. Team deathmatch is the first; capture the flag can be another class.</summary>
+    /// <summary>Rules of a mode: TeamDeathmatch here, CaptureTheFlag in Flags.cs. Arenas joins a mode with its map.</summary>
     public abstract class GameMode
     {
         public abstract string Name { get; }
         public abstract float Duration { get; }
+        /// <summary>World.flags are in play.</summary>
+        public virtual bool Flags => false;
+        /// <summary>Seconds between death and the next life.</summary>
+        public virtual float Respawn => Tune.RespawnTime;
+        /// <summary>Once, when the world is ready.</summary>
+        public virtual void Start(World w) { }
+        /// <summary>Where a team comes in. False: anywhere.</summary>
+        public virtual bool Home(World w, int team, out float x0, out float x1, out float y0, out float y1) { x0 = x1 = y0 = y1 = 0; return false; }
+        /// <summary>He is about to be somewhere else, or dead: whatever he carried stays behind.</summary>
+        public virtual void Leaves(World w, int i) { }
         public virtual void OnKill(World w, int killer, int victim) { }
         public virtual void Tick(World w, float dt) { }
         /// <summary>-1 while running, 0 or 1 for the winner, 2 for a draw.</summary>
@@ -97,11 +108,13 @@ namespace Wyrwa
         /// <summary>How well the bots play: 0 easy, 1 medium, 2 hard. Set for the whole match when it is created.</summary>
         public readonly int botLevel;
 
-        public World(IList<PlayerSetup> setup, uint seed, GameMode mode = null, int botLevel = BotLevels.Medium)
+        /// <param name="mode">Null: the one that belongs to the arena.</param>
+        /// <param name="arena">Which map, a place in Arenas.All.</param>
+        public World(IList<PlayerSetup> setup, uint seed, GameMode mode = null, int botLevel = BotLevels.Medium, int arena = 0)
         {
             this.botLevel = botLevel;
-            rng = new Rng(seed); this.mode = mode ?? new TeamDeathmatch();
-            terrain = MapBuilder.Build(out map);
+            rng = new Rng(seed); var place = Arenas.Get(arena); this.mode = mode ?? place.rules();
+            terrain = place.Build(out map);
             for (int i = 0; i < setup.Count && i < Tune.MaxPlayers; i++)
             {
                 players[i] = new PlayerState { used = true, bot = setup[i].bot, team = setup[i].team, hero = setup[i].hero, facing = 1, lastHitBy = -1 };
@@ -110,6 +123,7 @@ namespace Wyrwa
             }
             foreach (var v in map.vaults) AddCrate(v, true);
             for (int i = 0; i < HiddenCrates; i++) BuryCrate();
+            this.mode.Start(this);
         }
 
         /// <summary>Turns a bot into a standing dummy. Only the picture test uses it.</summary>
@@ -211,11 +225,15 @@ namespace Wyrwa
             Wished(i); ref var p = ref players[i]; V2 best = new V2(Terrain.Width / 2, 36); float bestScore = -1e9f;
             // Two people at one screen: the second one comes in where the first one is, or their picture would tear
             if (duo != null && duo.Has(i) && players[duo.Other(i)].alive) { if (!Beside(i, players[duo.Other(i)].pos, 22, 11, out best)) best = players[duo.Other(i)].pos; }
-            else for (int n = 0; n < 40; n++)
+            else
             {
-                if (!RandomStand(out var c)) continue;
-                float s = Safe(i, c);
-                if (s > bestScore) { bestScore = s; best = c; }
+                bool home = mode.Home(this, p.team, out float hx0, out float hx1, out float hy0, out float hy1);
+                for (int n = 0; n < 40; n++)
+                {
+                    if (!(home ? RandomStand(out var c, hx0, hx1, hy0, hy1) && c.y > hy0 - 1 : RandomStand(out c))) continue;
+                    float s = Safe(i, c);
+                    if (s > bestScore) { bestScore = s; best = c; }
+                }
             }
             p.alive = true; p.pos = best; p.vel = default; p.hp = Tune.MaxHp; p.shield = phase == Phase.Playing ? Tune.SpawnShield : Tune.DropInTime + Tune.SpawnShield;
             p.weapon = 0; p.shots = 0; p.cd1 = p.cd2 = p.cd3 = p.fire = p.silence = p.fireCd = p.stun = 0; p.slam = 0; p.airJumps = Tune.AirJumps; p.lastHitBy = -1; p.grounded = false; Loose(ref p);
@@ -244,7 +262,7 @@ namespace Wyrwa
         public void Bring(int i, int to)
         {
             ref var p = ref players[i]; bool mate = players[to].team == p.team; if (!Beside(i, players[to].pos, mate ? 8 : 20, mate ? 6 : 10, out var at)) at = players[to].pos;
-            p.pos = at; p.vel = default; p.stun = p.fire = 0; p.slam = 0; Loose(ref p); p.grounded = false; p.airJumps = Tune.AirJumps; p.shield = Math.Max(p.shield, Duo.Shield);
+            mode.Leaves(this, i); p.pos = at; p.vel = default; p.stun = p.fire = 0; p.slam = 0; Loose(ref p); p.grounded = false; p.airJumps = Tune.AirJumps; p.shield = Math.Max(p.shield, Duo.Shield);
             events.Add(new GameEvent { type = Ev.Spawn, a = (sbyte)i, pos = at });
         }
 
@@ -292,11 +310,11 @@ namespace Wyrwa
             if (amount <= 0 || phase != Phase.Playing) return;
             p.hp -= amount; events.Add(new GameEvent { type = Ev.Hurt, a = (sbyte)victim, b = (sbyte)by, value = amount, pos = p.Center });
             if (p.hp > 0) return;
-            p.hp = 0; p.alive = false; p.fire = p.silence = 0; p.slam = 0; Loose(ref p); p.respawn = Tune.RespawnTime; p.deaths++;
+            p.hp = 0; p.alive = false; p.fire = p.silence = 0; p.slam = 0; Loose(ref p); p.respawn = mode.Respawn; p.deaths++;
             int killer = by >= 0 && by != victim ? by : (p.lastHitBy >= 0 && time - p.lastHitTime < Tune.CreditTime ? p.lastHitBy : -1);
             if (killer >= 0) players[killer].kills++;
             events.Add(new GameEvent { type = Ev.Kill, a = (sbyte)killer, b = (sbyte)victim, kind = (byte)cause, pos = p.Center });
-            mode.OnKill(this, killer, victim);
+            mode.Leaves(this, victim); mode.OnKill(this, killer, victim);
         }
 
         // ---------- terrain ----------

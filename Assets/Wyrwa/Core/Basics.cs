@@ -67,6 +67,8 @@ namespace Wyrwa
 
         public const float MaxHp = 100f, SpawnShield = 1.5f, RespawnTime = 3f;
         public const float HeroSelectTime = 15f, DropInTime = 3f, EndTime = 9f;
+        // Capture the flag: how far one can reach for it, how fast one runs with it, when a fallen one and a carried one go home by themselves, how long one waits for the next life, extra time
+        public const float FlagReachX = 1.0f, FlagReachY = 1.5f, FlagRun = 0.95f, FlagReturn = 15f, FlagHold = 60f, FlagRespawn = 5f, FlagOvertime = 120f;
         public const float SelfDamage = 0.4f, CreditTime = 6f;
         public const float MedkitHeal = 50f;
     }
