@@ -41,7 +41,7 @@ namespace Wyrwa
 
                 // the great hall: a fire, a shield over it, casks
                 var h = Put("Hearth", Dressed, 12.6f, 28, Wall - .18f); Put("HearthLogs", Iron, 12.6f, 28.04f, Wall - .22f); var fire = new Vector3(X(12.6f), 28.36f, Wall - .30f); Quad(Air("flame", 1), props, fire + new Vector3(-.28f, .46f, 0), 1.0f, 1.15f); Quad(Air("flame", 1), props, fire + new Vector3(.30f, .40f, -.05f), .85f, .95f); hot.Add(fire); Glow(fire + new Vector3(0, .6f, -1.4f), Hex(0xFF8A34), 12, 30);
-                Team("Trophy", Iron, 12.6f, 33.15f, Wall - .05f, .72f); Stand("Barrels", Wood, 4.3f, 28.2f, 2.5f, 1, -12); Stand("Rack", Wood, 6.7f, 36.2f, 2.8f, .85f, 10); Stand("Rack", Wood, 4.6f, 44.2f, 2.7f, .95f, -14); Stand("Barrels", Wood, 11.3f, 44.2f, 2.6f, .92f, 25);
+                Team("Trophy", Iron, 12.6f, 33.15f, Wall - .14f, .72f); Stand("Barrels", Wood, 4.3f, 28.2f, 2.5f, 1, -12); Stand("Rack", Wood, 6.7f, 36.2f, 2.8f, .85f, 10); Stand("Rack", Wood, 4.6f, 44.2f, 2.7f, .95f, -14); Stand("Barrels", Wood, 11.3f, 44.2f, 2.6f, .92f, 25);
                 // yard, gatehouse and cellar
                 Stand("Winch", Wood, 30.4f, 36.2f, 2.5f, 1.0f, 24); Stand("Barrels", Wood, 19.7f, 28.2f, 2.5f, .95f, 40); Stand("Barrels", Wood, 9.6f, 17.2f, 2.5f, 1, 15); Stand("Rack", Wood, 24.7f, 17.2f, 2.8f, .95f, -8); Stand("Barrels", Wood, 31.8f, 17.2f, 2.6f, .9f, -30);
                 Chained(new Vector2(X(36.05f), 35.3f), new Vector2(X(39.25f), 28.05f));

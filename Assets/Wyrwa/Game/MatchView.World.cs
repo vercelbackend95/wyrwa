@@ -8,6 +8,9 @@ namespace Wyrwa
     public sealed partial class MatchView
     {
         readonly List<(Transform t, Vector2 foot, bool big)> deco = new List<(Transform, Vector2, bool)>(); readonly List<(Transform t, float v)> pads = new List<(Transform, float)>(); readonly List<V2> covers = new List<V2>(); readonly HashSet<Transform> rooted = new HashSet<Transform>(); Critters critters;
+        /// <summary>One bay of a rope rail at the castles. Its own post is the left one; the right one belongs to the next bay, or to the reversed copy when no bay goes on from there.</summary>
+        sealed class Bay { public Transform rail, end; public Vector2 a, b; public Bay next; public bool gone; }
+        readonly List<Bay> bays = new List<Bay>();
 
         /// <summary>Top of the ground at x, searching down from a height. False when there is none, or no room above it.</summary>
         bool Top(float x, float from, out float y, out bool moss)
@@ -85,13 +88,14 @@ namespace Wyrwa
                 }
                 foreach (var b in map.bridges)
                 {
-                    float Y(float x) { float u = Mathf.Clamp01((x - b[0]) / (b[2] - b[0])); return b[1] + (b[3] - b[1]) * u - b[4] * 4 * u * (1 - u); } int n = Mathf.Max(1, Mathf.RoundToInt((b[2] - b[0]) / 2.4f)); float w = (b[2] - b[0]) / n; if (side == 1 && b[2] > 57) continue;
-                    for (int i = 0; i < n; i++) { float x0 = b[0] + i * w, x1 = x0 + w; if (side == 1) (x0, x1) = (Terrain.Width - x1, Terrain.Width - x0); float y0 = Y(side == 1 ? Terrain.Width - x0 : x0), y1 = Y(side == 1 ? Terrain.Width - x1 : x1); var g = Art.Make("Rail", dead, props, new Vector3(x0, y0 - .02f, 3.1f)); g.transform.localScale = new Vector3(w / 2.4f, 1, 1); g.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Art.Flip; deco.Add((g.transform, new Vector2(x0 + .15f, y0), false));
-                        if (map.arena == Arenas.Castles && (side == 1 ? i == 0 : i == n - 1)) { var o = Art.Make("Rail", dead, props, new Vector3(x1, y1 - .02f, 3.1f)); o.transform.localScale = g.transform.localScale; o.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Quaternion.Euler(0, 180, 0) * Art.Flip; deco.Add((o.transform, new Vector2(x1 - .15f, y1), false)); }      // the same piece the other way round: a post for the end of the rope
+                    float Y(float x) { float u = Mathf.Clamp01((x - b[0]) / (b[2] - b[0])); return b[1] + (b[3] - b[1]) * u - b[4] * 4 * u * (1 - u); } int n = Mathf.Max(1, Mathf.RoundToInt((b[2] - b[0]) / 2.4f)); float w = (b[2] - b[0]) / n; if (side == 1 && b[2] > 57) continue; Bay last = null;
+                    for (int i = 0; i < n; i++) { float x0 = b[0] + i * w, x1 = x0 + w; if (side == 1) (x0, x1) = (Terrain.Width - x1, Terrain.Width - x0); float y0 = Y(side == 1 ? Terrain.Width - x0 : x0), y1 = Y(side == 1 ? Terrain.Width - x1 : x1); var g = Art.Make("Rail", dead, props, new Vector3(x0, y0 - .02f, 3.1f)); g.transform.localScale = new Vector3(w / 2.4f, 1, 1); g.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Art.Flip; if (map.arena != Arenas.Castles) { deco.Add((g.transform, new Vector2(x0 + .15f, y0), false)); continue; }
+                        var o = Art.Make("Rail", dead, props, new Vector3(x1, y1 - .02f, 3.1f)); o.transform.localScale = g.transform.localScale; o.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(y1 - y0, w) * Mathf.Rad2Deg) * Quaternion.Euler(0, 180, 0) * Art.Flip;      // the same piece the other way round: a post for the end of the rope
+                        var bay = new Bay { rail = g.transform, end = o.transform, a = new Vector2(x0 + .15f, y0), b = new Vector2(x1 - .15f, y1) }; if (side == 1) bay.next = last; else if (last != null) last.next = bay; last = bay; bays.Add(bay);
                     }
                 }
             }
-            foreach (var p in map.pads) pads.Add((Art.Make("Pad", Art.Toon("pad", .02f), props, new Vector3(p.x, p.y - .02f, .3f)).transform, 0));
+            Ropes(); foreach (var p in map.pads) pads.Add((Art.Make("Pad", Art.Toon("pad", .02f), props, new Vector3(p.x, p.y - .02f, .3f)).transform, 0));
             if (!Resources.Load<GameObject>("Art/Models/under"))         // plain light until the tunnels have their own dressing
                 foreach (var l in map.lamps) Glow(new Vector3(l.x, l.y - .5f, 1), new Color(1, .62f, .28f), 11, 13);
             critters = new Critters(live, s.terrain, bloom, perch, crowns);
@@ -103,13 +107,21 @@ namespace Wyrwa
         {
             for (int i = covers.Count - 1; i >= 0; i--) { var v = covers[i]; if (World.VaultSealed(s.terrain, s.map, v)) continue; fx.Debris(U(v) + Vector2.up * .7f, 2, 26, Mat.Brick); fx.Dust(U(v), 1.6f, Pale(U(v)), 8); ground.Cover(v, false); covers.RemoveAt(i); }
             for (int i = 0; i < s.fx.Count; i++) if (s.fx[i].type == Ev.TerrainOp && s.fx[i].op.kind == OpKind.Carve) critters.Scare(U(s.fx[i].op.Pos), s.fx[i].op.Radius);
-            Roots(); UnderFell();
+            Roots(); Ropes(); UnderFell();
         }
         /// <summary>Plants whose ground is gone go with it.</summary>
         void Roots()
         {
             for (int i = deco.Count - 1; i >= 0; i--) { var (t, f, big) = deco[i]; var gr = s.terrain; bool torn = rooted.Contains(t) && !(gr.Solid(f.x - .6f, f.y - .75f) && gr.Solid(f.x + .6f, f.y - .75f)); if (!torn && (gr.Solid(f.x, f.y - .22f) || gr.Solid(f.x, f.y - .45f))) continue; if (big)      // a tree falls as soon as one side of its roots hangs free
                 fx.Debris(f + Vector2.up * 1.1f, .9f, 9, Mat.Wood); critters.Leaves(new Vector3(f.x, f.y + (big ? 2.6f : .4f), 1), big ? 16 : 3); Destroy(t.gameObject); deco.RemoveAt(i); }
+        }
+
+        /// <summary>A bay of a rope rail stands as long as the bridge under it is whole, and every rope that is left ends at a post.</summary>
+        void Ropes()
+        {
+            bool Holds(Bay q) { for (int i = 0; i <= 8; i++) { var p = Vector2.Lerp(q.a, q.b, i / 8f); if (!s.terrain.Solid(p.x, p.y - .22f) && !s.terrain.Solid(p.x, p.y - .45f)) return false; } return true; }
+            foreach (var q in bays) if (!q.gone && !Holds(q)) { q.gone = true; q.rail.gameObject.SetActive(false); fx.Debris((q.a + q.b) / 2 + Vector2.up * .5f, .5f, 5, Mat.Wood); }
+            foreach (var q in bays) q.end.gameObject.SetActive(!q.gone && (q.next == null || q.next.gone));
         }
 
         void WorldTick(float dt)

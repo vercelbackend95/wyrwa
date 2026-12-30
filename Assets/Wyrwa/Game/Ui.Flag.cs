@@ -58,7 +58,7 @@ namespace Wyrwa
             }
             // What to do right now, for whoever at this screen carries the flag
             string say = ""; if (live) for (int i = 0; i < game.players.Length; i++) if (game.Local(i) && game.players[i].flag && game.players[i].alive) say = (game.second >= 0 ? $"Gracz {(i == game.me ? 1 : 2)} ma flagę! " : "Masz flagę! ") + (FlagOf(0).state == FlagState.Home ? "Oddaj ją na polu obok swojej flagi" : "Oddasz ją, gdy wasza wróci do zamku");
-            if (say == "" && game.overtime && live) say = "Dogrywka: następna flaga wygrywa"; Set(order, say); order.style.display = say == "" || !game.players[game.me].alive && game.second < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            if (say == "" && game.overtime && live) say = "Dogrywka: następna flaga wygrywa"; Set(order, say); order.style.display = say == "" || shoutT > 0 || !game.players[game.me].alive && game.second < 0 ? DisplayStyle.None : DisplayStyle.Flex;
             if (goal != null) goal.style.display = say != "" || news != null || shoutT > 0 ? DisplayStyle.None : DisplayStyle.Flex;
         }
 

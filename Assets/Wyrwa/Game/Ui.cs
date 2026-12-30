@@ -137,7 +137,7 @@ namespace Wyrwa
             M(Pic(El(select, "stand"), Art.Icon(hero.art), "hero"), "from-big", 0); var p = Safe(select); Txt(p, "Wybierz bohatera", "g pick-title"); var l = El(p, "mates"); Txt(l, "Twoja drużyna", "cap " + Ink(0)); string rivals = ""; int d = 80;
             for (int i = 0; i < s.players.Length; i++)
             {
-                if (s.names[i] == null || !s.players[i].used || Boss(s, i)) continue; if (s.Side(s.players[i].team) != 0) { rivals += (rivals == "" ? "" : ", ") + s.names[i]; continue; }
+                if (s.names[i] == null || !s.players[i].used || Boss(s, i)) continue; if (s.Side(s.players[i].team) != 0) { rivals += (rivals == "" ? "" : ", ") + s.names[i].Replace(' ', '\u00a0'); continue; }
                 var b = M(El(l, "mate"), "from-left", d += 50); Sign(El(b, "niche"), "gracz", Side[0]); var w = El(b); Txt(w, s.names[i] + (i == s.me ? " (ty)" : ""), "n"); Txt(w, Heroes.All[s.players[i].hero].name, "s");
             }
             if (rivals != "") Txt(l, SideName(1) + ": " + rivals, "rivals " + Ink(1)); Button mine = null; var tiles = El(p, "tiles");
@@ -186,7 +186,8 @@ namespace Wyrwa
             Curse(p.alive ? p.silence : 0, dt); var def = Heroes.All[p.hero].skills;
             for (int i = 0; i < skills.Count && i < def.Length; i++) { var k = skills[i]; float cd = p.Cd(i); bool ready = cd <= 0; if (ready != k.ready) { k.ready = ready; k.box.EnableInClassList("wait", !ready); if (ready && p.alive && p.silence <= 0) Blink(k.box, "pop"); } k.dial.Show(def[i].cooldown > 0 ? cd / def[i].cooldown : 0); k.box.EnableInClassList("lit", p.alive && (Heroes.Rules(p.hero)?.Lit(p, def[i].kind) ?? false)); Set(k.cd, ready ? "" : Mathf.CeilToInt(cd).ToString()); k.box.EnableInClassList("locked", p.silence > 0); }
             }
-            FlagTick(dt); SmithTick(dt); goT -= dt; string big = "", sub = ""; if (g.phase == Phase.DropIn) big = Mathf.CeilToInt(Mathf.Max(.01f, g.timer)).ToString(); else if (goT > 0) big = "Start!"; else if (g.phase == Phase.Playing && !p.alive && g.second < 0) { big = "Odpadasz"; sub = $"Wracasz za {Mathf.CeilToInt(Mathf.Max(0, p.respawn))} s"; } else if (g.phase == Phase.Playing && shoutT > 0) { big = shoutBig; sub = shoutSub; }
+            FlagTick(dt); SmithTick(dt); goT -= dt; string big = "", sub = ""; bool word = false; if (g.phase == Phase.DropIn) big = Mathf.CeilToInt(Mathf.Max(.01f, g.timer)).ToString(); else if (goT > 0) big = "Start!"; else if (g.phase == Phase.Playing && !p.alive && g.second < 0) { big = "Odpadasz"; sub = $"Wracasz za {Mathf.CeilToInt(Mathf.Max(0, p.respawn))} s"; } else if (g.phase == Phase.Playing && shoutT > 0) { big = shoutBig; sub = shoutSub; word = chips != null; }
+            bigT.parent.EnableInClassList("flagword", word); bigT.parent.EnableInClassList("low", word && news != null);      // whoever brought the flag stands in the middle: these words keep out of his way
             if (bigT.text != big) { bigT.text = big; bigT.EnableInClassList("fall", big == "Odpadasz"); if (big != "") Blink(bigT, "pop"); } Set(bigS, sub); bigS.style.display = sub == "" ? DisplayStyle.None : DisplayStyle.Flex;
             if (goal != null && g.phase == Phase.Playing && g.timer < length - 10) { var o = goal; goal = null; o.AddToClassList("gone"); o.schedule.Execute(() => o.RemoveFromHierarchy()).StartingIn(450); }
             if (toastRow != null) { toastT -= dt; if (toastT < .25f) toastRow.AddToClassList("out"); if (toastT <= 0) { toastRow.RemoveFromHierarchy(); toastRow = null; } }

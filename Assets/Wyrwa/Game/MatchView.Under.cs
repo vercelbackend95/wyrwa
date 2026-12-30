@@ -118,15 +118,17 @@ namespace Wyrwa
                 else if (q < .72f && !deep) { var h = Hold("UCandles", Bone, new Vector3(x, bot - .03f, z), 1, 0, Mat.Dirt, .3f, by); h.flame = Quad(Air("flame", 1), props, new Vector3(x, bot + .46f, z), .16f, .26f); h.lamp = Glow(new Vector3(x, bot + .7f, z - .5f), Hex(0xFFB062), 5, 4, .6f); }
             }
         }
+        /// <summary>Rock all around, as far as a crack reaches.</summary>
+        bool Buried(float x, float y) { for (int i = 0; i < 16; i++) { float a = i * Mathf.PI / 8, r = i % 2 == 0 ? 2.4f : 1.2f; if (!Solid(x + Mathf.Cos(a) * r, Mathf.Max(.3f, y + Mathf.Sin(a) * r))) return false; } return Solid(x, y); }
         /// <summary>Heat under the rock of the deepest level. Also behind solid ground, so digging finds it.</summary>
         void Cracks()
         {
-            var m = Air("crack", 2, 3.2f); int lit = 0;
+            bool deep = s.map.arena == Arenas.Castles; var m = deep ? Air("embers", 2, 1.7f) : Air("crack", 2, 3.2f); int lit = 0;      // under the castles one sees their heat on the wall, and a crack itself only where digging lays it bare: on open wall it looked like a twig in the air
             for (float x = 4; x < Terrain.Width - 4; x += D(3.2f, 5.5f)) for (float y = 2.6f; y < 14; y += D(3, 4.6f))
             {
-                float fade = Mathf.InverseLerp(15, 5, y); if (D(0, 1) > .35f + .6f * fade || !Inside(x, y)) continue; if (Mathf.Abs(x - Terrain.Width / 2) < 8 && y > 4.5f && y < 11) continue;      // the giant's wall stays calm
+                float fade = Mathf.InverseLerp(15, 5, y); if (D(0, 1) > .35f + .6f * fade || !Inside(x, y)) continue; if (Mathf.Abs(x - Terrain.Width / 2) < (deep ? 12 : 8) && y > 4.5f && y < 11) continue;      // the giant's wall stays calm
                 if (s.map.hall != null && Walled(x, y)) continue;
-                var g = Art.Make("UCrack" + "ABC"[dice.Next(3)], m, props, new Vector3(x + D(-1, 1), y, 3.31f), D(.55f, 1.0f) * (.6f + .5f * fade), false); g.transform.localRotation = Art.Flip * Quaternion.Euler(0, 0, D(-50, 50)); if (!Solid(x, y) && lit++ < 14) Glow(new Vector3(x, y, 2.6f), Hex(0xE8481E), 6.5f, 5.5f, .5f);
+                var g = Art.Make("UCrack" + "ABC"[dice.Next(3)], m, props, new Vector3(x + D(-1, 1), y, 3.31f), D(.55f, 1.0f) * (.6f + .5f * fade), false); g.transform.localRotation = Art.Flip * Quaternion.Euler(0, 0, D(-50, 50)); float gx = g.transform.position.x; if (deep && !Buried(gx, y)) Destroy(g); if (!Solid(x, y) && lit++ < (deep ? 24 : 14)) { if (deep) Glow(new Vector3(gx, y, 2.3f), Hex(0xE8481E), 6.5f, 9, .5f); else Glow(new Vector3(x, y, 2.6f), Hex(0xE8481E), 6.5f, 5.5f, .5f); }
             }
         }
 
