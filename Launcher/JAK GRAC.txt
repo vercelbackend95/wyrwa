@@ -1,7 +1,7 @@
 WYRWA - jak uruchomić i jak grać
 Wersja {wersja}, Windows 10 lub 11 (64-bit)
 
-URUCHOMIENIE
+URUCHOMIENIE (jeśli masz launcher, robi to za Ciebie)
 1. Najpierw wypakuj cały plik ZIP: prawy przycisk myszy > "Wyodrębnij wszystkie".
    Gra nie zadziała, jeśli włączysz ją prosto z ZIP-a.
 2. Wejdź do folderu Wyrwa i włącz Wyrwa.exe. Nic się nie instaluje.
@@ -27,6 +27,8 @@ MAPY
 - Dwa Zamki: zabierz flagę z zamku wroga i zanieś ją do swojego zamku, na pole
   obok własnej flagi. Punkt liczy się tylko wtedy, gdy Twoja flaga stoi na
   miejscu. Mecz trwa 7 minut albo do trzech flag.
+Znak nad skrzynką mówi, co jest w środku: krzyż to apteczka, tarcza to pancerz,
+płomień to szał.
 Teren da się rozwalać. Twoja drużyna jest niebieska, przeciwnicy czerwoni.
 
 STEROWANIE            KLAWIATURA I MYSZ             PAD
@@ -40,4 +42,5 @@ Umiejętność 3         Q                             Y
 Szybsze spadanie      S                             lewa gałka w dół
 
 Każdy bohater ma własny atak i własne umiejętności.
+Gra otwiera się na pełnym ekranie, a Alt+Enter przełącza ją na okno.
 Skaczesz też od ścian. Z gry wychodzi się przyciskiem "Wyjdź" w menu.
