@@ -33,3 +33,7 @@ __pycache__/
 
 # Kopie zapasowe Blendera
 *.blend1
+
+# Launcher: wynik kompilacji
+/Launcher/bin/
+/Launcher/obj/

@@ -2,6 +2,11 @@
 
 Szybka strzelanka 2,5D z widokiem z boku i mapą, którą da się rozwalić. Unity 6000.7.1f1, grafika z Blendera 5.3.
 
+## Pobierz grę
+[**Pobierz launcher (Windows 10 i 11)**](https://github.com/vercelbackend95/wyrwa/releases/latest/download/WyrwaLauncher.exe) i go włącz. Launcher sam ściągnie grę, włączy ją, a później pobierze nowe wersje.
+
+Launcher nie ma płatnego podpisu, więc Windows może pokazać ostrzeżenie: kliknij "Więcej informacji", potem "Uruchom mimo to". Gra trafia do `%LOCALAPPDATA%\Wyrwa`, a usuwa się ją przyciskiem w launcherze.
+
 ## Granie na Windows
 Uruchom `Build/Windows/Wyrwa.exe`.
 
@@ -47,6 +52,11 @@ Obaj gracze mają jeden wspólny obraz, który sam się oddala i przybliża. Kto
 - Poprzednia wersja (jasna) do porównania: `Archiwum/v1`
 
 W edytorze: menu **Wyrwa > Zbuduj wersję Windows**.
+
+## Wydawanie nowej wersji
+1. Zbuduj grę (`Build/Windows`) i launcher: `dotnet build Launcher -c Release -o Build/Launcher`.
+2. `py -3 Tools/wydanie.py 0.2.0` robi w `Build/Wydanie/0.2.0` trzy pliki: ZIP z grą, `wersja.json` i `WyrwaLauncher.exe`.
+3. Wystaw je razem jako wydanie na GitHubie z tagiem `v0.2.0`. Launchery graczy same zobaczą nową wersję.
 
 ## Testy
 - `Tools/coretests.sh`: ruch, umiejętności, wzrok, mecze botów, poziomy trudności, sieć i dołączanie do pokoju, bez Unity (kod w `Tools/CoreTests`)

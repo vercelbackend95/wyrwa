@@ -1,0 +1,43 @@
+WYRWA - jak uruchomić i jak grać
+Wersja {wersja}, Windows 10 lub 11 (64-bit)
+
+URUCHOMIENIE
+1. Najpierw wypakuj cały plik ZIP: prawy przycisk myszy > "Wyodrębnij wszystkie".
+   Gra nie zadziała, jeśli włączysz ją prosto z ZIP-a.
+2. Wejdź do folderu Wyrwa i włącz Wyrwa.exe. Nic się nie instaluje.
+3. Windows może pokazać okno "System Windows ochronił ten komputer", bo gra
+   nie ma płatnego podpisu wydawcy. Jeśli masz ją prosto od znajomego, kliknij
+   "Więcej informacji", a potem "Uruchom mimo to".
+4. Jeśli takiego przycisku nie ma, a Windows 11 pisze o "Smart App Control"
+   (inteligentna kontrola aplikacji), to ta funkcja blokuje całą grę i nie da
+   się zrobić wyjątku dla jednej aplikacji. Najprościej zagrać na innym komputerze.
+
+W CO GRAĆ
+- Graj z botami: grasz od razu, bez internetu. Boty mają trzy poziomy trudności.
+- Graj na 2 pady: dwie osoby przy jednym komputerze, każda ze swoim padem.
+- Gra po wifi: kilka komputerów w tej samej sieci. Jedna osoba tworzy pokój,
+  reszta wybiera "Dołącz do pokoju". Gdy Windows zapyta o zaporę, zezwól na
+  sieć prywatną. Wszyscy muszą mieć tę samą wersję gry.
+- Gry przez internet jeszcze nie ma.
+
+W każdym meczu gra 4 na 4, a wolne miejsca zajmują boty.
+
+MAPY
+- Kopalnia Zmierzch: wygrywa drużyna, która pierwsza ma 40 eliminacji.
+- Dwa Zamki: zabierz flagę z zamku wroga i zanieś ją do swojego zamku, na pole
+  obok własnej flagi. Punkt liczy się tylko wtedy, gdy Twoja flaga stoi na
+  miejscu. Mecz trwa 7 minut albo do trzech flag.
+Teren da się rozwalać. Twoja drużyna jest niebieska, przeciwnicy czerwoni.
+
+STEROWANIE            KLAWIATURA I MYSZ             PAD
+Bieg                  A, D                          lewa gałka
+Skok                  spacja (dwa razy: podwójny)   A
+Celowanie             mysz                          prawa gałka
+Atak                  lewy przycisk myszy           RT albo RB
+Umiejętność 1         Shift albo prawy przycisk     X albo LT
+Umiejętność 2         E                             B albo LB
+Umiejętność 3         Q                             Y
+Szybsze spadanie      S                             lewa gałka w dół
+
+Każdy bohater ma własny atak i własne umiejętności.
+Skaczesz też od ścian. Z gry wychodzi się przyciskiem "Wyjdź" w menu.
