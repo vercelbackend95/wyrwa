@@ -15,6 +15,7 @@ namespace Wyrwa
         const int Hz = 44100, Low = 22050; readonly Dictionary<string, AudioClip[]> clips = new Dictionary<string, AudioClip[]>(); readonly Dictionary<string, AudioClip> echo = new Dictionary<string, AudioClip>();
         readonly List<AudioSource> pool = new List<AudioSource>(); int next; AudioSource wind, drone; float bird = 4, drip = 3; AudioClip birdA, birdB, dripA; readonly Voice[] voices = new Voice[4];
         struct Voice { public AudioSource a; public int id; public float vol, until; }
+        bool hush; readonly List<AudioSource> fading = new List<AudioSource>();
 
         void Awake()
         {
@@ -79,9 +80,11 @@ namespace Wyrwa
 
         // ---------- playing ----------
 
+        /// <summary>Menu and lobbies: what still rings from the match fades out quickly, wind, birds and drops stay silent. Buttons can be heard.</summary>
+        public void Hush(bool on) { hush = on; fading.Clear(); if (on) foreach (var a in pool) if (a.isPlaying && a.clip && a.clip.name != "click") fading.Add(a); }
         /// <summary>0 under the open sky, 1 in the deep caves.</summary>
         static float Cave(float y) => Mathf.Clamp01((31 - y) / 15);
-        AudioSource Emit(AudioClip c, float vol, float pitch, float pan) { var a = pool[next]; next = (next + 1) % pool.Count; a.clip = c; a.volume = vol; a.pitch = pitch; a.panStereo = pan; a.Play(); return a; }
+        AudioSource Emit(AudioClip c, float vol, float pitch, float pan) { var a = pool[next]; next = (next + 1) % pool.Count; fading.Remove(a); a.clip = c; a.volume = vol; a.pitch = pitch; a.panStereo = pan; a.Play(); return a; }
         public void Play(string n, float vol = 1, float pitch = 0) { if (clips.TryGetValue(n, out var c)) Emit(c[UnityEngine.Random.Range(0, c.Length)], vol, 1 + UnityEngine.Random.Range(-.05f, .05f) + pitch, 0); }
         public void At(string n, Vector2 p, float vol = 1, float pitch = 0)
         {
@@ -96,9 +99,10 @@ namespace Wyrwa
         }
         void Update()
         {
-            float dt = Time.deltaTime, cave = Cave(ear.y); wind.volume = Mathf.MoveTowards(wind.volume, (1 - cave) * (.16f + .10f * Mathf.InverseLerp(30, 60, ear.y)), dt * .3f); drone.volume = Mathf.MoveTowards(drone.volume, cave * .34f, dt * .3f);
+            float dt = Time.deltaTime, cave = Cave(ear.y), air = hush ? 0 : 1, turn = dt * (hush ? 1.5f : .3f); wind.volume = Mathf.MoveTowards(wind.volume, air * (1 - cave) * (.16f + .10f * Mathf.InverseLerp(30, 60, ear.y)), turn); drone.volume = Mathf.MoveTowards(drone.volume, air * cave * .34f, turn);
+            for (int i = fading.Count - 1; i >= 0; i--) { var a = fading[i]; a.volume = Mathf.MoveTowards(a.volume, 0, Time.unscaledDeltaTime * 4); if (a.volume <= 0) { a.Stop(); fading.RemoveAt(i); } }
             for (int i = 0; i < voices.Length; i++) { ref var v = ref voices[i]; if (v.id == 0) continue; bool on = Time.time < v.until; v.a.volume = Mathf.MoveTowards(v.a.volume, on ? v.vol : 0, dt * (on ? 9 : 5)); if (!on && v.a.volume <= 0) { v.a.Stop(); v.id = 0; } }
-            if (!dripA) return; bird -= dt; drip -= dt;
+            if (!dripA || hush) return; bird -= dt; drip -= dt;
             if (bird < 0) { bird = UnityEngine.Random.Range(3.5f, 11); if (cave < .4f) Emit(UnityEngine.Random.value < .7f ? birdA : birdB, UnityEngine.Random.Range(.05f, .14f) * (1 - cave), UnityEngine.Random.Range(.85f, 1.2f), UnityEngine.Random.Range(-.8f, .8f)); }
             if (drip < 0) { drip = UnityEngine.Random.Range(1.2f, 5); if (cave > .3f) Emit(dripA, UnityEngine.Random.Range(.08f, .24f) * cave, UnityEngine.Random.Range(.7f, 1.3f), UnityEngine.Random.Range(-.8f, .8f)); }
         }

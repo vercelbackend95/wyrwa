@@ -35,34 +35,35 @@ namespace Wyrwa
             Couch.Stop(); if (view) Destroy(view.gameObject); view = null; if (session != null && session != client) session.Dispose(); session = null; if (!net) return;
             client?.Dispose(); client = null; server?.Dispose(); server = null; finder?.Dispose(); finder = null;
         }
-        static List<PlayerSetup> Bots(string me, bool demo = false)
+        static List<PlayerSetup> Bots(string me)
         {
-            var l = new List<PlayerSetup> { new PlayerSetup { team = 0, name = me, hero = demo ? (byte)0 : Hero } }; var cast = Heroes.Cast(Seed); for (int i = 1; i < 4; i++) { var b = HostServer.Bot(i); l.Add(new PlayerSetup { bot = true, team = b.team, name = b.name, hero = cast[i % cast.Length] }); } return l;
+            var l = new List<PlayerSetup> { new PlayerSetup { team = 0, name = me, hero = Hero } }; var cast = Heroes.Cast(Seed); for (int i = 1; i < 4; i++) { var b = HostServer.Bot(i); l.Add(new PlayerSetup { bot = true, team = b.team, name = b.name, hero = cast[i % cast.Length] }); } return l;
         }
         static uint Seed => (uint)UnityEngine.Random.Range(1, int.MaxValue);
 
-        void Demo() { var l = Bots("Bot Kilof", true); l[0] = new PlayerSetup { bot = true, team = 0, name = "Bot Kilof" }; var h = new HostSession(l, Seed, -1, null); h.me = 0; h.world.timer = 0; session = h; view = MatchView.Create(h, cam, true); }
+        /// <summary>What is behind the menu and the lobbies: the empty map with the camera drifting over it. Nobody plays there, the rules never run and it makes no sound.</summary>
+        void Backdrop() { var h = new HostSession(new List<PlayerSetup>(), Seed, -1, null); h.me = 0; session = h; view = MatchView.Create(h, cam, true); Sfx.I.Hush(true); }
         public void ToMenu() => ToMenu(null);
-        public void ToMenu(string error) { Drop(true); at = At.Menu; Demo(); ui.Menu(error); }
+        public void ToMenu(string error) { Drop(true); at = At.Menu; Backdrop(); ui.Menu(error); }
         public void PlayBots() { Drop(true); skipped = false; Enter(new HostSession(Bots(playerName), Seed, 0, null, Ui.BotLevel)); }
-        void Enter(Session s) { at = At.Match; session = s; view = MatchView.Create(s, cam, false); view.onEvent = ui.OnEvent; if (s.second >= 0) view.onEvent += Couch.OnEvent; ui.Match(s, view, Offline); }
+        void Enter(Session s) { at = At.Match; session = s; Sfx.I.Hush(false); view = MatchView.Create(s, cam, false); view.onEvent = ui.OnEvent; if (s.second >= 0) view.onEvent += Couch.OnEvent; ui.Match(s, view, Offline); }
         /// <summary>Two people with two gamepads at this screen. Together: both against two bots. Otherwise each has one bot on his side.</summary>
         public void PlayDuo()
         {
             Drop(true); skipped = true; int other = Couch.Together ? 2 : 1; var cast = Heroes.Cast(Seed); var l = new List<PlayerSetup>(); for (int i = 0; i < 4; i++) { var b = HostServer.Bot(i); bool man = i == 0 || i == other; l.Add(new PlayerSetup { bot = !man, team = b.team, name = i == 0 ? "Gracz 1" : man ? "Gracz 2" : b.name, hero = man ? Couch.Hero(i == 0 ? 0 : 1) : cast[i % cast.Length] }); }
             var h = new HostSession(l, Seed, 0, null, Ui.BotLevel, other); h.world.timer = 0; Couch.Start(h); Enter(h);
         }
-        public void OpenDuo() { Drop(true); Demo(); at = At.Duo; Couch.Open(); ui.DuoRoom(); }
+        public void OpenDuo() { Drop(true); Backdrop(); at = At.Duo; Couch.Open(); ui.DuoRoom(); }
         /// <summary>The same kind of match once more.</summary>
         public void Again() { if (session != null && session.second >= 0) PlayDuo(); else PlayBots(); }
         public void SkipSelect() { if (session is HostSession h && Offline && !skipped) { skipped = true; h.world.timer = 0; } }
 
         public void HostRoom()
         {
-            try { Drop(true); server = new HostServer(playerName, 2); server.slots[0].hero = Hero; Demo(); at = At.HostLobby; ui.Lobby(); } catch (System.Net.Sockets.SocketException e) { ToMenu("Nie udało się otworzyć pokoju: " + e.Message); }
+            try { Drop(true); server = new HostServer(playerName, 2); server.slots[0].hero = Hero; Backdrop(); at = At.HostLobby; ui.Lobby(); } catch (System.Net.Sockets.SocketException e) { ToMenu("Nie udało się otworzyć pokoju: " + e.Message); }
         }
         public void OpenJoin() => OpenJoin(null);
-        void OpenJoin(string error) { Drop(true); Demo(); at = At.Join; try { finder = new Lan.Finder(); } catch (System.Net.Sockets.SocketException) { error = "Nie można szukać pokoi w tej sieci. Wpisz adres ręcznie."; } ui.Join(error); }
+        void OpenJoin(string error) { Drop(true); Backdrop(); at = At.Join; try { finder = new Lan.Finder(); } catch (System.Net.Sockets.SocketException) { error = "Nie można szukać pokoi w tej sieci. Wpisz adres ręcznie."; } ui.Join(error); }
         public void JoinAddress(string text)
         {
             var p = text.Trim().Split(':'); int port = Lan.Port + 1; if (!IPAddress.TryParse(p[0], out var ip) || (p.Length > 1 && !int.TryParse(p[1], out port)) || port < 1 || port > 65535) { OpenJoin("Ten adres nie wygląda dobrze. Przykład: 192.168.0.12:47812"); return; }
@@ -70,7 +71,7 @@ namespace Wyrwa
         }
         public void JoinGame(IPEndPoint a)
         {
-            try { var c = new ClientSession(a, playerName); Drop(true); client = c; c.SetHero(Hero); Demo(); at = At.GuestLobby; ui.Lobby(); } catch (Exception e) when (e is IOException || e is System.Net.Sockets.SocketException) { OpenJoin("Nie udało się połączyć z pokojem. Sprawdź, czy gospodarz nadal go ma otwarty."); }
+            try { var c = new ClientSession(a, playerName); Drop(true); client = c; c.SetHero(Hero); Backdrop(); at = At.GuestLobby; ui.Lobby(); } catch (Exception e) when (e is IOException || e is System.Net.Sockets.SocketException) { OpenJoin("Nie udało się połączyć z pokojem. Sprawdź, czy gospodarz nadal go ma otwarty."); }
         }
         public void SwitchTeam(byte t) { if (server != null) server.SetTeam(0, t); else client?.SetTeam(t); }
         public void ToggleReady() { if (client == null) return; foreach (var s in client.lobby) if (s.you) client.Ready(!s.ready); }
@@ -88,7 +89,7 @@ namespace Wyrwa
             {
                 if (at == At.GuestLobby) { client.Update(Now, 0, default); int you = -1; for (int i = 0; i < client.lobby.Length; i++) if (client.lobby[i].you) you = i; if (client.lobby.Length > 0) ui.LobbyState(client.lobby, you, false, client.hostName, "", client.botLevel); if (client.justStarted && client.players.Length > 0) { client.justStarted = false; Drop(false); Enter(client); } }
                 if (client.error != null) { ToMenu(client.error); return; }
-                if (client.backToLobby) { client.backToLobby = false; Drop(false); Demo(); at = At.GuestLobby; ui.Lobby(); }
+                if (client.backToLobby) { client.backToLobby = false; Drop(false); Backdrop(); at = At.GuestLobby; ui.Lobby(); }
             }
             if (session == null || view == null) return;
             if (at == At.Match)
@@ -96,10 +97,10 @@ namespace Wyrwa
                 var me = session.players[session.me]; var input = SelfTest.Drive != null ? SelfTest.Drive(session) : ui.Paused ? default : session.second >= 0 ? Couch.Read(0) : Controls.Read(cam, new Vector2(me.pos.x, me.pos.y), me.facing, ui.OverButton, Controls.Steered(me));
                 if (session is HostSession pair && pair.second >= 0) pair.input2 = ui.Paused ? default : Couch.Read(1);
                 if (!(ui.Paused && Offline)) session.Update(Now, dt, input);
-                if (session is HostSession h && h.finished && server != null) { server.EndMatch(); Drop(false); Demo(); at = At.HostLobby; ui.Lobby(); return; }
+                if (session is HostSession h && h.finished && server != null) { server.EndMatch(); Drop(false); Backdrop(); at = At.HostLobby; ui.Lobby(); return; }
                 view.Tick(dt); ui.Tick(dt);
             }
-            else { session.Update(Now, dt, default); if (session is HostSession h && h.finished) { Drop(false); Demo(); return; } view.Tick(dt); }
+            else view.Tick(dt);      // only the picture: the match behind the menu must stand still
         }
         void OnDestroy() { Drop(true); }
     }
