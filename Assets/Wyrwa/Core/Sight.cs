@@ -28,7 +28,7 @@ namespace Wyrwa
         {
             at = b.Center; if (!a.used || !b.used || !a.alive || !b.alive || !InRange(a.pos, b.pos)) return false;
             var eye = a.pos + new V2(0, Eye);
-            foreach (float h in body) { at = b.pos + new V2(0, h); if (Clear(t, eye, at)) return true; }
+            float tall = b.High / Tune.Height; foreach (float h in body) { at = b.pos + new V2(0, h * tall); if (Clear(t, eye, at)) return true; }
             at = b.Center; return false;
         }
     }
@@ -52,7 +52,7 @@ namespace Wyrwa
             for (int k = 0; k < players.Length; k++)
             {
                 int i = marks.FindIndex(m => m.enemy == k);
-                if (!players[k].used || !players[k].alive || players[k].team == team) { if (i >= 0) marks.RemoveAt(i); continue; }
+                if (!players[k].used || !players[k].alive || players[k].team == team || Heroes.All[players[k].hero].boss) { if (i >= 0) marks.RemoveAt(i); continue; }
                 int by = -1; float best = 1e9f;                       // the nearest team mate who sees him, but do not jump between two
                 for (int j = 0; j < players.Length; j++)
                 {

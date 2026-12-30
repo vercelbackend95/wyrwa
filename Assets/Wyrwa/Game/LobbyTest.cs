@@ -27,7 +27,7 @@ namespace Wyrwa
         IEnumerator Still(string where)
         {
             yield return new WaitForSeconds(1); var s = Now; float loud = 0; string what = ""; float e = Time.time + 3; while (Time.time < e) { float v = Loud(out string n); if (v > loud) { loud = v; what = n; } yield return null; }
-            int people = 0; foreach (var p in s.players) if (p.used) people++; Want(s == Now && s.world.tick == 0 && people == 0, $"{where}: no match runs (ticks {s.world.tick}, heroes {people})"); Want(loud < .01f, $"{where}: silence (loudest {loud:0.00} {what})");
+            int people = 0; foreach (var p in s.players) if (p.used && !Heroes.All[p.hero].boss) people++; Want(s == Now && s.world.tick == 0 && people == 0, $"{where}: no match runs (ticks {s.world.tick}, heroes {people})"); Want(loud < .01f, $"{where}: silence (loudest {loud:0.00} {what})");
         }
         /// <summary>The other way round, or silence would prove nothing.</summary>
         IEnumerator Plays(string what)

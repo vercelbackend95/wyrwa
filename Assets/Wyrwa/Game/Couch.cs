@@ -60,8 +60,8 @@ namespace Wyrwa
         public static void Stop() { match = null; Quiet(); }
         public static PlayerInput Read(int i) => Controls.ReadPad(pads[i], ref aim[i], match != null && Controls.Steered(match.players[i == 0 ? match.me : match.second]));
         /// <summary>Which hero each of them plays. The last choice is remembered.</summary>
-        public static byte Hero(int i) => (byte)Mathf.Clamp(App.Forced >= 0 ? App.Forced : PlayerPrefs.GetInt("duohero" + i, 0), 0, Heroes.All.Length - 1);
-        public static void NextHero(int i, int step) { int n = Heroes.All.Length; PlayerPrefs.SetInt("duohero" + i, (Hero(i) + step + n) % n); Sfx.I.Play("click", .5f); }
+        public static byte Hero(int i) => Heroes.Playable(App.Forced >= 0 ? App.Forced : PlayerPrefs.GetInt("duohero" + i, 0));
+        public static void NextHero(int i, int step) { int n = Heroes.All.Length, h = Hero(i); do h = (h + step + n) % n; while (Heroes.All[h].boss); PlayerPrefs.SetInt("duohero" + i, h); Sfx.I.Play("click", .5f); }
 
         /// <summary>Every frame of a match: Start pauses, a pad that went off pauses too, and any free pad can take its place with A.</summary>
         public static void Tick(Ui ui)

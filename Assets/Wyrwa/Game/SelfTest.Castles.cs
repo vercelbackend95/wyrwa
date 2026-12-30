@@ -33,7 +33,7 @@ namespace Wyrwa
             int taken = 0, handed = 0, astray = 0, ended = 0;
             for (int m = 0; m < 4; m++)
             {
-                var l = new PlayerSetup[Teams.All]; for (int i = 0; i < l.Length; i++) l[i] = new PlayerSetup { bot = true, team = (byte)(i % 2), hero = (byte)((i + m) % Heroes.All.Length), name = "Bot " + i }; var q = new World(l, (uint)m * 13 + 2, null, m % 3, Arenas.Castles); int n = 0;
+                var l = new PlayerSetup[Teams.All]; for (int i = 0; i < l.Length; i++) l[i] = new PlayerSetup { bot = true, team = (byte)(i % 2), hero = Heroes.Playable(i + m), name = "Bot " + i }; var q = new World(l, (uint)m * 13 + 2, null, m % 3, Arenas.Castles); int n = 0;
                 while (q.phase != Phase.Ended && n++ < 60 * 700) { q.Step(); foreach (var e in q.events) if (e.type == Ev.FlagTaken) taken++; else if (e.type == Ev.FlagScored) { handed++; if (Mathf.Abs(q.players[e.a].pos.x - q.map.flagDrop[e.b].x) > 1.2f) astray++; } if (n % 400 == 0) yield return null; }
                 if (q.phase == Phase.Ended) ended++;
             }

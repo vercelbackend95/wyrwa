@@ -15,8 +15,8 @@ namespace Wyrwa
         const int Bones = Links + 14;
         static readonly Mesh[] bodies = new Mesh[2];
 
-        Transform body; Transform[] bone; SkinnedMeshRenderer skin; Material mat, sea; GameObject ring; bool flipped, wasGround, fresh = true; Vector3[][] at, old;
-        float phase, yaw = 1, idle, flash, recoil, look, lean, run, air, fall, dip, dipV, flinch, flinchV, sway, swayV, cast, hush, cheer, heat = 1, lastVy, ride, block, bump, bumpV, tilt, carve, spray, flow; Vector2 lastPos, lastVel; Vector3 mouth, mouthDir = Vector3.right;
+        Transform body; Transform[] bone; SkinnedMeshRenderer skin; Material mat, sea; GameObject ring; bool flipped, wasGround, wasRide, wasJet, fresh = true; Vector3[][] at, old;
+        float phase, yaw = 1, idle, flash, recoil, look, lean, run, air, fall, dip, dipV, flinch, flinchV, sway, swayV, castT = 9, rideT = 9, offT = 9, jetT = 9, restT = 9, hush, cheer, heat = 1, lastVy, ride, block, bump, bumpV, tilt, carve, spray, flow; Vector2 lastPos, lastVel; Vector3 mouth, mouthDir = Vector3.right;
         static readonly int FlashId = Shader.PropertyToID("_Flash"), HeatId = Shader.PropertyToID("_Heat"), RimId = Shader.PropertyToID("_Rim"), SignId = Shader.PropertyToID("_Sign"), HexId = Shader.PropertyToID("_Hex"), FlowId = Shader.PropertyToID("_Flow"), SurgeId = Shader.PropertyToID("_Surge"); static Shader water;
         static readonly Color[] Cloth = { new Color(.20f, .60f, .95f), new Color(.95f, .17f, .15f) };
 
@@ -35,9 +35,9 @@ namespace Wyrwa
 
         public override void Hurt() { flash = 1; flinchV += 9; }
         /// <summary>The first push of the water as the jet starts.</summary>
-        public override void Shoot() { recoil = 1; swayV -= 1.6f; }
-        /// <summary>Sweeps the wave up from the ground with both hands.</summary>
-        public override void Cast() { cast = 1; swayV += 2; dipV -= 1.6f; }
+        public override void Shoot() { recoil = 1; swayV -= 2.2f; }
+        /// <summary>Scoops the wave out of the ground: he sinks and reaches back, sweeps both hands through and up as the water rises, then pushes it away with his palms.</summary>
+        public override void Cast() { castT = 0; swayV -= 1.2f; }
         /// <summary>Something has hit the board.</summary>
         public void Bump() { bumpV += 7; }
 
@@ -95,14 +95,18 @@ namespace Wyrwa
         public override void Pose(in PlayerState p, float dt, bool celebrate)
         {
             if (!p.alive) { if (gameObject.activeSelf) gameObject.SetActive(false); return; }
-            var pos = new Vector2(p.pos.x, p.pos.y); if (!gameObject.activeSelf || (pos - lastPos).sqrMagnitude > 16) { gameObject.SetActive(true); fresh = true; ride = block = 0; }
+            var pos = new Vector2(p.pos.x, p.pos.y); if (!gameObject.activeSelf || (pos - lastPos).sqrMagnitude > 16) { gameObject.SetActive(true); fresh = true; ride = block = spray = 0; castT = rideT = offT = jetT = restT = 9; wasRide = wasJet = false; }
             dt = Mathf.Clamp(dt, 0, .05f); transform.position = new Vector3(pos.x, pos.y, 0); lastPos = pos; Vector2 vel = new Vector2(p.vel.x, p.vel.y); bool rides = p.ride > 0, blocks = p.block > 0; float dir = p.facing, rel = vel.x * dir, speed = Mathf.Abs(rel); bool ground = p.grounded && !rides; stepped = false; idle += dt;
 
             // What he is doing, as soft weights
             void Toward(ref float w, bool on, float up, float down) => w = Damp(w, on ? 1 : 0, on ? up : down, dt);
             if (ground && !wasGround) { dipV -= Mathf.Clamp(-lastVy * .17f, .6f, 3.6f); flinchV += Mathf.Clamp(-lastVy * .10f, 0, 2.2f); } if (!ground && wasGround && vel.y > 5) dipV += 1.6f; wasGround = ground; lastVy = vel.y;
-            Toward(ref ride, rides, 17, 11); Toward(ref block, blocks, 26, 13); Toward(ref hush, p.silence > 0, 9, 5); Toward(ref cheer, celebrate, 7, 9); Toward(ref air, !ground && !rides, 18, 20); Toward(ref spray, p.jet > 0 && !blocks, 26, 8); fall = Damp(fall, ground ? 0 : Mathf.Clamp(-vel.y / 14, -1, 1), 12, dt); run = Damp(run, ground ? Mathf.Clamp01(speed / 8) : 0, 14, dt);
-            flash = Mathf.MoveTowards(flash, 0, dt * 6); recoil = Mathf.MoveTowards(recoil, 0, dt * 4.2f); cast = Mathf.MoveTowards(cast, 0, dt * 1.9f);
+            Toward(ref ride, rides, 15, 11); Toward(ref block, blocks, 26, 13); Toward(ref hush, p.silence > 0, 9, 5); Toward(ref cheer, celebrate, 7, 9); Toward(ref air, !ground && !rides, 18, 20); Toward(ref spray, p.jet > 0 && !blocks, 26, 8); fall = Damp(fall, ground ? 0 : Mathf.Clamp(-vel.y / 14, -1, 1), 12, dt); run = Damp(run, ground ? Mathf.Clamp01(speed / 8) : 0, 14, dt);
+            flash = Mathf.MoveTowards(flash, 0, dt * 6); recoil = Mathf.MoveTowards(recoil, 0, dt * 4.2f);
+            // Skills on a clock of their own. The wave stands after a quarter of a second, so his hands are up by then
+            float K(float t, float a, float b) => Ease((t - a) / (b - a)); float c0 = castT; castT += dt; rideT += dt; offT += dt; jetT += dt; restT += dt; bool jets = p.jet > 0 && !blocks;
+            if (rides != wasRide) { wasRide = rides; if (rides) rideT = 0; else { offT = 0; dipV += 1.2f; swayV += 1.5f; } } if (jets != wasJet) { wasJet = jets; if (jets) jetT = 0; else restT = 0; } if (rides && rideT >= .22f && rideT - dt < .22f) { dipV -= 3.2f; swayV += 1.4f; } if (c0 < .30f && castT >= .30f) { dipV -= 1.3f; swayV += 3; }
+            float sweep = K(castT, 0, .06f) * (1 - K(castT, .52f, .82f)), wind = K(castT, 0, .07f) * (1 - K(castT, .09f, .20f)), lift = K(castT, .09f, .24f) * (1 - K(castT, .29f, .39f)), push = K(castT, .28f, .39f) * (1 - K(castT, .50f, .82f)), hop = rides ? Mathf.Sin(Mathf.Clamp01(rideT / .24f) * Mathf.PI) : 0, flick = spray < .98f && restT < .4f ? Mathf.Sin(Mathf.Clamp01(restT / .38f) * Mathf.PI) : 0;
             for (int i = 0; i < 2; i++) { float h = dt * .5f; Spring(ref dip, ref dipV, 0, 210, 17, h); Spring(ref flinch, ref flinchV, 0, 190, 15, h); Spring(ref sway, ref swayV, 0, 120, 11, h); Spring(ref bump, ref bumpV, 0, 260, 17, h); } dip = Mathf.Clamp(dip, -.30f, .08f); swayV += Mathf.Clamp((vel.x - lastVel.x) * dir, -4, 4) * -.18f; lastVel = vel;
 
             yaw = Mathf.MoveTowards(yaw, dir, dt * 13); bool f = yaw < 0; if (f != flipped) { flipped = f; skin.sharedMesh = BodyMesh(f); }
@@ -113,11 +117,11 @@ namespace Wyrwa
             float going = rides ? p.rideDir * dir : 1, climb = Mathf.Clamp(Mathf.Atan2(vel.y, Mathf.Max(6, Mathf.Abs(vel.x))) * Mathf.Rad2Deg, -32, 38); tilt = Damp(tilt, rides ? climb * going : 0, 13, dt); carve = Damp(carve, rides ? going : 1, 14, dt); float surf = Mathf.Sin(idle * 9.5f), surf2 = Mathf.Sin(idle * 6.1f + 1);
 
             // ---- hips and legs: a grounded foot moves back exactly as fast as the ground
-            const float Ankle = .122f; float cycle = Mathf.Lerp(1.2f, 2.7f, run); if (ground) { float was = phase; phase += rel * dt / cycle; if (speed > 2 && Mathf.Floor(was * 2) != Mathf.Floor(phase * 2)) stepped = true; } const float duty = .34f; float reach = duty * cycle * .5f, a2 = phase * Mathf.PI * 4, sweep = Ease(cast * 2.2f);
-            float breathe = Mathf.Sin(idle * (1.6f + hush)), hipY = .800f + dip - spray * (.055f - run * .03f) - hush * .05f + breathe * .007f * (1 - run) + (Mathf.Cos(a2 + .9f) * .045f - .030f) * run + cheer * .02f - block * (.17f + bump * .3f) - sweep * .07f; hipY = Mathf.Lerp(hipY, .60f + surf * .018f + dip * .5f, ride); hipY = Mathf.Max(hipY, .42f);
+            const float Ankle = .122f; float cycle = Mathf.Lerp(1.2f, 2.7f, run); if (ground) { float was = phase; phase += rel * dt / cycle; if (speed > 2 && Mathf.Floor(was * 2) != Mathf.Floor(phase * 2)) stepped = true; } const float duty = .34f; float reach = duty * cycle * .5f, a2 = phase * Mathf.PI * 4;
+            float breathe = Mathf.Sin(idle * (1.6f + hush)), hipY = .800f + dip - spray * (.055f - run * .03f) - hush * .05f + breathe * .007f * (1 - run) + (Mathf.Cos(a2 + .9f) * .045f - .030f) * run + cheer * .02f - block * (.17f + bump * .3f) - wind * .17f + lift * .05f - push * .09f; hipY = Mathf.Lerp(hipY, .60f + surf * .018f + dip * .8f + hop * .20f - tilt * .0022f - .03f * (surf2 + 1), ride); hipY = Mathf.Max(hipY, .42f);
             float hunch = 2 + hush * 18 + run * Mathf.Clamp(rel * 1.35f, -14, 15) - air * 3 + fall * air * 8 + (p.wall != 0 && !ground ? -8 : 0); lean = Damp(lean, hunch, 13, dt);
-            float chestLean = lean + dip * -60 - flinch * 15 + sway * 7 - look * .14f - recoil * recoil * 11 + sweep * 16 - cheer * 14 + block * (17 - bump * 26) + spray * (9 - look * .10f + Mathf.Sin(idle * 61) * .7f); chestLean = Mathf.Lerp(chestLean, 19 - tilt * .25f + surf2 * 3 - recoil * recoil * 8 - look * .10f, ride);
-            var hips = new Vector3(-.01f - block * .10f - bump * .12f, hipY, 0); hips = Vector3.Lerp(hips, flat * new Vector3(-.06f, 0, .05f) + Vector3.up * hipY, ride); float roll = Mathf.Sin(phase * Mathf.PI * 2) * run; var pelvis = Quaternion.Euler(roll * 5, roll * 11, -(chestLean * .28f + fall * air * 4)); Set(Pelvis, hips, pelvis);
+            float chestLean = lean + dip * -60 - flinch * 15 + sway * 7 - look * .14f - recoil * recoil * 15 + wind * 30 - lift * 15 + push * 22 - cheer * 14 + block * (17 - bump * 26) + spray * (9 - look * .10f + Mathf.Sin(idle * 61) * .7f); chestLean = Mathf.Lerp(chestLean, 20 - tilt * .30f + surf2 * 6 - hop * 14 - recoil * recoil * 8 - look * .10f, ride);
+            var hips = new Vector3(-.01f - block * .10f - bump * .12f - spray * (.03f + recoil * recoil * .07f) - wind * .10f + push * .11f, hipY, 0); hips = Vector3.Lerp(hips, flat * new Vector3(-.06f, 0, .05f) + Vector3.up * hipY, ride); float roll = Mathf.Sin(phase * Mathf.PI * 2) * run; var pelvis = Quaternion.Euler(roll * 5, roll * 11, -(chestLean * .28f + fall * air * 4)); Set(Pelvis, hips, pelvis);
             // the board under his feet: a little above the ground he would stand on, nose up, rocking on the wave
             var boardFlat = Quaternion.Euler(surf2 * 9 - 10, 0, tilt + (7 + surf * 3.5f) * going) * Quaternion.Euler(0, Mathf.Lerp(180, 0, carve * .5f + .5f), 0); var boardAt = flat * new Vector3(.02f, .055f + surf * .012f, 0); var boardQ = flat * boardFlat; Vector3 Deck(float x) => boardAt + flat * (Quaternion.Euler(0, 0, tilt + (7 + surf * 3.5f) * going) * new Vector3(x, .035f + Ankle, 0));
             for (int s = 0; s < 2; s++)
@@ -125,16 +129,16 @@ namespace Wyrwa
                 float side = s == 0 ? -1 : 1, z = s == 0 ? -.160f : .155f, c = Mathf.Repeat(phase + s * .5f, 1), x, y, tip; if (c < duty) { x = Mathf.Lerp(reach, -reach, c / duty); y = 0; tip = Mathf.Max(0, c / duty - .66f) * 105; } else { float t = (c - duty) / (1 - duty); x = Mathf.Lerp(-reach, reach, Ease(t * 1.08f)); y = Mathf.Sin(Mathf.Pow(t, .8f) * Mathf.PI) * .36f; tip = Mathf.Lerp(68, -20, Ease(t)); }
                 float go = Ease(run * 1.6f); var o = Vector3.Lerp(new Vector3(s == 0 ? .17f : -.18f, Ankle, z), new Vector3(x - .02f, Ankle + y + tip * .0007f, z * .55f), go); tip *= go;
                 float k = Ease(fall * .5f + .5f); o = Vector3.Lerp(o, Vector3.Lerp(s == 0 ? new Vector3(.26f, .44f, z) : new Vector3(-.30f, .20f, z), s == 0 ? new Vector3(.20f, .17f, z) : new Vector3(-.16f, .08f, z), k), air); tip = Mathf.Lerp(tip, Mathf.Lerp(46, 16, k), air);
-                o = Vector3.Lerp(o, s == 0 ? new Vector3(-.36f, Ankle, z * 1.1f) : new Vector3(.20f, Ankle, z * 1.1f), block * (1 - air) * (1 - run)); o = Vector3.Lerp(o, s == 0 ? new Vector3(-.26f, Ankle, z * 1.1f) : new Vector3(.27f, Ankle, z * 1.1f), sweep * (1 - air) * (1 - run) * (1 - block)); o = Vector3.Lerp(o, s == 0 ? new Vector3(-.30f, Ankle, z * 1.1f) : new Vector3(.24f, Ankle, z * 1.1f), spray * (1 - air) * (1 - run) * (1 - block) * (1 - sweep));
+                o = Vector3.Lerp(o, s == 0 ? new Vector3(-.36f, Ankle, z * 1.1f) : new Vector3(.20f, Ankle, z * 1.1f), block * (1 - air) * (1 - run)); o = Vector3.Lerp(o, s == 0 ? new Vector3(-.28f - push * .04f, Ankle, z * 1.1f) : new Vector3(.22f + push * .15f, Ankle + Mathf.Sin(K(castT, .24f, .40f) * Mathf.PI) * .09f, z * 1.1f), sweep * (1 - air) * (1 - run) * (1 - block)); o = Vector3.Lerp(o, s == 0 ? new Vector3(-.30f, Ankle, z * 1.1f) : new Vector3(.24f, Ankle, z * 1.1f), spray * (1 - air) * (1 - run) * (1 - block) * (1 - sweep));
                 var q = Tilt(tip) * Quaternion.Euler(0, s == 0 ? 14 : -16, 0); o = Vector3.Lerp(o, Deck(s == 0 ? -.33f : .31f), ride); q = Quaternion.Slerp(q, flat * Quaternion.Euler(0, 0, tilt + 7 * going) * Quaternion.Euler(0, s == 0 ? 72 : 40, 0), ride);
                 var hip = hips + pelvis * new Vector3(0, -.04f, .09f * side); var kneeAt = Bend(hip, ref o, .35f, .345f, Vector3.Lerp(new Vector3(1, .1f, .20f * side), flat * new Vector3(.35f * side, .15f, -1), ride)); var fwd = Vector3.Lerp(new Vector3(1, 0, .15f * side), flat * new Vector3(.3f * side, 0, -1), ride);
                 Set(Thigh + s, hip, Hang(kneeAt - hip, fwd)); Set(Shin + s, kneeAt, Hang(o - kneeAt, fwd)); Set(Foot + s, o, q);
             }
 
             // ---- chest and head
-            float twist = -4 - roll * 12 + sweep * 30 + ride * 26 + block * 14 + spray * 6; var chest = Quaternion.Euler(-roll * 4 + ride * surf2 * 3, -twist, 0) * Tilt(chestLean); var spine = hips + pelvis * new Vector3(0, .06f, 0); Set(Chest, spine, chest); Set(Waist, spine, pelvis * Tilt(5)); float puff = 1 + breathe * .010f; bone[Chest].localScale = new Vector3(puff, 1 + (puff - 1) * .4f, puff);
+            float twist = -4 - roll * 12 + wind * -26 + lift * 6 + push * 26 + ride * (26 + surf2 * 7) + block * 14 + spray * 6; var chest = Quaternion.Euler(-roll * 4 + ride * surf2 * 6, -twist, 0) * Tilt(chestLean); var spine = hips + pelvis * new Vector3(0, .06f, 0); Set(Chest, spine, chest); Set(Waist, spine, pelvis * Tilt(5)); float puff = 1 + breathe * .010f; bone[Chest].localScale = new Vector3(puff, 1 + (puff - 1) * .4f, puff);
             Vector3 On(float x, float y, float z) => spine + chest * new Vector3(x * puff, y, z * puff);
-            float nod = -look * .55f + 4 + hush * 20 - flinch * 24 + breathe * 1.2f + roll * roll * 3 - run * 3 - cheer * (12 + Mathf.Sin(idle * 9) * 3) - sweep * 6 + recoil * 4 - block * 6 + ride * 3, shiver = Mathf.Sin(idle * 47) * Mathf.Clamp01(Mathf.PerlinNoise(idle * 2.9f, 7.3f) * 3 - 1.7f) * hush;
+            float nod = -look * .55f + 4 + hush * 20 - flinch * 24 + breathe * 1.2f + roll * roll * 3 - run * 3 - cheer * (12 + Mathf.Sin(idle * 9) * 3) + wind * 12 - lift * 20 + push * 2 + recoil * 4 - block * 6 + ride * 3, shiver = Mathf.Sin(idle * 47) * Mathf.Clamp01(Mathf.PerlinNoise(idle * 2.9f, 7.3f) * 3 - 1.7f) * hush;
             var neck = On(.015f, .475f, 0); Set(Head, neck, Quaternion.Euler(roll * -3 + hush * 8 + shiver * 7, Mathf.Lerp(-6, 26, ride) - block * 4, 0) * Tilt(nod + shiver * 9));
 
             // ---- arms. Ready: the near hand is up and follows his aim, the far one swings. For the jet both palms go forward, one above the other, and the water leaves between them
@@ -147,16 +151,19 @@ namespace Wyrwa
             // ---- the board: on his back, under his feet, or upright between him and the enemy
             var backAt = On(-.325f, -.02f, .02f); var backQ = chest * Quaternion.Euler(0, 0, 73 + sway * 5 + dip * 30) * Quaternion.Euler(-48, 0, 0); var guardAt = flat * new Vector3(.47f - bump * .30f, 0, -.05f) + Vector3.up * (.86f + dip * .4f); var guardQ = flat * Quaternion.Euler(0, 0, 9 + bump * 16) * Quaternion.Euler(0, 34, 0) * Quaternion.Euler(0, 0, 90) * Quaternion.Euler(0, 0, 0);
             var standAt = flat * new Vector3(-.52f, 0, .10f) + Vector3.up * .84f; var standQ = flat * Quaternion.Euler(0, 62, 0) * Quaternion.Euler(0, 0, 94);
-            var bp = Vector3.Lerp(backAt, standAt, Ease(cheer)); var bq = Quaternion.Slerp(backQ, standQ, Ease(cheer)); bp = Vector3.Lerp(bp, boardAt, ride) + flat * new Vector3(0, 0, -.55f) * (Mathf.Sin(ride * Mathf.PI) * .8f); bq = Quaternion.Slerp(bq, boardQ, ride); bp = Vector3.Lerp(bp, guardAt, block); bq = Quaternion.Slerp(bq, guardQ, block); Set(Board, bp, bq); bone[Board].localScale = Vector3.one * Mathf.Lerp(.80f, 1, Mathf.Max(Mathf.Max(ride, block), Ease(cheer)));          // on his back it takes less room and leaves the face free
+            var bp = Vector3.Lerp(backAt, standAt, Ease(cheer)); var bq = Quaternion.Slerp(backQ, standQ, Ease(cheer)); bp = Vector3.Lerp(bp, boardAt, ride) + flat * new Vector3(0, 0, -.55f) * (Mathf.Sin(ride * Mathf.PI) * .8f); bq = Quaternion.Slerp(bq, boardQ, ride); if (offT < .36f) bq *= Quaternion.Euler(360 * Ease(offT / .36f), 0, 0); bp = Vector3.Lerp(bp, guardAt, block); bq = Quaternion.Slerp(bq, guardQ, block); Set(Board, bp, bq); bone[Board].localScale = Vector3.one * Mathf.Lerp(.80f, 1, Mathf.Max(Mathf.Max(ride, block), Ease(cheer)));          // on his back it takes less room and leaves the face free
 
 
-            var arc = flat * Quaternion.Euler(0, 0, Mathf.Lerp(62, -70, Ease((cast - .35f) * 1.7f))); Free(sweep, On(.04f, .36f, .10f) + arc * new Vector3(.52f, 0, 0), arc * Quaternion.Euler(-80, 0, 0)); Near(sweep, On(.04f, .30f, -.12f) + arc * new Vector3(.47f, -.04f, 0), arc * Quaternion.Euler(80, 0, 0));
-            Free(ride, On(.10f, .38f, .22f) + flat * new Vector3(.40f, .10f + surf * .05f + tilt * .003f, .06f), flat * Tilt(-14 + surf * 8) * Quaternion.Euler(-85, 0, 0)); Near(ride, On(-.06f, .36f, -.24f) + flat * new Vector3(-.36f, .12f - surf * .05f - tilt * .003f, -.10f), flat * Quaternion.Euler(0, 0, 168 + surf * 8) * Quaternion.Euler(85, 0, 0));
+            // the big wave: one round stroke from low behind him, past his knees, up over his head; then both palms forward
+            float turn = Mathf.Lerp(Mathf.Lerp(-138, 84, K(castT, .06f, .27f)), 5, K(castT, .28f, .39f)), reachOut = .45f + lift * .07f + push * .08f; var arc = flat * Quaternion.Euler(0, 0, turn); var arc2 = flat * Quaternion.Euler(0, 0, turn - 13 * (1 - push)); var flatHand = Quaternion.Euler(0, 0, 66 * push);
+            Free(sweep, On(.04f, .36f, .10f) + arc * new Vector3(reachOut, 0, 0), arc * flatHand * Quaternion.Euler(-80 + push * 60, 0, 0)); Near(sweep, On(.04f, .31f, -.12f) + arc2 * new Vector3(reachOut - .03f, -.02f, 0), arc2 * flatHand * Quaternion.Euler(80 - push * 60, 0, 0));
+            Free(ride, On(.10f, .38f, .22f) + flat * new Vector3(.40f, .10f + surf * .05f + tilt * .003f, .06f), flat * Tilt(-14 + surf * 8) * Quaternion.Euler(-85, 0, 0)); float trail = Ease(.5f + .75f * Mathf.Sin(rideT * 3.1f - .9f)); Near(ride, On(-.06f, .36f, -.24f) + flat * new Vector3(-.36f - trail * .03f, Mathf.Lerp(.16f, -.20f, trail) - surf * .05f - tilt * .003f, -.10f), flat * Quaternion.Euler(0, 0, Mathf.Lerp(164, 205, trail) + surf * 8) * Quaternion.Euler(85, 0, 0));          // now and then his hand trails in the wall of water behind him
             Free(cheer, On(.10f, .86f, .30f) + Vector3.up * Mathf.Sin(idle * 9) * .04f, Tilt(-85)); Near(cheer, On(.10f, .02f, -.33f), Along(new Vector3(.3f, -.6f, .7f)));
             // the jet: hands around one line through the shoulders, trembling under the pressure, thrown back for a moment as it starts
-            var from = On(.03f, .285f, 0); var line = aimQ * Vector3.right; from += line * (.46f - kick * .12f + buzz); var over = aimQ * Vector3.up; float jetUp = spray * (1 - block);
+            var from = On(.03f, .285f, 0); var line = aimQ * Vector3.right; from += line * (.45f - kick * .15f + .06f * Mathf.Exp(-jetT * 7) * Mathf.Sin(jetT * 24) + Mathf.Sin(idle * 17) * .012f + buzz); float wring = Mathf.Sin(idle * 4.3f) * .5f; var over = aimQ * Vector3.up; var round = over * Mathf.Cos(wring) + flat * new Vector3(0, 0, Mathf.Sin(wring)); float jetUp = spray * (1 - block);
             Quaternion Palm(float lift, float side) { var finger = (line * .62f + over * lift + flat * new Vector3(0, 0, side * .16f)).normalized; var palm = (line - finger * Vector3.Dot(line, finger)).normalized; return Quaternion.LookRotation(palm * -side, Vector3.Cross(palm * -side, finger)); }
-            Near(jetUp, from + over * (.065f + buzz) + flat * new Vector3(0, 0, -.085f), Palm(.75f, -1)); Free(jetUp, from + over * (-.075f - buzz) + flat * new Vector3(0, 0, .055f), Palm(-.75f, 1)); mouth = from + line * .05f; mouthDir = line; if (flipped) { mouth.z = -mouth.z; mouthDir.z = -mouthDir.z; }
+            Near(jetUp, from + round * (.068f + buzz) + flat * new Vector3(0, 0, -.085f), Palm(.75f, -1)); Free(jetUp, from + round * (-.075f - buzz) + flat * new Vector3(0, 0, .055f), Palm(-.75f, 1)); mouth = from + line * .05f; mouthDir = line; if (flipped) { mouth.z = -mouth.z; mouthDir.z = -mouthDir.z; }
+            if (flick > .01f) { float shake = Mathf.Sin(restT * 52) * .035f * flick; Near(flick * .8f, On(.16f, -.02f + shake, -.40f), Along(new Vector3(.5f, -1, -.3f))); Free(flick * .8f, On(.22f, -.04f - shake, .38f), Along(new Vector3(.55f, -1, .3f))); }          // the jet stops: he shakes the last water off his fingers
             Free(block, guardAt + guardQ * new Vector3(.10f, .11f, -.05f), flat * Quaternion.Euler(0, 0, 70)); Near(block, guardAt + guardQ * new Vector3(-.20f, .11f, .08f), flat * Quaternion.Euler(0, 0, 60));
             for (int s = 0; s < 2; s++)
             {

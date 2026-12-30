@@ -17,6 +17,7 @@ namespace Wyrwa
         Jet = 80,
         TridentThrow = 90, TridentHit = 91, TridentLand = 92, TridentBlast = 93, TridentEnd = 94,
         Bullet = 110, BulletHit = 111, Launch = 112, Knife = 113, KnifeHit = 114, Needle = 115,
+        SmithIn = 120, SmithDown = 121, SmithRaise = 122, SmithBlow = 123, SmithReach = 124, SmithThrow = 125, SmithBurst = 126,      // SmithDown: a who, b his team
         // heroes: events
         FlagTaken = 100, FlagDropped = 101, FlagHome = 102, FlagScored = 103, Overtime = 104,      // a: who, b: whose flag (FlagScored: which team)
     }
@@ -32,6 +33,7 @@ namespace Wyrwa
         Jet = 30,
         Trident = 40,
         Rifle = 50, Grenade = 51, Knife = 52,
+        Hammer = 44, Ingot = 45,
         // heroes: causes
     }
 
@@ -77,7 +79,7 @@ namespace Wyrwa
         public override void OnKill(World w, int killer, int victim)
         {
             int vt = w.players[victim].team;
-            if (killer >= 0 && w.players[killer].team != vt) w.score[w.players[killer].team]++;
+            if (killer >= 0 && w.players[killer].team != vt) { if (w.players[killer].team < 2) w.score[w.players[killer].team]++; }      // whoever the smith kills counts for nobody
             else w.score[1 - vt]++;
         }
         public override int Result(World w, bool timeUp)
@@ -127,7 +129,7 @@ namespace Wyrwa
             }
             foreach (var v in map.vaults) AddCrate(v, true);
             for (int i = 0; i < HiddenCrates; i++) BuryCrate();
-            this.mode.Start(this);
+            this.mode.Start(this); SmithSetup();
         }
 
         /// <summary>Turns a bot into a standing dummy. Only the picture test uses it.</summary>
@@ -142,14 +144,14 @@ namespace Wyrwa
             const float dt = Tune.Dt; tick++; time += dt; events.Clear(); timer -= dt;
             switch (phase)
             {
-                case Phase.HeroSelect: if (timer <= 0) { SetPhase(Phase.DropIn, Tune.DropInTime); for (int i = 0; i < players.Length; i++) if (players[i].used) Spawn(i); } return;
+                case Phase.HeroSelect: if (timer <= 0) { SetPhase(Phase.DropIn, Tune.DropInTime); for (int i = 0; i < players.Length; i++) if (players[i].used && !IsBoss(i)) Spawn(i); } return;
                 case Phase.DropIn: if (timer <= 0) SetPhase(Phase.Playing, mode.Duration); break;
                 case Phase.Ended: break;
             }
             bool live = phase == Phase.Playing;
             for (int i = 0; i < players.Length; i++)
             {
-                if (!players[i].used) continue;
+                if (!players[i].used || IsBoss(i)) continue;      // he is moved by his own rules
                 if (players[i].bot && bots[i] != null) { inputs[i] = bots[i].Think(this); }
                 StepPlayer(i, live ? inputs[i] : new PlayerInput { seq = inputs[i].seq, aim = inputs[i].aim, buttons = Btn.None }, dt, live);
             }
@@ -163,6 +165,8 @@ namespace Wyrwa
             }
         }
 
+        /// <summary>Not a hero but one who belongs to the map.</summary>
+        public bool IsBoss(int i) => Heroes.All[players[i].hero].boss;
         void SetPhase(Phase p, float t) { phase = p; timer = t; events.Add(new GameEvent { type = Ev.PhaseChange, kind = (byte)p, a = (sbyte)winner }); }
 
         // ---------- players ----------
@@ -201,7 +205,7 @@ namespace Wyrwa
             for (int k = 0; k < players.Length; k++)
             {
                 if (k == i || !players[k].alive || players[k].team == p.team) continue;
-                var d = players[k].Center - from; float dist = d.Len; if (dist > Tune.FireReach + 0.4f) continue;
+                var d = players[k].Near(from) - from; float dist = d.Len; if (dist > Tune.FireReach + 0.4f) continue;
                 float off = Math.Abs((float)Math.IEEERemainder(d.Angle - p.aim, Math.PI * 2)); if (off > Tune.FireHalfAngle + Math.Atan2(0.5, Math.Max(dist, 0.1f))) continue;
                 terrain.Ray(from, d.Norm, Math.Max(0, dist - 0.4f), out bool wall); if (wall) continue;
                 Damage(k, i, Tune.FireDamage, default, Cause.Fire, false);
@@ -234,7 +238,7 @@ namespace Wyrwa
                 bool home = mode.Home(this, p.team, out float hx0, out float hx1, out float hy0, out float hy1);
                 for (int n = 0; n < 40; n++)
                 {
-                    if (!(home ? RandomStand(out var c, hx0, hx1, hy0, hy1) && c.y > hy0 - 1 : RandomStand(out c))) continue;
+                    if (!(home ? RandomStand(out var c, hx0, hx1, hy0, hy1) && c.y > hy0 - 1 : RandomStand(out c)) || InHall(c)) continue;
                     float s = Safe(i, c);
                     if (s > bestScore) { bestScore = s; best = c; }
                 }
@@ -244,6 +248,8 @@ namespace Wyrwa
             events.Add(new GameEvent { type = Ev.Spawn, a = (sbyte)i, pos = best });
         }
 
+        /// <summary>Nobody comes in right in front of the smith.</summary>
+        bool InHall(V2 c) => map.hall != null && c.x > map.hall[0] - 1 && c.x < map.hall[2] + 1 && c.y < map.hall[3] + 1;
         /// <summary>How good a place is to come in: random, but not on top of an enemy.</summary>
         float Safe(int i, V2 c)
         {
@@ -275,7 +281,7 @@ namespace Wyrwa
 
         static void Loose(ref PlayerState p) { p.bind = p.drag = p.slow = 0; p.grip = 0; Heroes.Rules(p.hero)?.Clear(ref p); }
         /// <summary>Stops whatever he was doing. False when nothing can touch him now.</summary>
-        bool Grab(int victim, int by) { ref var p = ref players[victim]; if (!p.alive || p.Untouchable) return false; if (!p.Held) { p.fire = p.stun = 0; p.slam = 0; Heroes.Rules(p.hero)?.Clear(ref p); } p.grip = by >= 0 ? players[by].hero : (byte)0; p.dragBy = (sbyte)by; if (by >= 0 && players[by].team != p.team) { p.lastHitBy = by; p.lastHitTime = time; } return true; }
+        bool Grab(int victim, int by) { ref var p = ref players[victim]; if (!p.alive || p.Untouchable || IsBoss(victim)) return false; if (!p.Held) { p.fire = p.stun = 0; p.slam = 0; Heroes.Rules(p.hero)?.Clear(ref p); } p.grip = by >= 0 ? players[by].hero : (byte)0; p.dragBy = (sbyte)by; if (by >= 0 && players[by].team != p.team) { p.lastHitBy = by; p.lastHitTime = time; } return true; }
         /// <summary>He sticks to where he is. False when nothing can touch him now. Replaces an earlier hold or drag.</summary>
         public bool Hold(int victim, int by, float seconds) { if (!Grab(victim, by)) return false; ref var p = ref players[victim]; p.bind = seconds; p.drag = 0; p.vel = default; return true; }
         /// <summary>He is pulled straight to a point for his feet. Call it again every tick when the point moves. Afterwards he is free, unless Hold follows.</summary>
@@ -315,6 +321,7 @@ namespace Wyrwa
             if (amount <= 0 || phase != Phase.Playing) return;
             p.hp -= amount; events.Add(new GameEvent { type = Ev.Hurt, a = (sbyte)victim, b = (sbyte)by, value = amount, pos = p.Center });
             if (p.hp > 0) return;
+            if (IsBoss(victim)) { p.hp = 0; p.alive = false; p.slow = p.silence = 0; p.deaths++; SmithFalls(by, cause); return; }
             p.hp = 0; p.alive = false; p.fire = p.silence = 0; p.slam = 0; Loose(ref p); p.respawn = mode.Respawn; p.deaths++;
             int killer = by >= 0 && by != victim ? by : (p.lastHitBy >= 0 && time - p.lastHitTime < Tune.CreditTime ? p.lastHitBy : -1);
             if (killer >= 0) players[killer].kills++;
@@ -347,7 +354,7 @@ namespace Wyrwa
             for (int k = 0; k < players.Length; k++)
             {
                 if (!players[k].alive || k == by && (spare || cause == Cause.Slam)) continue;
-                var d = players[k].Center - at; float dist = Math.Max(0, d.Len - 0.6f); if (dist > reach) continue;
+                var d = players[k].Near(at) - at; float dist = Math.Max(0, d.Len - (IsBoss(k) ? 1.1f : 0.6f)); if (dist > reach) continue;
                 float f = 1 - dist / reach; f = 0.35f + 0.65f * f;
                 var dir = (d + new V2(0, 0.55f)).Norm;
                 Damage(k, by, damage * f, dir * (knock * f), cause);
@@ -378,7 +385,7 @@ namespace Wyrwa
                     {
                         if (k == r.owner || !players[k].alive || players[k].team == players[r.owner].team) continue;
                         float dx = Math.Abs(r.pos.x - players[k].pos.x), dy = r.pos.y - players[k].pos.y;
-                        if (dx < Tune.HalfW + 0.22f && dy > -0.15f && dy < Tune.Height + 0.2f) { boom = true; hit = k; }
+                        if (dx < players[k].HalfW + 0.22f && dy > -0.15f && dy < players[k].High + 0.2f) { boom = true; hit = k; }
                     }
                 }
                 if (r.pos.x < 0 || r.pos.x > Terrain.Width || r.pos.y < 0) { rockets.RemoveAt(i); continue; }
@@ -399,7 +406,7 @@ namespace Wyrwa
                 for (int k = 0; k < players.Length && !gone; k++)
                 {
                     if (!players[k].alive || r.vel.y > -6) continue;
-                    if ((players[k].Center - r.pos).Len > r.radius + 0.75f) continue;
+                    if ((players[k].Near(r.pos) - r.pos).Len > r.radius + (IsBoss(k) ? 1.3f : 0.75f)) continue;
                     // Dropping a ceiling on your own head hurts too, at the reduced self rate.
                     Damage(k, r.owner, 16 + 22 * r.radius, new V2(players[k].pos.x < r.pos.x ? -7 : 7, 3), Cause.Rubble); gone = true;
                 }
@@ -461,7 +468,7 @@ namespace Wyrwa
                 if (phase != Phase.Playing || c.age < 0.25f) continue;
                 for (int k = 0; k < players.Length; k++)
                 {
-                    ref var p = ref players[k]; if (!p.alive) continue;
+                    ref var p = ref players[k]; if (!p.alive || IsBoss(k)) continue;
                     if (Math.Abs(p.pos.x - c.pos.x) > 0.95f || Math.Abs(p.Center.y - c.pos.y) > 1.3f) continue;
                     crates.RemoveAt(i); Open(k, c); break;
                 }

@@ -113,7 +113,7 @@ namespace Wyrwa
 
         public void Match(Session s, MatchView v, bool canSkip)
         {
-            Clear(); game = s; length = Arenas.Get(s.map.arena).rules().Duration; nums.Clear(); kills.Clear(); shownA = shownB = 0; goT = curseIn = 0; curse = toastRow = null; hud = El(root, "fill"); layer = El(hud, "fill"); if (s.second < 0 || Flagged) Arrows(s); haunt = El(hud, "fill haunt"); haunt.style.opacity = 0; tags = new Tag[Tune.MaxPlayers]; var h = Safe(hud);
+            Clear(); game = s; ClearSmith(); length = Arenas.Get(s.map.arena).rules().Duration; nums.Clear(); kills.Clear(); shownA = shownB = 0; goT = curseIn = 0; curse = toastRow = null; hud = El(root, "fill"); layer = El(hud, "fill"); if (s.second < 0 || Flagged) Arrows(s); haunt = El(hud, "fill haunt"); haunt.style.opacity = 0; tags = new Tag[Tune.MaxPlayers]; var h = Safe(hud);
             if (s.second >= 0) { DuoMatch(s, h); return; }
             life = El(h, "life"); El(life, "bar"); blood = Add(life, new Blood(), "blood"); hpNum = Txt(life, "100", "hp"); avatar = Add(El(h, "avatar"), new Face(false, s.players[s.me].hero), "face"); var pb = Square(h, "pauza", TogglePause, out _); pb.AddToClassList("pause"); pb.focusable = false;
             var top = El(El(hud, "fill"), "top"); sa = Txt(Add(top, new Wing(0), "wing l"), "0", "hit"); sb = Txt(Add(top, new Wing(1), "wing r"), "0", "hit"); clock = Txt(top, "5:00", "clock"); feed = El(h, "feed"); under = El(hud, "under"); FlagMatch(top); goal = Txt(under, Arenas.Get(s.map.arena).goal, "goal strip");
@@ -137,11 +137,11 @@ namespace Wyrwa
             M(Pic(El(select, "stand"), Art.Icon(hero.art), "hero"), "from-big", 0); var p = Safe(select); Txt(p, "Wybierz bohatera", "g pick-title"); var l = El(p, "mates"); Txt(l, "Twoja drużyna", "cap " + Ink(0)); string rivals = ""; int d = 80;
             for (int i = 0; i < s.players.Length; i++)
             {
-                if (s.names[i] == null || !s.players[i].used) continue; if (s.Side(s.players[i].team) != 0) { rivals += (rivals == "" ? "" : ", ") + s.names[i]; continue; }
+                if (s.names[i] == null || !s.players[i].used || Boss(s, i)) continue; if (s.Side(s.players[i].team) != 0) { rivals += (rivals == "" ? "" : ", ") + s.names[i]; continue; }
                 var b = M(El(l, "mate"), "from-left", d += 50); Sign(El(b, "niche"), "gracz", Side[0]); var w = El(b); Txt(w, s.names[i] + (i == s.me ? " (ty)" : ""), "n"); Txt(w, Heroes.All[s.players[i].hero].name, "s");
             }
             if (rivals != "") Txt(l, SideName(1) + ": " + rivals, "rivals " + Ink(1)); Button mine = null; var tiles = El(p, "tiles");
-            for (int i = 0; i < Heroes.All.Length; i++) { byte n = (byte)i; var b = Bare(tiles, "", () => app.PickHero(n), "tile" + (i == me.hero ? " on" : "")); Add(b, new Face(true, n), "face"); b.tooltip = Heroes.All[i].name; if (i == me.hero) mine = b; }
+            for (int i = 0; i < Heroes.All.Length; i++) { if (Heroes.All[i].boss) continue; byte n = (byte)i; var b = Bare(tiles, "", () => app.PickHero(n), "tile" + (i == me.hero ? " on" : "")); Add(b, new Face(true, n), "face"); b.tooltip = Heroes.All[i].name; if (i == me.hero) mine = b; }
             if (!first) Focus(mine);
             var fu = El(p, "fuse"); fuse = Add(fu, new Fuse(), "fill"); selT = Txt(fu, Mathf.CeilToInt(Mathf.Max(0, s.timer)).ToString(), "count hit"); var c = M(El(p, "sheet"), "from-right", 120); var h = El(c, "head"); Txt(h, hero.name, "h1"); Txt(h, hero.title, "title");
             void Row(string icon, string n, string t) { var r = El(c, "skill-row"); Sign(El(r, "niche"), icon); Txt(r, n, "n"); Txt(r, t, "t"); }
@@ -157,13 +157,14 @@ namespace Wyrwa
             {
                 case Ev.Kill:
                     {
-                        var k = In(El(feed, "kill"), "from-right", 0); if (e.a >= 0 && e.a != e.b) Txt(k, game.names[e.a], Ink(game.Side(game.players[e.a].team))); Sign(k, Heroes.KillIcon((Cause)e.kind) ?? "czaszka", Bone); Txt(k, game.names[e.b], Ink(game.Side(game.players[e.b].team))); kills.Add((k, 5)); if (kills.Count > 3) { kills[0].e.RemoveFromHierarchy(); kills.RemoveAt(0); }
+                        var k = In(El(feed, "kill"), "from-right", 0); if (e.a >= 0 && e.a != e.b) Txt(k, game.names[e.a], Boss(game, e.a) ? "bone-t" : Ink(game.Side(game.players[e.a].team))); Sign(k, Heroes.KillIcon((Cause)e.kind) ?? "czaszka", Bone); Txt(k, game.names[e.b], Ink(game.Side(game.players[e.b].team))); kills.Add((k, 5)); if (kills.Count > 3) { kills[0].e.RemoveFromHierarchy(); kills.RemoveAt(0); }
                         if (game.second < 0 && e.a == game.me && e.b != game.me) Toast(Art.Icon("skull"), "Pokonany: " + game.names[e.b], Bone, true); break;
                     }
                 case Ev.Hurt: if (e.b == game.me || e.a == game.me || game.Local(e.b) || game.Local(e.a)) { var l = Txt(layer, Mathf.Max(1, Mathf.RoundToInt(e.value)).ToString(), "dmg"); l.style.color = game.Local(e.a) && !game.Local(e.b) ? Lamp : Color.white; l.style.fontSize = Mathf.Lerp(18, 28, e.value / 60); nums.Add(new Num { l = l, at = new Vector3(e.pos.x + UnityEngine.Random.Range(-.5f, .5f), e.pos.y + 1, 0) }); } break;
                 case Ev.Pickup:
                     if (!game.Local(e.a)) break; int r = Mathf.Min(e.kind, (byte)3);
                     if (e.b == (sbyte)CrateContent.Weapon) { var own = Heroes.All[game.players[e.a].hero]; Toast(Art.Icon(own.weaponIcon + r), $"{own.weapons[r].name}, strzały: {own.weapons[r].shots}", Color.Lerp(Art.Rarity[r], Color.white, .5f)); } else if (e.b == (sbyte)CrateContent.Medkit) Toast(Art.Icon("medkit"), $"Apteczka, +{Tune.MedkitHeal + 15 * r:0} zdrowia", Bone); else Toast(Art.Icon("bomb"), "To była bomba!", Lamp); break;
+                case Ev.SmithIn: case Ev.SmithDown: SmithEvent(e); break;
                 case Ev.FlagTaken: case Ev.FlagDropped: case Ev.FlagHome: case Ev.FlagScored: case Ev.Overtime: FlagEvent(e); break;
                 case Ev.PhaseChange: if (e.kind == (byte)Phase.Playing) { goT = 1.1f; Sfx.I.Play("go", .8f, .3f); } if (e.kind == (byte)Phase.Ended) { Sfx.I.Play(game.winner == game.players[game.me].team || Versus && game.winner < 2 ? "win" : "lose", .9f); } break;
             }
@@ -185,7 +186,7 @@ namespace Wyrwa
             Curse(p.alive ? p.silence : 0, dt); var def = Heroes.All[p.hero].skills;
             for (int i = 0; i < skills.Count && i < def.Length; i++) { var k = skills[i]; float cd = p.Cd(i); bool ready = cd <= 0; if (ready != k.ready) { k.ready = ready; k.box.EnableInClassList("wait", !ready); if (ready && p.alive && p.silence <= 0) Blink(k.box, "pop"); } k.dial.Show(def[i].cooldown > 0 ? cd / def[i].cooldown : 0); k.box.EnableInClassList("lit", p.alive && (Heroes.Rules(p.hero)?.Lit(p, def[i].kind) ?? false)); Set(k.cd, ready ? "" : Mathf.CeilToInt(cd).ToString()); k.box.EnableInClassList("locked", p.silence > 0); }
             }
-            FlagTick(dt); goT -= dt; string big = "", sub = ""; if (g.phase == Phase.DropIn) big = Mathf.CeilToInt(Mathf.Max(.01f, g.timer)).ToString(); else if (goT > 0) big = "Start!"; else if (g.phase == Phase.Playing && !p.alive && g.second < 0) { big = "Odpadasz"; sub = $"Wracasz za {Mathf.CeilToInt(Mathf.Max(0, p.respawn))} s"; } else if (g.phase == Phase.Playing && shoutT > 0) { big = shoutBig; sub = shoutSub; }
+            FlagTick(dt); SmithTick(dt); goT -= dt; string big = "", sub = ""; if (g.phase == Phase.DropIn) big = Mathf.CeilToInt(Mathf.Max(.01f, g.timer)).ToString(); else if (goT > 0) big = "Start!"; else if (g.phase == Phase.Playing && !p.alive && g.second < 0) { big = "Odpadasz"; sub = $"Wracasz za {Mathf.CeilToInt(Mathf.Max(0, p.respawn))} s"; } else if (g.phase == Phase.Playing && shoutT > 0) { big = shoutBig; sub = shoutSub; }
             if (bigT.text != big) { bigT.text = big; bigT.EnableInClassList("fall", big == "Odpadasz"); if (big != "") Blink(bigT, "pop"); } Set(bigS, sub); bigS.style.display = sub == "" ? DisplayStyle.None : DisplayStyle.Flex;
             if (goal != null && g.phase == Phase.Playing && g.timer < length - 10) { var o = goal; goal = null; o.AddToClassList("gone"); o.schedule.Execute(() => o.RemoveFromHierarchy()).StartingIn(450); }
             if (toastRow != null) { toastT -= dt; if (toastT < .25f) toastRow.AddToClassList("out"); if (toastT <= 0) { toastRow.RemoveFromHierarchy(); toastRow = null; } }
@@ -208,7 +209,7 @@ namespace Wyrwa
         {
             for (int i = 0; i < tags.Length && i < game.players.Length; i++)
             {
-                var p = game.players[i]; if (!p.used) continue; var t = tags[i];
+                var p = game.players[i]; if (!p.used || Boss(game, i)) continue; var t = tags[i];
                 if (t == null) { t = tags[i] = new Tag { box = El(layer, "tag") }; t.mute = Sign(t.box, "doom", null, i != game.me && p.team == game.players[game.me].team ? "pic mute high" : "pic mute"); t.name = Txt(t.box, game.names[i], "who"); t.name.style.color = i == game.me ? new Color(1, .97f, .90f) : Side[game.Side(p.team)]; if (game.second >= 0 && game.Local(i)) Badge(t.name, i); t.fill = El(El(t.box, "bar")); t.fill.style.backgroundColor = Side[game.Side(p.team)]; }
                 Set(t.name, game.names[i]); bool on = p.alive && Place(t.box, new Vector3(p.pos.x, p.pos.y + 3.0f, 0)); if (on && game.second >= 0) Dodge(t, p); t.box.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; if (on) { t.fill.style.width = Length.Percent(p.hp); t.mute.style.display = p.silence > 0 ? DisplayStyle.Flex : DisplayStyle.None; }
             }

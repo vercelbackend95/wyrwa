@@ -31,6 +31,8 @@ namespace Wyrwa
         /// <summary>Its number in Arenas.All, so that the screen can dress it.</summary>
         public int arena;
         public readonly List<float[]> banners = new List<float[]>();     // cloth in the colours of a team, left half only: x, top, length, width, depth
+        /// <summary>The hall of the smith: x0, floor, x1, ceiling. Null on a map without him. anvil: where he works when nobody disturbs him, and where he comes from.</summary>
+        public float[] hall; public V2 anvil;
         public static readonly float[] LevelY = { 5, 17, 33, 44, 55 };
     }
 
@@ -268,11 +270,13 @@ namespace Wyrwa
             foreach (var v in new[] { new V2(31, 21.4f), new V2(12, 8.6f), new V2(33, 7.6f), new V2(12, 27.6f), new V2(42, 21.6f), new V2(50.5f, 21.3f), new V2(50, 11) }) map.lamps.Add(v);
             foreach (var v in new[] { new V2(24, 4.6f), new V2(52, 3.6f), new V2(42.5f, 4.2f), new V2(11, 3.6f), new V2(29, 16.9f), new V2(9.5f, 18.2f) }) map.crystals.Add(v);
 
+            Hoard(p, map);
+
             // ---- mirror ----
             for (int y = 0; y < NY; y++) for (int x = NX / 2 + 1; x < NX; x++)
             {
                 int a = Terrain.Idx(x, y), b = Terrain.Idx(NX - 1 - x, y);
-                t.dens[a] = t.dens[b]; t.mat[a] = t.mat[b]; map.hull[a] = map.hull[b];
+                t.dens[a] = t.dens[b]; t.mat[a] = t.mat[b]; map.hull[a] = map.hull[b]; map.keep[a] = map.keep[b];
             }
             void Mirror(List<V2> l) { int n = l.Count; for (int i = 0; i < n; i++) l.Add(new V2(Terrain.Width - l[i].x, l[i].y)); }
             Mirror(map.pads); Mirror(map.vaults); Mirror(map.lamps); Mirror(map.crystals);

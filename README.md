@@ -24,6 +24,8 @@ Obaj gracze mają jeden wspólny obraz, który sam się oddala i przybliża. Kto
 
 **Dwie mapy:** "Kopalnia Zmierzch" to drużynowy deathmatch do 40 eliminacji, "Dwa Zamki" to zdobywanie flagi. Mapę wybierasz po "Graj z botami" i "Utwórz pokój na wifi", a przy dwóch padach przyciskiem X.
 
+**Kowal, pan skarbca:** na samym dole Kopalni Zmierzch jest skarbiec, a pilnuje go kowal. Pierwszy raz przychodzi po 20 sekundach, a 45 sekund po pokonaniu wraca. Bije młotem i rzuca rozżarzonymi sztabkami, poza skarbiec nie wychodzi. Z pokonanego wyskakuje złoto, na razie tylko na pokaz. Czas do jego powrotu i to, kto go pokonał, widzą wszyscy. Liczby: `SmithTune` w `Core/Hero.Smith.cs`.
+
 **Zdobądź flagę:** zabierz flagę z zamku wroga (wystarczy jej dotknąć) i zanieś do swojego zamku, na osobne pole tuż obok własnej flagi. Punkt liczy się tylko wtedy, gdy własna flaga stoi na miejscu. Kto padnie, upuszcza flagę: kolega z drużyny niosącego może ją podnieść, a drużyna, do której należy, odsyła ją do domu dotknięciem. Leżąca flaga wraca sama po 15 sekundach, a niesiona po minucie. Mecz trwa 7 minut albo do trzech flag. Przy remisie są 2 minuty dogrywki, w której wygrywa następna flaga. Na dwóch padach w tym trybie gra się razem przeciw botom.
 
 **Boty:** poziom łatwy, średni albo trudny wybierasz po "Graj z botami" i "Utwórz pokój na wifi". Goście widzą wybrany poziom w pokoju.
@@ -37,6 +39,7 @@ Obaj gracze mają jeden wspólny obraz, który sam się oddala i przybliża. Kto
 - Liczby (prędkość, obrażenia, czas odnowienia, rzadkości): `Assets/Wyrwa/Core/Basics.cs`
 - Mapy: `Core/MapData.cs` (Kopalnia Zmierzch), `Core/MapData.Castles.cs` (Dwa Zamki). Lista map z ich trybami: `Core/Arena.cs`
 - Wygląd mapy (kolor murów, niebo, słońce): `Game/MapLook.cs`, wystrój zamków: `Game/MatchView.Castles.cs`, flagi: `Game/FlagView.cs`
+- Kowal: zasady `Core/Hero.Smith.cs`, układ skarbca `Core/MapData.Hoard.cs`, wystrój `Game/MatchView.Hoard.cs`, ruchy `Game/KowalView.cs`, efekty i dźwięki `Game/SmithStage.cs`, komunikaty `Game/Ui.Smith.cs`, modele `Art/Blender/m_smith.py` i `m_vault.py`
 - Zasady meczu i skrzynki: `Assets/Wyrwa/Core/World.cs` (tryby to klasy `GameMode`), zdobywanie flagi: `Core/Flags.cs`, boty przy fladze: `Core/Bot.Flag.cs`
 - Boty: `Core/Bot.cs`, poziomy trudności: `Core/BotLevels.cs`, wzrok botów i sojuszników: `Core/Sight.cs`, sieć: `Net/`, obraz i menu: `Game/`
 - Modele i tekstury: skrypty i pliki `.blend` w `Art/Blender`

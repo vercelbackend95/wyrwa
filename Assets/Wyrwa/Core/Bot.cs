@@ -128,7 +128,7 @@ namespace Wyrwa
             for (int k = 0; k < w.players.Length; k++)
             {
                 if (w.players[k].team == p.team || !eyes.Knows(k)) continue; var e = eyes.Seen(k);
-                var d = e.Center - p.Center; float s = d.Len + e.hp * 0.05f;
+                var d = e.Center - p.Center; float s = d.Len + e.hp * 0.05f; if (w.IsBoss(k)) { if (p.hp < 45 || d.Len > 13) continue; s = d.Len + 12; }      // the smith only when he is near, there is nobody else, and one is well
                 if (!eyes.Sees(k)) s += 10;
                 if (s < best) { best = s; target = k; }
             }

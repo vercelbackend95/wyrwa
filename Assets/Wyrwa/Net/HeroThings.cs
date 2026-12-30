@@ -17,6 +17,7 @@ namespace Wyrwa
             new DevilThings(),
             new FlagThings(),       // not a hero's: the flags of CaptureTheFlag travel the same way
             new AgentThings(),
+            new SmithThings(),
             // heroes: things. Host and guests go through this list in the same order
         };
         /// <summary>For one receiver. Leave out what that team must not know.</summary>

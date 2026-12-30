@@ -7,29 +7,31 @@ namespace Wyrwa
     /// <summary>Aqua's things in the picture: the jet from his hands, the big wave, the swell under his board, the water around his shield, with their sounds.</summary>
     public sealed class AquaStage : HeroStage
     {
-        readonly List<WaterSheet> sheets = new List<WaterSheet>(); readonly WaterSheet[] swells = new WaterSheet[Tune.MaxPlayers], domes = new WaterSheet[Tune.MaxPlayers]; readonly V2[] lastWave = new V2[Tune.MaxPlayers]; float hitT, stingT;
+        readonly List<WaterSheet> sheets = new List<WaterSheet>(); readonly WaterSheet[] domes = new WaterSheet[Tune.MaxPlayers]; readonly V2[] lastWave = new V2[Tune.MaxPlayers]; float hitT, stingT; WaterField water;
         readonly WaterSheet[] jets = new WaterSheet[Tune.MaxPlayers]; readonly int[] met = new int[Tune.MaxPlayers]; readonly float[] where = new float[Tune.MaxPlayers];
 
         WaterSheet Sheet(int kind)
         {
             foreach (var w in sheets) if (!w.Busy && w.kind == kind) { w.Begin(); return w; }
-            var n = new GameObject("Water").AddComponent<WaterSheet>(); n.transform.SetParent(view.Live, false); n.Init(kind, s.terrain); sheets.Add(n); n.Begin(); return n;
+            var n = new GameObject("Water").AddComponent<WaterSheet>(); n.transform.SetParent(view.Live, false); n.Init(kind); sheets.Add(n); n.Begin(); return n;
         }
 
         public override void Tick(float dt)
         {
             foreach (var w in sheets) w.seen = false;
+            if (!water) { water = new GameObject("Flood").AddComponent<WaterField>(); water.transform.SetParent(view.Live, false); water.Init(s.terrain); fx.water = water; } foreach (var w in water.waves) w.seen = false; water.sim.bodyCount = 0;
             foreach (var v in s.waves)
             {
-                WaterSheet w = null; foreach (var o in sheets) if (o.kind == 0 && o.Busy && o.id == v.id && !o.leaving) w = o; if (!w) { w = Sheet(0); w.id = v.id; }
-                w.seen = true; w.at = new Vector2(v.pos.x, v.pos.y); w.dir = v.dir; w.high = Aqua.WaveTall * 1.10f; w.grow = Aqua.Swell(v.life); w.tear = Mathf.Clamp01(.35f - v.life * 1.4f); fx.WaveRuns(w.at, v.dir, w.high * w.grow, dt); if (v.owner >= 0 && v.owner < lastWave.Length) lastWave[v.owner] = v.pos;
+                var w = water.Get(v.id, false); float age = Aqua.WaveLife - v.life; w.seen = true; w.at = new Vector2(v.pos.x, v.pos.y); w.dir = v.dir; w.speed = Aqua.WaveSpeed; w.high = Aqua.WaveTall * 1.12f;
+                // drawn up out of the ground as his arms come up, the lip grows and falls over; at the end it closes with a crash
+                w.rise = Mathf.SmoothStep(.12f, 1, age / .26f) * Mathf.Lerp(.80f, 1, Mathf.Clamp01(v.life / .22f)); w.curl = Mathf.SmoothStep(0, 1, (age - .10f) / .34f) + Mathf.Clamp01(1 - v.life / .24f); fx.WaveRuns(w.at, v.dir, w.high * w.rise, w.curl, dt); if (v.owner >= 0 && v.owner < lastWave.Length) lastWave[v.owner] = v.pos;
             }
             for (int i = 0; i < s.players.Length; i++)
             {
-                ref var p = ref s.players[i]; var hero = view.heroes[i] as AquaView; if (!p.used || !p.alive || !hero) continue; var feet = new Vector2(p.pos.x, p.pos.y);
+                ref var p = ref s.players[i]; if (p.used && p.alive) water.sim.bodies[water.sim.bodyCount++] = new WaterSim.Body { x = p.pos.x, y = p.pos.y, vx = p.vel.x, vy = p.vel.y }; var hero = view.heroes[i] as AquaView; if (!p.used || !p.alive || !hero) continue; var feet = new Vector2(p.pos.x, p.pos.y);
                 if (p.ride > 0)
                 {
-                    ref var w = ref swells[i]; if (!w || !w.Busy || w.leaving || w.kind != 1 || w.id != i) { w = Sheet(1); w.id = (ushort)i; w.grow = .25f; } w.seen = true; w.at = feet + Vector2.down * Aqua.RideLift; w.dir = p.rideDir; w.high = 2.25f; w.grow = Mathf.MoveTowards(w.grow, 1, dt * 7); w.tear = 0;
+                    var w = water.Get(1000000 + i, true); float gone = Aqua.RideTime - p.ride; w.seen = true; w.at = feet + Vector2.down * Aqua.RideLift; w.dir = p.rideDir; w.high = 2.35f; w.speed = Mathf.Abs(p.vel.x); w.rise = Mathf.SmoothStep(.15f, 1, gone / .20f); w.curl = Mathf.SmoothStep(0, 1, (gone - .06f) / .25f);
                     fx.SurfRuns(feet, hero.BoardPos, new Vector2(p.vel.x, p.vel.y), p.rideDir, dt);
                 }
                 if (p.block > 0)
@@ -40,12 +42,12 @@ namespace Wyrwa
                 if (p.jet > 0 && p.block <= 0)
                 {   // the rules know the line from his chest; the picture bends it a little so that it comes out of his hands
                     var from = p.Center + new V2(0, .1f); var d = V2.FromAngle(p.aim); int got = Aqua.Jet(s.terrain, s.players, i, from, d, Aqua.JetReach(p.weapon), Weapons.Of(p).pierce, met, where, out float length, out bool wall); var dir = new Vector2(d.x, d.y);
-                    ref var w = ref jets[i]; if (!w || !w.Busy || w.leaving || w.kind != 3 || w.id != i) { w = Sheet(3); w.id = (ushort)i; w.grow = 0; } w.seen = true; w.grow = Mathf.MoveTowards(w.grow, length, dt * 75); w.Spray(hero.Muzzle, new Vector2(from.x, from.y) + dir * w.grow, p.weapon);
+                    ref var w = ref jets[i]; if (!w || !w.Busy || w.leaving || w.kind != 3 || w.id != i) { w = Sheet(3); w.id = (ushort)i; w.grow = 0; } w.seen = true; w.grow = Mathf.MoveTowards(w.grow, length, dt * 75); w.Spray(hero.Muzzle, new Vector2(from.x, from.y) + dir * length, w.grow / Mathf.Max(.1f, length), p.weapon);
                     if (hero.Spraying > .5f) fx.JetRuns(i, w.Head, w.Tail, dir, w.grow < length - .1f ? 0 : wall ? 1 : got > 0 ? 2 : 0, dt); Sfx.I.Hold("jet", 200 + i, feet, s.Local(i) ? .55f : .42f);
                 }
                 if (p.silence <= 0) fx.Drip(hero.HairTip, new Vector2(p.vel.x, p.vel.y), dt);
             }
-            foreach (var w in sheets) w.Tick(dt);
+            foreach (var w in sheets) w.Tick(dt); water.Tick(dt, view.Focus);
         }
 
         public override bool Event(in GameEvent e, Sfx sfx)
@@ -115,27 +117,25 @@ namespace Wyrwa
         }
     }
 
-    /// <summary>One body of water. Waves are strips that follow the ground, several one behind the other; the shield is a single square; the jet is a ribbon that remembers where his hands pointed a moment ago, so it swings like the water of a hose.</summary>
+    /// <summary>One piece of water that keeps its shape. The shield is a single square; the jet is a ribbon that remembers where his hands pointed a moment ago, so it swings like the water of a hose.</summary>
     public sealed class WaterSheet : MonoBehaviour
     {
-        const int Columns = 56; const float Back = 2.55f, Front = 1.75f, Tall = 1.25f;          // reach of a strip in wave heights
-        static readonly float[] Depth = { 2.7f, 1.9f, 1.1f, .35f, -.70f };                      // behind the heroes, and one thin sheet in front of their feet
         public int kind, id; public Vector2 at; public float dir, high, grow, tear; public bool seen, leaving; public bool Busy => gameObject.activeSelf;
-        Terrain t; Mesh mesh; Material mat; readonly List<Vector3> pos = new List<Vector3>(); readonly List<Vector4> uv = new List<Vector4>(); readonly float[] h = new float[Columns + 1], open = new float[Columns + 1]; float flow, left, age, hitAge = 9; Vector2 hit = Vector2.right;
+        Mesh mesh; Material mat; readonly List<Vector3> pos = new List<Vector3>(); readonly List<Vector4> uv = new List<Vector4>(); float flow, left, age, hitAge = 9; Vector2 hit = Vector2.right;
         static readonly int KindId = Shader.PropertyToID("_Kind"), GrowId = Shader.PropertyToID("_Grow"), TearId = Shader.PropertyToID("_Tear"), FlowId = Shader.PropertyToID("_Flow"), HitId = Shader.PropertyToID("_Hit"); static Shader look;
 
-        public void Init(int k, Terrain terrain)
+        public void Init(int k)
         {
-            kind = k; t = terrain; if (!look) look = Resources.Load<Shader>("Shaders/Water"); mat = new Material(look) { name = "Water", renderQueue = 2990 }; mat.SetFloat(KindId, k); mesh = new Mesh { name = "Water" }; mesh.MarkDynamic();
+            kind = k; if (!look) look = Resources.Load<Shader>("Shaders/Water"); mat = new Material(look) { name = "Water", renderQueue = 2990 }; mat.SetFloat(KindId, k); mesh = new Mesh { name = "Water" }; mesh.MarkDynamic();
             var r = gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off; gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var tri = new List<int>(); int layers = k >= 2 ? 1 : Depth.Length, cols = k == 2 ? 1 : k == 3 ? Links : Columns; for (int l = 0; l < layers; l++) for (int i = 0; i < cols; i++) { int a = (l * (cols + 1) + i) * 2; tri.Add(a); tri.Add(a + 1); tri.Add(a + 3); tri.Add(a); tri.Add(a + 3); tri.Add(a + 2); }
-            for (int i = 0; i < layers * (cols + 1) * 2; i++) { pos.Add(default); uv.Add(default); } mesh.SetVertices(pos); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.bounds = new Bounds(new Vector3(56, 32, 0), new Vector3(400, 300, 60));
+            var tri = new List<int>(); int cols = k == 2 ? 1 : Links; for (int i = 0; i < cols; i++) { int a = i * 2; tri.Add(a); tri.Add(a + 1); tri.Add(a + 3); tri.Add(a); tri.Add(a + 3); tri.Add(a + 2); }
+            for (int i = 0; i < (cols + 1) * 2; i++) { pos.Add(default); uv.Add(default); } mesh.SetVertices(pos); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.bounds = new Bounds(new Vector3(56, 32, 0), new Vector3(400, 300, 60));
         }
         void OnDestroy() { if (mesh) Destroy(mesh); if (mat) Destroy(mat); }
-        public void Begin() { gameObject.SetActive(true); leaving = false; left = 1; age = 0; flow = UnityEngine.Random.value * 5; tear = 0; hitAge = 9; past = 0; shut = 0; for (int i = 0; i <= Columns; i++) open[i] = 1; }
+        public void Begin() { gameObject.SetActive(true); leaving = false; left = 1; age = 0; flow = UnityEngine.Random.value * 5; tear = 0; hitAge = 9; past = 0; shut = 0; }
         const int Links = 30, Past = 12; const float Swift = 95; readonly Vector2[] wasAt = new Vector2[Past], wasTo = new Vector2[Past]; readonly float[] wasT = new float[Past]; int past; float shut, thick = 1; Vector3 nozzle; Vector2 aimAt;
-        /// <summary>For the jet: from his hands to the place where the rules say it ends. Bigger for rarer versions.</summary>
-        public void Spray(Vector3 from, Vector2 to, int rarity) { nozzle = from; aimAt = to; thick = 1 + rarity * .16f; }
+        /// <summary>For the jet: from his hands to the place where the rules say it ends; part: how much of the way the water has come. Bigger for rarer versions.</summary>
+        public void Spray(Vector3 from, Vector2 to, float part, int rarity) { nozzle = from; aimAt = (Vector2)from + (to - (Vector2)from) * Mathf.Clamp(part, .02f, 1); thick = 1 + rarity * .16f; }
         /// <summary>Both ends of the jet as they are drawn.</summary>
         public Vector3 Head => nozzle; public Vector3 Tail { get; private set; }
         void Ribbon()
@@ -152,7 +152,7 @@ namespace Wyrwa
             for (int i = 0; i <= Links; i++)
             {
                 float u = i / (float)Links, d = Mathf.Lerp(from, len, u), v = d / len; var c = At(d); if (i > 0 && (c - last).sqrMagnitude > 1e-6f) dirNow = (c - last).normalized; last = c; var side = new Vector2(-dirNow.y, dirNow.x);
-                float w = thick * Mathf.Lerp(.20f, .44f, Mathf.Pow(v, .7f)) * (1 + .10f * Mathf.Sin(d * 3.1f - flow * 40)), z = Mathf.Lerp(nozzle.z, -.30f, Mathf.Min(1, v * 3)), k = left * Mathf.Clamp01(u * 14 + (leaving ? 0 : .55f)) * Mathf.Clamp01((1 - u) * 9 + .15f);
+                float w = thick * Mathf.Lerp(.20f, .50f, Mathf.Pow(v, .8f)) * (1 + .09f * Mathf.Sin(d * 2.3f - flow * 34) + .07f * Mathf.Sin(d * 5.1f - flow * 61)), z = Mathf.Lerp(nozzle.z, -.30f, Mathf.Min(1, v * 3)), k = left * Mathf.Clamp01(u * 14 + (leaving ? 0 : .55f)) * Mathf.Clamp01((1 - u) * 9 + .15f);
                 pos[i * 2] = new Vector3(c.x - side.x * w, c.y - side.y * w, z); pos[i * 2 + 1] = new Vector3(c.x + side.x * w, c.y + side.y * w, z); float up = side.y >= 0 ? 1 : -1; uv[i * 2] = new Vector4(d, -up, v, k); uv[i * 2 + 1] = new Vector4(d, up, v, k); if (i == Links) Tail = new Vector3(c.x, c.y, z);
             }
         }
@@ -161,27 +161,10 @@ namespace Wyrwa
         /// <summary>Called every frame. A body of water that nobody has asked for falls apart.</summary>
         public void Tick(float dt)
         {
-            if (!Busy) return; flow += dt; age += dt; hitAge += dt; if (!seen) { leaving = true; left -= dt * (kind == 0 ? 2.6f : kind == 1 ? 2.8f : kind == 3 ? 7 : 6); if (left <= 0) { gameObject.SetActive(false); return; } }
+            if (!Busy) return; flow += dt; age += dt; hitAge += dt; if (!seen) { leaving = true; left -= dt * (kind == 3 ? 7 : 6); if (left <= 0) { gameObject.SetActive(false); return; } }
             float gone = leaving ? 1 - left : 0; mat.SetFloat(GrowId, kind == 2 ? grow * left : grow * (1 - gone * .55f)); mat.SetFloat(TearId, Mathf.Max(tear, gone)); mat.SetFloat(FlowId, flow); mat.SetVector(HitId, new Vector4(hit.x, hit.y, hitAge, 0));
             if (kind == 2) { float r = high * (.75f + .25f * grow + (leaving ? gone * .5f : 0)); for (int i = 0; i < 4; i++) { float x = i < 2 ? -1 : 1, y = i % 2 == 0 ? -1 : 1; pos[i] = new Vector3(at.x + x * r, at.y + y * r, -.95f); uv[i] = new Vector4(x, y, 0, 1); } }
-            else if (kind == 3) Ribbon(); else Strip(); mesh.SetVertices(pos); mesh.SetUVs(0, uv);
-        }
-        bool Solid(float x, float y) => t.Density(x, y) >= 128;
-        void Strip()
-        {
-            float step = (Back + Front) * high / Columns; int mid = Mathf.RoundToInt(Back * high / step); h[mid] = Ground(at.x, at.y, at.y, out open[mid]);
-            for (int i = mid + 1; i <= Columns; i++) h[i] = Ground(at.x + dir * (i - mid) * step, h[i - 1], at.y, out open[i]); for (int i = mid - 1; i >= 0; i--) h[i] = Ground(at.x + dir * (i - mid) * step, h[i + 1], at.y, out open[i]);
-            for (int k = 0; k < 5; k++) { float a = h[0]; for (int i = 1; i < Columns; i++) { float b = h[i]; h[i] = (a + b * 2 + h[i + 1]) * .25f; a = b; } } for (int i = 1; i < Columns; i++) open[i] = Mathf.Min(open[i], (open[i - 1] + open[i + 1]) * .5f + .25f);
-            for (int l = 0, v = 0; l < Depth.Length; l++) for (int i = 0; i <= Columns; i++, v += 2)
-            {
-                float u = (i - mid) * step, x = at.x + dir * u, y = h[i]; const float Under = .35f; pos[v] = new Vector3(x, y - Under, Depth[l]); pos[v + 1] = new Vector3(x, y + Tall * high, Depth[l]); float q = l / (Depth.Length - 1f), w = open[i] * (l == Depth.Length - 1 ? Mathf.Clamp01(age * 4 - .8f) : 1); uv[v] = new Vector4(u / high, -Under / high, q, w); uv[v + 1] = new Vector4(u / high, Tall, q, w);          // the front sheet comes a moment later: nobody loses sight of the one who made the wave
-            }
-        }
-        /// <summary>Height of the ground next to a place whose height is known. In front of a wall and over an abyss the water stays level, and ends.</summary>
-        float Ground(float x, float y, float home, out float clear)
-        {
-            clear = 1; if (Solid(x, y + .1f)) { for (float u = .2f; u < 1.3f; u += .12f) if (!Solid(x, y + u)) return Mathf.Min(y + u, home + 2.6f); clear = 0; return y; }
-            for (float u = 0; u < 1.0f; u += .12f) if (Solid(x, y - u)) return y - u + .06f; return Mathf.Max(y - .5f, home - 3.2f);
+            else Ribbon(); mesh.SetVertices(pos); mesh.SetUVs(0, uv);
         }
     }
 }

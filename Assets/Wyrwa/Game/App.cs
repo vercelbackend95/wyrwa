@@ -29,7 +29,7 @@ namespace Wyrwa
         public static int Arena { get => Mathf.Clamp(arena >= 0 ? arena : arena = Given("-arena") is int n && n >= 0 ? n : Tested ? 0 : PlayerPrefs.GetInt("arena", 0), 0, Arenas.All.Length - 1); set { arena = value; if (!Tested) PlayerPrefs.SetInt("arena", value); } }
         static int arena = -1; static readonly bool Tested = Array.Exists(Environment.GetCommandLineArgs(), a => a == "-arena" || a.EndsWith("test") && a[0] == '-');
         /// <summary>The hero of the player at this screen. The last choice is remembered.</summary>
-        public static byte Hero { get => (byte)Mathf.Clamp(Forced >= 0 ? Forced : PlayerPrefs.GetInt("hero", 0), 0, Heroes.All.Length - 1); set => PlayerPrefs.SetInt("hero", value); }
+        public static byte Hero { get => Heroes.Playable(Forced >= 0 ? Forced : PlayerPrefs.GetInt("hero", 0)); set => PlayerPrefs.SetInt("hero", value); }
         /// <summary>A choice on the hero screen: alone at once, over wifi the host decides and everybody sees it.</summary>
         public void PickHero(byte h) { Hero = h; if (client != null) client.SetHero(h); else if (session is HostSession g && g.me >= 0) { g.world.Choose(g.me, h); if (server != null) server.slots[g.me].hero = h; } }
 

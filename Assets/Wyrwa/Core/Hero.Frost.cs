@@ -42,7 +42,7 @@ namespace Wyrwa
 
         public void Emit(Ev type, int a, int b, V2 pos, float value = 0, byte kind = 0) => events.Add(new GameEvent { type = type, a = (sbyte)a, b = (sbyte)b, pos = pos, value = value, kind = kind });
         bool Rival(int k, int owner) => players[k].alive && players[k].team != players[owner].team;
-        static bool Touches(in PlayerState p, V2 at, float r) { float dx = Math.Abs(at.x - p.pos.x), dy = at.y - p.pos.y; return dx < Tune.HalfW + r && dy > -r && dy < Tune.Height + r; }
+        static bool Touches(in PlayerState p, V2 at, float r) { float dx = Math.Abs(at.x - p.pos.x), dy = at.y - p.pos.y; return dx < p.HalfW + r && dy > -r && dy < p.High + r; }
 
         // ---------- ice spear ----------
 
@@ -154,7 +154,7 @@ namespace Wyrwa
         internal V2 RainSpot(in PlayerState p)
         {
             var dir = V2.FromAngle(p.aim); var c = p.Center; float d = terrain.Ray(c, dir, FrostTune.RainReach, out bool hit); var at = c + dir * (hit ? Math.Max(0, d - 0.35f) : d);
-            float near = d; for (int k = 0; k < players.Length; k++) { if (!players[k].alive || players[k].team == p.team) continue; var e = players[k].Center - c; float on = V2.Dot(e, dir); if (on < 1 || on > near || Math.Abs(e.x * dir.y - e.y * dir.x) > 1.2f) continue; terrain.Ray(c, e.Norm, e.Len, out bool wall); if (wall) continue; near = on; at = players[k].Center; }
+            float near = d; for (int k = 0; k < players.Length; k++) { if (!players[k].alive || players[k].team == p.team) continue; var e = players[k].Center - c; float on = V2.Dot(e, dir); if (on < 1 || on > near || Math.Abs(e.x * dir.y - e.y * dir.x) > 0.35f + players[k].High * 0.5f) continue; terrain.Ray(c, e.Norm, e.Len, out bool wall); if (wall) continue; near = on; at = players[k].Center; }
             at.x = M.Clamp(at.x, 2, Terrain.Width - 2); at.y -= terrain.Ray(at, new V2(0, -1), 14, out _); return at;
         }
         internal void MarkRain(int i) { var at = RainSpot(players[i]); rains.Add(new IcicleRain { id = nextId++, owner = (sbyte)i, pos = at, order = rng.Next() }); Emit(Ev.IcicleMark, i, -1, at, FrostTune.RainHalf); }

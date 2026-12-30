@@ -64,7 +64,7 @@ namespace Wyrwa
     {
         readonly int[] wish = new int[Tune.MaxPlayers];
         /// <summary>A player picks a hero: at once while everybody is choosing, otherwise with his next life.</summary>
-        public void Choose(int i, byte hero) { if (hero >= Heroes.All.Length) return; if (phase == Phase.HeroSelect) players[i].hero = hero; else wish[i] = hero + 1; }
+        public void Choose(int i, byte hero) { if (hero >= Heroes.All.Length || Heroes.All[hero].boss) return; if (phase == Phase.HeroSelect) players[i].hero = hero; else wish[i] = hero + 1; }
         void Wished(int i) { if (wish[i] == 0) return; players[i].hero = (byte)(wish[i] - 1); wish[i] = 0; }
     }
 

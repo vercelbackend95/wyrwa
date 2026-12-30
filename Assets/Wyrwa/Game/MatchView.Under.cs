@@ -78,7 +78,7 @@ namespace Wyrwa
         /// <summary>The thing the miners should have left alone, half out of the back wall of the great cavern.</summary>
         void Giant()
         {
-            float x = Terrain.Width / 2, best = 0, by = 7.5f; for (float y = 4; y < 11; y += .5f) { if (Solid(x, y)) continue; Roof(x, y, 9, out var t); Floor(x, y, 9, out var b); if (t - b > best) { best = t - b; by = (t + b) / 2; } }
+            if (s.map.hall != null) return; float x = Terrain.Width / 2, best = 0, by = 7.5f; for (float y = 4; y < 11; y += .5f) { if (Solid(x, y)) continue; Roof(x, y, 9, out var t); Floor(x, y, 9, out var b); if (t - b > best) { best = t - b; by = (t + b) / 2; } }
             if (best < 4) return; var g = Art.Make("UFossil", Bone, props, new Vector3(x - .6f, by - .35f, 3.28f), Mathf.Clamp(best / 6.9f, .85f, 1.35f), false); g.transform.localRotation = Art.Flip * Quaternion.Euler(0, 0, 4);
         }
         void Timber()
@@ -125,6 +125,7 @@ namespace Wyrwa
             for (float x = 4; x < Terrain.Width - 4; x += D(3.2f, 5.5f)) for (float y = 2.6f; y < 14; y += D(3, 4.6f))
             {
                 float fade = Mathf.InverseLerp(15, 5, y); if (D(0, 1) > .35f + .6f * fade || !Inside(x, y)) continue; if (Mathf.Abs(x - Terrain.Width / 2) < 8 && y > 4.5f && y < 11) continue;      // the giant's wall stays calm
+                if (s.map.hall != null && Walled(x, y)) continue;
                 var g = Art.Make("UCrack" + "ABC"[dice.Next(3)], m, props, new Vector3(x + D(-1, 1), y, 3.31f), D(.55f, 1.0f) * (.6f + .5f * fade), false); g.transform.localRotation = Art.Flip * Quaternion.Euler(0, 0, D(-50, 50)); if (!Solid(x, y) && lit++ < 14) Glow(new Vector3(x, y, 2.6f), Hex(0xE8481E), 6.5f, 5.5f, .5f);
             }
         }

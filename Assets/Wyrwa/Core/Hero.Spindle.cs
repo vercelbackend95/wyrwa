@@ -181,10 +181,10 @@ namespace Wyrwa
             float want = blow == 3 ? Spindle.FistFar : Spindle.FistReach, reach = terrain.Ray(from, dir, want, out bool wall); var end = from + dir * reach; bool any = false;
             for (int k = 0; k < players.Length; k++)
             {
-                if (!Rival(k, i)) continue; ref var e = ref players[k]; var to = e.Center - from; V2 at = default; bool hit = false;
+                if (!Rival(k, i)) continue; ref var e = ref players[k]; var to = e.Near(from) - from; V2 at = default; bool hit = false;
                 if (blow == 2)
                 {   // all round him: whoever has any part of his body in the circle
-                    at = new V2(M.Clamp(from.x, e.pos.x - Tune.HalfW, e.pos.x + Tune.HalfW), M.Clamp(from.y, e.pos.y, e.pos.y + Tune.Height)); hit = (at - from).Len < Spindle.FistSpin;
+                    at = new V2(M.Clamp(from.x, e.pos.x - e.HalfW, e.pos.x + e.HalfW), M.Clamp(from.y, e.pos.y, e.pos.y + e.High)); hit = (at - from).Len < Spindle.FistSpin;
                     if (hit) { terrain.Ray(from, to.Norm, Math.Max(0, to.Len - 0.5f), out bool cover); hit = !cover; }
                 }
                 else for (float s = 0; s <= reach && !hit; s += 0.15f) if (Touches(e, from + dir * s, Spindle.FistWide)) { hit = true; at = from + dir * s; if (blow == 3) end = from + dir * Math.Min(reach, s + 0.35f); }
@@ -229,7 +229,7 @@ namespace Wyrwa
                     Explode(at, Spindle.MineRadius, Spindle.MineDamage, Spindle.MineKnock, m.owner, Cause.Mine); k = Math.Min(k, mines.Count); continue;
                 }
                 mines[k] = m; if (phase != Phase.Playing || m.age < Spindle.MineArm) continue;
-                for (int i = 0; i < players.Length; i++) if (players[i].alive && players[i].team != m.team && players[i].shield <= 0 && Math.Abs(players[i].pos.x - m.pos.x) < Tune.HalfW + 0.42f && m.pos.y > players[i].pos.y - 0.45f && m.pos.y < players[i].pos.y + Tune.Height) { Light(k, Spindle.MineFuse); break; }
+                for (int i = 0; i < players.Length; i++) if (players[i].alive && players[i].team != m.team && players[i].shield <= 0 && Math.Abs(players[i].pos.x - m.pos.x) < players[i].HalfW + 0.42f && m.pos.y > players[i].pos.y - 0.45f && m.pos.y < players[i].pos.y + players[i].High) { Light(k, Spindle.MineFuse); break; }
             }
         }
 
@@ -290,7 +290,7 @@ namespace Wyrwa
 
         void Hunt(SpiderMind q, float dt)
         {
-            bool Prey(int i) => players[i].used && players[i].alive && players[i].team != q.it.team && !players[i].Untouchable && !players[i].Held;
+            bool Prey(int i) => players[i].used && players[i].alive && players[i].team != q.it.team && !players[i].Untouchable && !players[i].Held && !IsBoss(i);
             if ((q.think -= dt) <= 0)
             {   // the nearest one along the way it can go
                 q.think = 0.22f; q.step = 0; int found = -1; if (!Way(q.it.pos, false, Spindle.SpiderReach, q.way, c => { for (int i = 0; i < players.Length; i++) if (Prey(i) && Math.Abs(players[i].pos.x - c.x) < 0.75f && Math.Abs(players[i].Center.y - c.y) < 0.9f) { found = i; return true; } return false; })) q.way.Clear(); q.it.prey = (sbyte)found;

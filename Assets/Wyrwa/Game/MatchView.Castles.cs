@@ -18,7 +18,7 @@ namespace Wyrwa
 
         void Castles()
         {
-            if (s.map.keep == null) return; var cloth = Art.Foliage("cloth", 1.5f, .25f); var tail = Art.Foliage("pennant", 3.4f, .4f); const float Wall = 3.46f;
+            if (s.map.keep == null || s.map.arena != Arenas.Castles) return; var cloth = Art.Foliage("cloth", 1.5f, .25f); var tail = Art.Foliage("pennant", 3.4f, .4f); const float Wall = 3.46f;
             for (int side = 0; side < 2; side++)
             {
                 int team = side; float f = side == 0 ? 1 : -1; float X(float x) => side == 0 ? x : Terrain.Width - x;

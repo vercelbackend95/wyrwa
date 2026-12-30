@@ -37,6 +37,7 @@ namespace Wyrwa
                 case var n when Heroes.All[n].rules is GrokRules: h = g.AddComponent<GrokView>(); break;
                 case var n when Heroes.All[n].rules is FrostRules: h = g.AddComponent<FrostView>(); break;
                 case var n when Heroes.All[n].rules is AgentRules: h = g.AddComponent<AgentView>(); break;
+                case var n when Heroes.All[n].rules is SmithRules: h = g.AddComponent<KowalView>(); break;
                 // heroes: bodies
                 default: h = g.AddComponent<HeroView>(); break;
             }
@@ -55,6 +56,7 @@ namespace Wyrwa
             new FrostStage(),
             new DevilStage(),
             new AgentStage(),
+            new SmithStage(),
             // heroes: stages
         };
         protected MatchView view; protected Session s; protected Effects fx;

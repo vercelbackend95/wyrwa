@@ -105,7 +105,7 @@ namespace Wyrwa
             var p = w.players[i]; int best = -1; float near = GrokTune.BiteReach;
             for (int k = 0; k < w.players.Length; k++)
             {
-                if (k == i || !w.players[k].alive || w.players[k].team == p.team || w.players[k].Untouchable) continue; var d = w.players[k].Center - p.Center; float l = d.Len;
+                if (k == i || !w.players[k].alive || w.players[k].team == p.team || w.players[k].Untouchable || w.IsBoss(k)) continue; var d = w.players[k].Center - p.Center; float l = d.Len;
                 if (l > near || l > 0.7f && Math.Sign(d.x) != p.facing && Math.Abs(d.x) > 0.5f || !Open(w, p.Center, w.players[k].Center)) continue; near = l; best = k;
             }
             return best;
@@ -138,7 +138,7 @@ namespace Wyrwa
             const int every = (int)(Tune.TickRate / GrokTune.RotTicks); if ((w.tick + (uint)i * 3) % every != 0) return; ref var p = ref w.players[i];
             for (int k = 0; k < w.players.Length; k++)
             {
-                if (k == i || !w.players[k].alive || w.players[k].team == p.team || (w.players[k].Center - p.Center).Len > GrokTune.RotReach + 0.4f || !Open(w, p.Center, w.players[k].Center)) continue;
+                if (k == i || !w.players[k].alive || w.players[k].team == p.team || (w.players[k].Near(p.Center) - p.Center).Len > GrokTune.RotReach + (w.IsBoss(k) ? 1 : 0.4f) || !Open(w, p.Center, w.players[k].Near(p.Center))) continue;
                 w.Damage(k, i, GrokTune.RotDamage / GrokTune.RotTicks, default, Cause.Rot, false);
             }
             // Himself once a second. The general rule softens own damage, so it is raised here to come out as written above
@@ -173,7 +173,7 @@ namespace Wyrwa
                     for (int k = 0; k < w.players.Length && hit < 0; k++)
                     {
                         ref var e = ref w.players[k]; if (!e.alive || e.team == o.team || e.Untouchable) continue;
-                        float dx = Math.Abs(h.pos.x - e.pos.x), dy = h.pos.y - e.pos.y; if (dx < Tune.HalfW + GrokTune.HookWidth && dy > -GrokTune.HookWidth && dy < Tune.Height + GrokTune.HookWidth && (!wall || dx < Tune.HalfW)) hit = k;
+                        float dx = Math.Abs(h.pos.x - e.pos.x), dy = h.pos.y - e.pos.y; if (dx < e.HalfW + GrokTune.HookWidth && dy > -GrokTune.HookWidth && dy < e.High + GrokTune.HookWidth && (!wall || dx < e.HalfW)) hit = k;
                     }
                 }
                 if (hit >= 0)

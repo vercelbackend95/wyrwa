@@ -43,7 +43,7 @@ namespace Wyrwa
     {
         public const int TickRate = 60;
         public const float Dt = 1f / TickRate;
-        public const int MaxPlayers = 10;          // room for 5 vs 5
+        public const int MaxPlayers = 11;          // room for 5 vs 5, and the smith in the last seat
 
         // Body
         public const float HalfW = 0.42f, Height = 1.7f, StepUp = 0.5f;
@@ -116,6 +116,8 @@ namespace Wyrwa
         public string weaponIcon;
         /// <summary>What he does beyond running, jumping and shooting. Null for the devil, whose skills are part of World and Movement.</summary>
         public HeroRules rules;
+        /// <summary>Nobody can choose him and no bot is given him: he belongs to a map.</summary>
+        public bool boss;
         /// <summary>Which picture from UI/ikony stands for which cause of death in the list of eliminations.</summary>
         public (Cause cause, string icon)[] kills;
     }
@@ -136,12 +138,15 @@ namespace Wyrwa
             GrokRules.Def,
             FrostRules.Def,
             AgentRules.Def,
+            SmithRules.Def,
             // heroes: list. The place in this list is the number sent over the network: always add at the end
         };
         public static Btn Button(int slot) => slot == 0 ? Btn.Drill : slot == 1 ? Btn.Foam : Btn.Skill3;
         public static int Slot(byte hero, SkillKind k) { var s = All[hero].skills; for (int i = 0; i < s.Length; i++) if (s[i].kind == k) return i; return -1; }
         /// <summary>All heroes in a random order, so that bots do not all play the same one.</summary>
-        public static byte[] Cast(uint seed) { var r = new Rng(seed); var c = new byte[All.Length]; for (int i = 0; i < c.Length; i++) { int k = r.Range(0, i + 1); c[i] = c[k]; c[k] = (byte)i; } return c; }
+        public static byte[] Cast(uint seed) { var r = new Rng(seed); var c = new byte[All.Length]; int n = 0; for (int i = 0; i < c.Length; i++) { if (All[i].boss) continue; int k = r.Range(0, n + 1); c[n] = c[k]; c[k] = (byte)i; n++; } Array.Resize(ref c, n); return c; }
+        /// <summary>A number from outside (a saved choice, another device) as a hero one can really play.</summary>
+        public static byte Playable(int n) => n >= 0 && n < All.Length && !All[n].boss ? (byte)n : (byte)0;
         public static HeroRules Rules(byte hero) => All[hero].rules;
         /// <summary>Picture for the list of eliminations, null when no hero knows this cause.</summary>
         public static string KillIcon(Cause c) { foreach (var h in All) if (h.kills != null) foreach (var k in h.kills) if (k.cause == c) return k.icon; return null; }
@@ -186,7 +191,7 @@ namespace Wyrwa
         public short kills, deaths;
         public int lastHitBy; public float lastHitTime;
 
-        public V2 Center => new V2(pos.x, pos.y + Tune.Height * 0.5f);
+        public V2 Center => new V2(pos.x, pos.y + High * 0.5f);
         public float Cd(int slot) => slot == 0 ? cd1 : slot == 1 ? cd2 : cd3;
         public void SetCd(int slot, float v) { if (slot == 0) cd1 = v; else if (slot == 1) cd2 = v; else cd3 = v; }
         /// <summary>True on the tick a skill is triggered: button just pressed, ready, and not silenced.</summary>

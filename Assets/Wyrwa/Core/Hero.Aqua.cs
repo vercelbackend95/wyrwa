@@ -39,7 +39,7 @@ namespace Wyrwa
             {
                 ref var q = ref all[k]; if (k == me || !q.used || !q.alive || q.team == all[me].team || q.Untouchable) continue;
                 // the box of his body, made wider by the water, against the line
-                float near = 0, far = length; if (!Slab(q.pos.x - from.x - Tune.HalfW - JetWide, q.pos.x - from.x + Tune.HalfW + JetWide, dir.x, ref near, ref far) || !Slab(q.pos.y - from.y - JetWide, q.pos.y - from.y + Tune.Height + JetWide, dir.y, ref near, ref far)) continue;
+                float near = 0, far = length; if (!Slab(q.pos.x - from.x - q.HalfW - JetWide, q.pos.x - from.x + q.HalfW + JetWide, dir.x, ref near, ref far) || !Slab(q.pos.y - from.y - JetWide, q.pos.y - from.y + q.High + JetWide, dir.y, ref near, ref far)) continue;
                 int p = n++; while (p > 0 && at[p - 1] > near) { at[p] = at[p - 1]; hit[p] = hit[p - 1]; p--; } at[p] = near; hit[p] = k;
             }
             if (n >= pierce) { n = pierce; length = Math.Min(length, at[n - 1] + 0.3f); wall = false; } return n;
@@ -151,8 +151,8 @@ namespace Wyrwa
             if (p.ride <= 0) return;
             for (int k = 0; k < w.players.Length; k++)
             {
-                ref var q = ref w.players[k]; if (!q.alive || q.team == p.team || (p.swept & 1 << k) != 0) continue; var d = q.pos - p.pos; if (Math.Abs(d.x) > 1.35f || d.y < -2.3f || d.y > 1.9f) continue;
-                w.terrain.Ray(p.Center, (q.Center - p.Center).Norm, (q.Center - p.Center).Len, out bool wall); if (wall) continue;
+                ref var q = ref w.players[k]; if (!q.alive || q.team == p.team || (p.swept & 1 << k) != 0) continue; var d = q.pos - p.pos; if (Math.Abs(d.x) > 0.93f + q.HalfW || d.y < -0.6f - q.High || d.y > 1.9f) continue;
+                var on = q.Near(p.Center) - p.Center; w.terrain.Ray(p.Center, on.Norm, on.Len, out bool wall); if (wall) continue;
                 p.swept |= (ushort)(1 << k); w.Damage(k, i, Aqua.RideDamage, new V2(p.rideDir * Aqua.RideKnock, 10), Cause.Ride);
             }
         }
@@ -176,8 +176,8 @@ namespace Wyrwa
                 for (int k = 0; k < w.players.Length; k++)
                 {
                     ref var q = ref w.players[k]; if (!q.alive || q.team == team || (v.hit & 1 << k) != 0) continue;
-                    if (Math.Abs(q.pos.x - v.pos.x) > Aqua.WaveHalf + Tune.HalfW || q.pos.y > v.pos.y + tall || q.pos.y + Tune.Height < v.pos.y - 0.3f) continue;
-                    var d = q.Center - from; t.Ray(from, d.Norm, d.Len, out bool wall); if (wall) continue;
+                    if (Math.Abs(q.pos.x - v.pos.x) > Aqua.WaveHalf + q.HalfW || q.pos.y > v.pos.y + tall || q.pos.y + q.High < v.pos.y - 0.3f) continue;
+                    var d = q.Near(from) - from; t.Ray(from, d.Norm, d.Len, out bool wall); if (wall) continue;
                     v.hit |= (ushort)(1 << k); w.Damage(k, v.owner, Aqua.WaveDamage, new V2(v.dir * Aqua.WaveKnock, 9), Cause.Wave);
                 }
                 if (broke || v.life <= 0 || v.pos.y < 0) { w.waves.RemoveAt(i); w.events.Add(new GameEvent { type = Ev.WaveEnd, a = v.owner, b = v.dir, pos = v.pos, kind = (byte)(broke ? 1 : 0), value = tall }); } else w.waves[i] = v;

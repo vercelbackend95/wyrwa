@@ -234,7 +234,7 @@ namespace Wyrwa
             switch (m)
             {
                 case Msg.SetTeam: SetTeam(p.slot, (byte)(r.ReadByte() & 1)); break;
-                case Msg.SetHero: { byte h = (byte)Math.Min((int)r.ReadByte(), Heroes.All.Length - 1); slots[p.slot].hero = h; current?.Choose(p.slot, h); lobbyDirty = true; break; }
+                case Msg.SetHero: { byte h = Heroes.Playable(r.ReadByte()); slots[p.slot].hero = h; current?.Choose(p.slot, h); lobbyDirty = true; break; }
                 case Msg.Ready: slots[p.slot].ready = r.ReadBoolean(); lobbyDirty = true; break;
                 case Msg.NeedTerrain: p.needTerrain = true; break;
             }
