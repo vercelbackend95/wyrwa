@@ -1,0 +1,1 @@
+{ "name": "Wyrwa.Editor", "rootNamespace": "Wyrwa", "references": ["Wyrwa.Core", "Wyrwa.Net", "Wyrwa.Game", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.Editor"], "includePlatforms": ["Editor"], "autoReferenced": true }

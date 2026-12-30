@@ -1,0 +1,35 @@
+# Unity: rzeczy, które Unity odtwarza samo
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+
+# Zbudowana gra
+/Build/
+/Archiwum/v1/Windows/
+
+# Pliki generowane przez Burst (lib_burst_generated.*)
+/Data/
+
+# Projekty IDE generowane przez Unity, tylko w katalogu głównym.
+# Tools/CoreTests/CoreTests.csproj i Tools/effects-outside-unity/run.csproj
+# są pisane ręcznie i mają zostać w historii.
+/*.csproj
+/*.slnx
+
+# Wyniki kompilacji i testów narzędzi
+/Tools/**/bin/
+/Tools/**/obj/
+/Archiwum/v1/Tools/**/bin/
+/Archiwum/v1/Tools/**/obj/
+/Tools/CoreTests/build.log
+/Tools/CoreTests/out_*.txt
+/Tools/CoreTests/stats_*.txt
+
+# Python
+__pycache__/
+*.pyc
+
+# Kopie zapasowe Blendera
+*.blend1
