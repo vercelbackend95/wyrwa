@@ -52,6 +52,7 @@ namespace Wyrwa
             new SpindleStage(),
             new GrokStage(),
             new FrostStage(),
+            new DevilStage(),
             // heroes: stages
         };
         protected MatchView view; protected Session s; protected Effects fx;

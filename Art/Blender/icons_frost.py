@@ -26,3 +26,7 @@ def rain(P,d):
     for x,y,w,h in((20,34,24,78),(56,8,30,112),(98,24,26,92),(134,10,28,84)): P([(x+w*.55,y),(x+w,y+h*.24),(x+w*.45,y+h),(x,y+h*.22)]);line(P,(x+w*.55,y+h*.16),(x+w*.48,y+h*.62),4)
     d.ellipse([10*K,136*K,182*K,184*K],fill=255);d.ellipse([22*K,143*K,170*K,177*K],fill=0);P([(96,130),(108,160),(96,171),(84,160)])
 for n,f in(('spear',spear),('icewall',wall),('froststep',step),('icicles',rain)): sign(n,f)
+# Her portraits (frost.png, frost_face.png) come from portret/frost.py. In the folder Art/Blender, with the bpy package:
+#   for p in FrHead FrBraid,FrThigh,FrShin,FrFoot FrChest,FrPelvis FrArmI,FrForeI,FrHandI,FrArm,FrFore,FrHand FrCape,FrSkirtF,FrSkirtB,FrSkirtS; do HI=1 ONLY=$p SAVE=/tmp/hi/p_${p%%,*}.blend python m_frost.py -P m_frost.py -- ; done
+#   python portret/frost.py /tmp/hi frost.png "az=38,px=2048,asp=.8,spp=40,alpha=1,h=2.24,t=.12/.05/1.045,vt=Filmic,look=Medium_High_Contrast,ev=.2,amb=.16,key=1.05,fn=.14/-.10/.10,ff=-.17/.13/.10,near=.16/-.46/1.04,hn=.25/-.10/.35,far=.37/.34/1.18,hf=.95/-.45/.35,spear=1,sp=.10/.03/.06,st=.05,ice=1,tw=-.24,hy=-.16,lean=-.03,hr=-.05,hp=.02"
+#   python portret/frost.py /tmp/hi frost_face.png "az=36,px=1024,spp=48,alpha=1,h=.58,t=.03/0/1.53,vt=Filmic,look=Medium_High_Contrast,ev=.2,amb=.16,key=1.05,fn=.14/-.10/.10,ff=-.17/.13/.10,near=.16/-.46/1.04,hn=.25/-.10/.35,far=.37/.34/1.18,hf=.95/-.45/.35,spear=1,sp=.10/.03/.06,st=.05,ice=1,tw=-.24,hy=-.16,lean=-.03,hr=-.05,hp=.02,spear=0,ice=0"     (then halved)

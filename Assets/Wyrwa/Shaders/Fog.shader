@@ -29,13 +29,14 @@ Shader "Wyrwa/Fog"
             Name "Prop" Tags { "LightMode"="UniversalForward" }
             HLSLPROGRAM
             #pragma vertex v
+            #include "Dress.hlsl"
             #pragma fragment f
-            struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; }; struct O { float4 p : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float4 os : TEXCOORD2; half4 c : COLOR; };
+            struct A { float4 p : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; }; struct O { float4 p : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float4 os : TEXCOORD2; half4 c : COLOR; float2 uv : TEXCOORD3; };
             O v(A i)
             {   // hanging things swing from their top (local y 0)
                 O o; float3 w = TransformObjectToWorld(i.p.xyz); float2 at = UNITY_MATRIX_M._m03_m13; float drop = max(0, at.y - w.y);
                 w.x += _Sway * drop * (sin(_Time.y * 1.1 + at.x * 1.9) * .7 + sin(_Time.y * 2.3 + at.x * 5 + drop) * .3) * .06; w.z += _Sway * drop * sin(_Time.y * .8 + at.x * 3.1) * .02;
-                o.ws = w; o.p = TransformWorldToHClip(w); o.n = TransformObjectToWorldNormal(i.n); o.c = i.c; o.os = float4(i.p.xyz + frac(at.x) * 7, abs(w.y - at.y)); return o;
+                o.ws = w; o.p = TransformWorldToHClip(w); o.n = TransformObjectToWorldNormal(i.n); o.c = i.c; o.uv = i.uv; o.os = float4(i.p.xyz + frac(at.x) * 7, abs(w.y - at.y)); return o;
             }
             float Noise3(float3 p) { float3 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); float2 a = i.xy + i.z * float2(37, 17), b = a + float2(37, 17); return lerp(lerp(lerp(Hash21(a), Hash21(a + float2(1, 0)), f.x), lerp(Hash21(a + float2(0, 1)), Hash21(a + 1), f.x), f.y), lerp(lerp(Hash21(b), Hash21(b + float2(1, 0)), f.x), lerp(Hash21(b + float2(0, 1)), Hash21(b + 1), f.x), f.y), f.z); }
             // The same noise with its exact slope (see NoiseG)
@@ -48,15 +49,20 @@ Shader "Wyrwa/Fog"
             half4 f(O i) : SV_Target
             {
                 half3 n = normalize(i.n), e = normalize(GetWorldSpaceViewDir(i.ws)); if (dot(n, e) < 0) n = -n;
+                half3 c; half rust = 0, h = .5, iron = 0; float big = .5;
+                DRESS_SLOPES(i.uv, i.ws);
+                if (IsTile(i.uv)) { Skin s = Dress(i.uv, dx, dy, px, py, n); n = s.n; h = s.h; iron = s.kind == 1; c = i.c.rgb * _Tint.rgb * s.c * 2 * lerp(.62, 1.15, h); }
+                else {
                 // Fine surface: timber has long fibres and dark splits, iron is pitted and flakes into rust, bone is porous
-                float3 q = i.os.xyz * (_Grain > 1.5 ? float3(15, 1.5, 15) : float3(9, 9, 9)); float3 qx = ddx(q), qy = ddy(q); half thin = saturate(1.4 - max(length(qx), length(qy)) * 8); float big = Noise3(q * .45); float4 gm = Noise3G(q * 1.3 + 5), gf = Noise3G(q * 4.1 + 11); float mid = gm.x, fine = lerp(.5, gf.x, thin); float h = mid * .55 + fine * .45;
-                half split = _Grain > 1.5 ? smoothstep(.30, .16, mid) : 0, rust = _Grain > .5 && _Grain < 1.5 ? smoothstep(.42, .72, big * .6 + mid * .4) : 0;
-                half3 c = i.c.rgb * _Tint.rgb * lerp(.72, 1.42, h) * lerp(.82, 1.12, big); c = lerp(c, half3(.17, .062, .022) * lerp(.6, 1.6, fine), rust * .8 * i.c.a); c *= 1 - .72 * split;
-                float3 px = ddx(i.ws), py = ddy(i.ws), r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), st = saturate((.30 - mid) / .14); float3 gq = (gm.yzw * (1.3 * (.55 + (_Grain > 1.5 ? .6 * 6 * st * (1 - st) / .14 : 0))) + gf.yzw * (4.1 * .45 * thin)) * (_Grain > 1.5 ? .030 : .022); n = normalize(abs(det) * n - sign(det) * (dot(gq, qx) * r1 + dot(gq, qy) * r2) * i.c.a);
+                float3 q = i.os.xyz * (_Grain > 1.5 ? float3(15, 1.5, 15) : float3(9, 9, 9)); float3 qx = ddx(q), qy = ddy(q); half thin = saturate(1.4 - max(length(qx), length(qy)) * 8); big = Noise3(q * .45); float4 gm = Noise3G(q * 1.3 + 5), gf = Noise3G(q * 4.1 + 11); float mid = gm.x, fine = lerp(.5, gf.x, thin); h = mid * .55 + fine * .45; iron = _Grain > .5 && _Grain < 1.5;
+                half split = _Grain > 1.5 ? smoothstep(.30, .16, mid) : 0; rust = _Grain > .5 && _Grain < 1.5 ? smoothstep(.42, .72, big * .6 + mid * .4) : 0;
+                c = i.c.rgb * _Tint.rgb * lerp(.72, 1.42, h) * lerp(.82, 1.12, big); c = lerp(c, half3(.17, .062, .022) * lerp(.6, 1.6, fine), rust * .8 * i.c.a); c *= 1 - .72 * split;
+                float3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1), st = saturate((.30 - mid) / .14); float3 gq = (gm.yzw * (1.3 * (.55 + (_Grain > 1.5 ? .6 * 6 * st * (1 - st) / .14 : 0))) + gf.yzw * (4.1 * .45 * thin)) * (_Grain > 1.5 ? .030 : .022); n = normalize(abs(det) * n - sign(det) * (dot(gq, qx) * r1 + dot(gq, qy) * r2) * i.c.a);
+                }
                 c *= lerp(.38, 1, smoothstep(0, .22, i.os.w));                        // dark where it meets floor or ceiling
                 half grime = h;
                 half3 r = Lit(c, n, i.ws, 1);
-                half sh = pow(saturate(dot(n, normalize(e + half3(-.45, .85, -.25)))), 24) * (1 - rust) * (_Grain > .5 && _Grain < 1.5 ? .55 : .14); r += r / max(c, .04) * sh * .5;
+                half sh = pow(saturate(dot(n, normalize(e + half3(-.45, .85, -.25)))), 24) * (1 - rust) * (iron > .5 ? .55 : .14); r += r / max(c, .04) * sh * .5;
                 // A faint wet edge from the light around, so shapes stay legible in the dark
                 half rim = pow(1 - saturate(dot(n, e)), 3) * saturate(n.y * .6 + .5); r += rim * _Wet * (SkyMap(i.ws.xy).r * half3(.30, .40, .50) + half3(.020, .034, .038)) * (.4 + grime);
                 r = lerp(i.c.rgb * _Tint.rgb * _Glow * (.85 + .3 * sin(_Time.y * 1.3 + i.ws.x * 2)), r, i.c.a);
@@ -81,10 +87,10 @@ Shader "Wyrwa/Fog"
                 // Shafts: the sun map drawn out along the sun, broken into rays
                 float across = ws.x + ws.y * .595; half rays = .55 + .45 * Noise2(float2(across * 1.3, t * .12)) + .25 * Noise2(float2(across * 4.1, t * .2 + 5)); half shaft = m.g * m.b * rays * smoothstep(33, 27, ws.y);
                 half3 glow = AirLights(ws); half thick = .008 + .026 * low + .010 * n;
-                half3 c = glow * thick * half3(1, .92, .84) + half3(1, .56, .24) * shaft * .15 + m.r * half3(.16, .25, .32) * (.05 + .22 * low);
+                half3 c = glow * thick * half3(1, .92, .84) + half3(1, .56, .24) * shaft * .15 + m.r * half3(.16, .25, .32) * ((.05 + .22 * low) * lerp(.25, 1, smoothstep(31, 21, ws.y)));      // little in the mouths of the pits, or it hangs there like a grey sheet
                 half cold = low * smoothstep(12, 4, ws.y); c += half3(.012, .018, .026) * cold * (.6 + .8 * n);
                 half heat = smoothstep(9, 1, ws.y) * m.b * (1 - m.r); c += half3(.060, .011, .003) * heat * n;
-                return half4(c, saturate(low * .12 + deep * .03) * m.b);
+                half edge = smoothstep(.05, .95, m.b); return half4(c * edge, saturate(low * .12 + deep * .03) * edge);      // fades out before the edge of the hill
             }
             half4 Flame(float2 uv, float seed)
             {

@@ -15,7 +15,7 @@ namespace Wyrwa
 
         sealed class MineView { public Transform t; public Material m; public float age, lit, tick; public bool on; public int side; }
         sealed class Cocoon { public Transform web; public Transform[] ropes; public float age, hold; public bool on; public Vector2 last; }
-        readonly Dictionary<int, MineView> mines = new Dictionary<int, MineView>(); readonly Dictionary<int, SpiderView> spiders = new Dictionary<int, SpiderView>(); readonly Cocoon[] cocoons = new Cocoon[Tune.MaxPlayers]; readonly List<int> gone = new List<int>(); readonly float[] dust = new float[Tune.MaxPlayers];
+        readonly Dictionary<int, MineView> mines = new Dictionary<int, MineView>(); readonly Dictionary<int, SpiderView> spiders = new Dictionary<int, SpiderView>(); readonly Cocoon[] cocoons = new Cocoon[Tune.MaxPlayers]; readonly List<int> gone = new List<int>(); readonly float[] dust = new float[Tune.MaxPlayers]; readonly Vector3[] fist = new Vector3[Tune.MaxPlayers];
 
         protected override void Begin() { mines.Clear(); spiders.Clear(); Array.Clear(cocoons, 0, cocoons.Length); }          // the old pictures went with the old match
         static Vector2 U(V2 v) => new Vector2(v.x, v.y);
@@ -25,8 +25,22 @@ namespace Wyrwa
 
         public override void Tick(float dt)
         {
-            Mines(dt); Spiders(dt); Webs(dt);
+            Mines(dt); Spiders(dt); Webs(dt); Fists(dt);
             for (int i = 0; i < s.players.Length; i++) { ref readonly var p = ref s.players[i]; if (!p.used || !p.alive || p.hero != Spindle.Number || p.bore <= 0) continue; var at = U(p.pos) + Vector2.up * .85f; Sfx.I.Hold("borer", 40 + i, at, .8f); if ((dust[i] -= dt) <= 0) { dust[i] = .033f; fx.Drilling(at, p.boreDir); } if (s.Local(i)) fx.trauma = Mathf.Max(fx.trauma, .20f); }
+        }
+
+        // ---------- fist ----------
+
+        /// <summary>The colour the fist burns in: his own orange, or the colour of the rare version he found.</summary>
+        static Color Burn(int weapon) => weapon <= 0 ? new Color(1, .56f, .20f) : Color.Lerp(Art.Rarity[Mathf.Min(weapon, 3)], Color.white, .15f);
+        void Fists(float dt)
+        {
+            for (int i = 0; i < s.players.Length; i++)
+            {
+                ref readonly var p = ref s.players[i]; var b = Body(i); if (!b || !p.used || !p.alive || p.bore > 0) { fist[i] = default; continue; }
+                var at = b.Muzzle; var was = fist[i]; fist[i] = at; if (was == default || (at - was).sqrMagnitude > 9) continue;
+                if (b.Blow > 0 && b.Swing > .02f) fx.FistTrail(was, at, Burn(p.weapon), b.Swing, b.Blow); else if (p.weapon > 0) fx.FistGlow(at, Burn(p.weapon), .55f + .1f * Mathf.Sin(Time.time * 5 + i));
+            }
         }
 
         // ---------- mines ----------
@@ -99,6 +113,21 @@ namespace Wyrwa
             var at = U(e.pos); float close = view.Close(at); bool mine = s.Local(e.a);
             switch (e.type)
             {
+                case Ev.Punch:
+                {
+                    int n = e.kind & 15; var d = new Vector2(Mathf.Cos(e.value), Mathf.Sin(e.value)); Body(e.a)?.Punch(n); sfx.At(n == 1 ? "jab" : n == 2 ? "whirl" : "charge", at, mine ? .75f : .55f, (e.kind >> 4) * -.03f); if (n == 3) fx.FistCharge(at - d * .5f, d, Burn(e.kind >> 4)); if (mine && n < 3) fx.Shake(.05f, d); return true;
+                }
+                case Ev.PunchHit:
+                {
+                    var d = new Vector2(Mathf.Cos(e.value), Mathf.Sin(e.value)); bool own = s.Local(e.b); if (e.kind != 2) Body(e.b)?.Hit(e.kind, at + d * .3f); if (e.kind == 3) return true;          // the bang follows at once
+                    fx.FistHit(at + d * .3f, d, e.kind, Burn(e.b >= 0 ? s.players[e.b].weapon : 0)); sfx.At("thud", at, .9f, e.kind == 2 ? -.10f : 0); if (own || mine) { fx.Shake(e.kind == 2 ? .20f : .14f, d); fx.Freeze(e.kind == 2 ? .045f : .03f); } return true;
+                }
+                case Ev.PunchWall: { var d = new Vector2(Mathf.Cos(e.value), Mathf.Sin(e.value)); bool metal = e.kind == (byte)Mat.Metal; Body(e.a)?.Hit(1, at + d * .3f); fx.FistWall(at, d, metal); sfx.At(metal ? "clank" : "thud", at, .7f, .08f); if (mine) fx.Shake(.10f, d); return true; }
+                case Ev.PunchBoom:
+                {
+                    var from = e.a >= 0 ? U(s.players[e.a].pos) + Vector2.up * .95f : at; var d = (at - from).sqrMagnitude > .01f ? (at - from).normalized : Vector2.right; view.Blast(at, e.value); Body(e.a)?.Hit(3, at + d * .3f);
+                    fx.FistBoom(at + d * .35f, d, e.value, Burn(e.a >= 0 ? s.players[e.a].weapon : 0)); sfx.At("ram", at, 1, (e.value - 1.9f) * -.08f); fx.Shake(.55f * close, d); if (close > .6f) fx.Freeze(.065f); return true;
+                }
                 case Ev.MinePut:          // nobody on the other side hears, sees or learns anything. Two rivals at one screen: he bends down, no more
                     if (e.a < 0 || s.Side(s.players[e.a].team) != 0 && s.second < 0) return true; Body(e.a)?.Plant(); if (Ours(s.players[e.a].team)) { sfx.At("mine", at, .6f); fx.Dust(at, .7f, Art.MatColor(s.terrain.MatAt(at.x, at.y - .3f), at.y), 4); } return true;
                 case Ev.MineLit: sfx.At("armed", at, .95f); fx.MineUp(at); if (e.a >= 0 && s.players[e.a].alive) Body(e.a)?.Call(); return true;
@@ -115,6 +144,10 @@ namespace Wyrwa
         {
             switch (e.type)
             {
+                case Ev.Punch: shake(e.a, .08f, .25f, .06f); break;
+                case Ev.PunchHit: shake(e.a, .45f, .5f, .14f); shake(e.b, .35f, .45f, .10f); break;
+                case Ev.PunchWall: shake(e.a, .25f, .3f, .08f); break;
+                case Ev.PunchBoom: shake(e.a, .9f, .6f, .22f); break;
                 case Ev.MinePut: shake(e.a, .10f, .35f, .08f); break;
                 case Ev.MineLit: shake(e.a, 0, .55f, .10f); break;
                 case Ev.DrillStart: shake(e.a, .35f, .25f, Spindle.DrillTime); break;
@@ -126,8 +159,16 @@ namespace Wyrwa
 
         // ---------- sounds ----------
 
+        /// <summary>One stroke of a piston: valve, air, and the stop at the end.</summary>
+        static void Piston(Synth g, float at, float amp) { g.Noise(at, .03f, amp, .006f, 5200, 2400, .5f, 1); g.Noise(at, .16f, amp * .9f, .04f, 3400, 900, .4f, 2, .004f); g.Ring(at + .03f, amp * .35f, .016f, 610, 1, 1130, .7f, 2210, .4f); }
         public override void Sounds(Sfx sfx)
         {
+            sfx.Add("jab", .34f, .70f, false, 3, (g, v) => { Piston(g, 0, .9f); g.Noise(.01f, .16f, 1.0f, .05f, 420 + v * 60, 1500, .35f, 2, .02f); g.Tone(.02f, .12f, .7f, .035f, 170, 80); });
+            sfx.Add("whirl", .62f, .80f, false, 2, (g, v) => { Piston(g, 0, .6f); g.Noise(0, .46f, 1.5f, .16f, 260 + v * 40, 1300, .30f, 2, .10f); g.Noise(.10f, .3f, .8f, .09f, 1700, 500, .35f, 2, .05f); g.Growl(0, .42f, .35f, 70, 210, 900, 2300); for (int i = 0; i < 8; i++) g.Ring(.03f + i * .034f, .20f, .006f, 1900 + i * 90, 1, 3300, .5f); });
+            sfx.Add("charge", .42f, .80f, false, 2, (g, v) => { g.Growl(0, .17f, .8f, 60, 260 + v * 20, 700, 2100); for (int i = 0; i < 6; i++) g.Ring(i * .024f, .24f, .007f, 1300 + i * 190, 1, 2700 + i * 200, .5f); Piston(g, .155f, 1.4f); g.Tone(.16f, .2f, 1.1f, .05f, 190, 52); });
+            sfx.Add("thud", .40f, .90f, true, 3, (g, v) => { g.Tone(0, .22f, 1.5f, .05f, 150 + v * 14, 48); g.Noise(0, .10f, 1.2f, .016f, 1900, 420, .4f, 2); g.Ring(0, .32f, .035f, 330 + v * 25, 1, 742, .8f, 1390, .5f); g.Noise(0, .012f, .9f, .003f, 6000, 3000, .5f, 1); g.Drive(1.5f); });
+            sfx.Add("clank", .70f, .85f, true, 2, (g, v) => { g.Ring(0, .7f, .11f, 415 + v * 30, 1, 977, .8f, 1721, .6f, 2890, .4f); g.Noise(0, .02f, 1, .004f, 6500, 3500, .5f, 1); g.Tone(0, .14f, .9f, .03f, 170, 70); });
+            sfx.Add("ram", 1.5f, 1.0f, true, 2, (g, v) => { g.Tone(0, .9f, 2.0f, .16f, 105, 32); g.Noise(0, .9f, 1.6f, .13f, 900, 110, .6f, 0); g.Noise(0, .10f, 1.4f, .014f, 4200, 900, .4f, 2); g.Ring(0, .5f, .13f, 210 + v * 12, 1, 463, .9f, 911, .7f, 1630, .4f); g.Stones(.05f, .7f, 16, .24f, 300, 1700); g.Noise(.14f, .6f, .35f, .16f, 5200, 2600, .4f, 2, .05f); g.Drive(1.9f); });
             sfx.Add("mine", .34f, .45f, false, 2, (g, v) => { g.Ring(0, .5f, .020f, 820 + v * 60, 1, 1490, .7f, 2610, .4f); g.Tone(0, .15f, .7f, .03f, 130, 62); g.Ring(.10f, .6f, .011f, 1650, 1, 2780, .6f); g.Tone(.17f, .05f, .25f, .03f, 1480, 1480); });
             sfx.Add("armed", .62f, .80f, true, 1, (g, v) => { g.Ring(0, .5f, .03f, 640, 1, 1180, .7f, 2050, .5f); g.Stones(0, .16f, 8, .18f, 500, 2000); for (int i = 0; i < 6; i++) { float t = .04f + .088f * i * (1 - i * .035f); g.Tone(t, .05f, .55f, .022f, 1320 + i * 150, 1300 + i * 150); g.Tone(t, .05f, .22f, .018f, 2640 + i * 300, 2600 + i * 300); } });
             sfx.Add("morph", .62f, .85f, true, 1, (g, v) => { for (int i = 0; i < 5; i++) g.Ring(i * .035f, .55f - i * .06f, .03f, 420 + i * 130, 1, 910 + i * 210, .7f, 1730, .4f); g.Growl(.04f, .55f, .9f, 40, 118, 600, 1500); g.Noise(.02f, .5f, .7f, .16f, 500, 2400, .5f, 2, .08f); g.Drive(1.5f); });

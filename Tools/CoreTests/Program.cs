@@ -116,7 +116,7 @@ static partial class Program
         g = Room(new V2(40, 20.2f), new V2(50, 20.2f)); f = Foe(g); Hold(g, Btn.Skill2, 0, 40);
         Check(g.players[f].silence > 4 && g.players[f].hp == 100, $"doom silences for {g.players[f].silence:0.0} s more and does not hurt");
         n = Hold(g, Btn.Skill1, 3.1416f, 20, f) + Hold(g, Btn.Skill2, 3.1416f, 20, f) + Hold(g, Btn.Skill3, 3.1416f, 20, f); Check(n == 0, "a silenced hero cannot use any skill");
-        int shots = g.rockets.Count; Hold(g, Btn.Fire, 1.5f, 3, f); Check(g.rockets.Count > shots, "a silenced hero can still shoot");
+        int shots = g.rockets.Count + g.tridents.Count; Hold(g, Btn.Fire, 1.5f, 3, f); Check(g.rockets.Count + g.tridents.Count > shots, "a silenced hero can still shoot");
         for (int i = 0; i < 300; i++) g.Step(); Check(g.players[f].silence == 0 && Hold(g, Btn.Skill1, 1.5f, 20, f) == 1, "skills come back afterwards");
 
         g = Room(new V2(40, 20.2f), new V2(42.5f, 20.2f)); f = Foe(g); int a0 = 0, a1 = 0; foreach (var d in g.terrain.dens) if (d >= 128) a0++;
@@ -133,7 +133,7 @@ static partial class Program
             hit(r, e); return r.players[0].hp < 100 ? "hurt" : r.players[0].silence > 0 ? "silenced" : r.players[0].vel.x != 0 || r.players[0].stun > 0 ? "pushed" : "nothing";
         }
         void Bolt(World r, int e, byte weapon) { r.rockets.Add(new Rocket { id = 999, owner = (sbyte)e, weapon = weapon, life = 1, pos = r.players[0].Center + new V2(0.9f, 0), vel = new V2(-30, 0) }); r.Step(); r.Step(); }
-        var ways = new (string name, Action<World, int> hit)[] { ("rocket", (r, e) => Bolt(r, e, 0)), ("doom", (r, e) => Bolt(r, e, Weapons.Doom)), ("bomb", (r, e) => r.Explode(r.players[0].Center, 2.8f, 38, 20, -1, Cause.Bomb)), ("fire", (r, e) => r.Damage(0, e, 4, default, Cause.Fire, false)), ("rubble", (r, e) => r.Damage(0, e, 30, new V2(7, 3), Cause.Rubble)), ("slam", (r, e) => r.Damage(0, e, 55, new V2(9, 9), Cause.Slam)) };
+        var ways = new (string name, Action<World, int> hit)[] { ("doom", (r, e) => Bolt(r, e, Weapons.Doom)), ("bomb", (r, e) => r.Explode(r.players[0].Center, 2.8f, 38, 20, -1, Cause.Bomb)), ("fire", (r, e) => r.Damage(0, e, 4, default, Cause.Fire, false)), ("rubble", (r, e) => r.Damage(0, e, 30, new V2(7, 3), Cause.Rubble)), ("slam", (r, e) => r.Damage(0, e, 55, new V2(9, 9), Cause.Slam)) };
         foreach (var (name, hit) in ways) { string rise = Attack(1, hit), fall = Attack(2, hit), want = Tune.SlamSafe >= 2 ? "nothing" : name == "doom" ? "silenced" : "hurt"; Check(rise == (Tune.SlamSafe >= 1 ? "nothing" : want) && fall == want, $"{name}: {rise} on the way up, {fall} on the way down"); }
         // Under a low ceiling the rise lasts just as long, and he does not get stuck
         g = Room(new V2(40, 20.2f), new V2(60, 20.2f)); g.terrain.Apply(new TerrainOp(OpKind.Foam, new V2(40, 24.6f), 2f)); int rising = 0, falling = 0; g.inputs[0] = new PlayerInput { buttons = Btn.Skill3 }; for (int i = 0; i < 90; i++) { g.Step(); if (g.players[0].slam == 1) rising++; if (g.players[0].slam == 2) falling++; }

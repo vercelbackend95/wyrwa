@@ -5,8 +5,8 @@ import sys, os, bpy; sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 from m_hero import *
 from mathutils import Matrix, Euler
 PAINT.update({
-    'suit': ('2c2f36', '101216', '596069', .78, 0, .4, .45), 'rubber': ('1d1f24', '08090b', '50565e', .55, 0, .4, .6), 'orange': ('d9741a', '5e2508', 'f3c38c', .40, 0, .35, .75), 'plate': ('a9adb3', '3c4047', 'eceff2', .42, 0, .35, .7),
-    'skin': ('edb490', '8f4f3a', 'efc3a2', .55, 0, .15, .25), 'hairw': ('cfd2db', '6f7386', 'fbfcff', .50, 0, .25, .75), 'scarf': ('d4701a', '581f08', 'eba055', .92, 0, .4, .45), 'lens': ('52e6ff', '1296c8', 'd6fbff', .08, 2.75, .05, 0), 'hot': ('ff8a22', 'ff5e10', 'ffc070', .3, 3.0, .05, 0),
+    'suit': ('2c2f36', '101216', '596069', .78, 0, .4, .45), 'rubber': ('1d1f24', '08090b', '50565e', .55, 0, .4, .6), 'orange': ('d56c14', '5a2206', 'c9c3ba', .40, 0, .40, .8), 'plate': ('a9adb3', '3c4047', 'eceff2', .42, 0, .35, .7),
+    'skin': ('edb490', '8f4f3a', 'efc3a2', .55, 0, .15, .25), 'hairw': ('cfd2db', '6f7386', 'fbfcff', .50, 0, .25, .75), 'scarf': ('b4521a', '431606', 'd98a4a', .92, 0, .45, .45), 'lens': ('52e6ff', '1296c8', 'd6fbff', .08, 2.75, .05, 0), 'hot': ('ff7414', 'ff4a08', 'ffa040', .3, 2.75, .05, 0),
     'paint': ('b4b4b4', '3a3a3a', 'dcdcdc', .50, 0, .35, .6), 'gun': ('454b53', '15181c', 'aab2ba', .40, 1, .35, .9), 'silk': ('dfe6e8', '8fa0a6', 'ffffff', .45, 0, .2, .3), 'dim': ('101215', '050607', '2a2e33', .35, 0, .2, .3)})
 def close(name, k=1):
     """k = a last change of size round the joint."""
@@ -23,118 +23,279 @@ def slab(c, h, r, rot=(0, 0, 0)):                                               
     return f
 
 # ---- body
+# Version 2 (Bart: no more toy look): about five heads tall, lean, a grown man's face, hard plates with sharp edges,
+# and on the near side the arm he built himself: MPad, MArm, MFore, MRotor (turns round the forearm), MSleeve and MRod (telescope), MFist.
+import m_hero as _H
+DENSE = .58                                                                        # share of the sculpted detail that goes into the game; the portrait (HI=1) ignores it
+def solid(f, m, tris, *a, **k): return _H.solid(f, m, tris * DENSE, *a, **k)
+def S(f, m, tris, c, r, h=.005, **k):
+    """solid() with a middle and half a size instead of two corners."""
+    c = A(*c); r = A(*(r if hasattr(r, '__len__') else (r,) * 3)); return solid(f, m, tris, c - r, c + r, h, **k)
+def sides(d, y0=0): return lambda P: d - np.abs(P[:, 1] - y0)
+def hazard(fr=30, a=(1, 0, 1), dark='17181b', lim=None):
+    """Worn black stripes over whatever paint is there."""
+    v = A(*a)
+    def hook(C, M, P, N):
+        t = ss(-.12, .12, np.sin(P @ v * fr * 5)) * ss(.30, .42, fbm(P, 38, 3) + .12)
+        if lim: t = t * lim(P)
+        return mix(C, rgb(dark) * (.7 + .6 * fbm(P, 60, 2))[:, None], t[:, None] * .93), M
+    return hook
+def cable(pts, r, m='rubber', **k): return tube(pts, [r] * len(pts), m, 5, **k)
+def screw(p, n, r, m='steel'):
+    n = unit(A(*n)); return rivet(p, n, r, m, h=.7)
+
 def chest_f():
-    rib = ell((.0, 0, .235), (.132, .172, .165), cut=.03, seed=11); waist = rc((0, 0, -.02), (.0, 0, .12), .118, .118); sh = Mir(ell((-.005, .175, .325), (.080, .080, .072))); neck = rc((.0, 0, .33), (.03, 0, .44), .085, .068)
-    return U(rib, waist, sh, neck, k=.05)
+    rib = ell((-.004, 0, .245), (.118, .156, .155), cut=.03, seed=11); waist = rc((.004, 0, -.02), (.0, 0, .13), .094, .104); pec = Mir(ell((.066, .066, .285), (.056, .078, .058), rot=(0, -.2, .15))); lat = Mir(ell((-.03, .118, .235), (.070, .052, .115), rot=(.18, 0, 0))); trap = Mir(rc((-.03, .035, .405), (-.015, .150, .355), .046, .050)); sh = Mir(ell((-.008, .180, .335), (.062, .056, .060))); neck = rc((-.012, 0, .34), (.018, 0, .45), .066, .056)
+    return U(U(rib, waist, lat, trap, sh, neck, k=.05), pec, k=.02)
 def chest():
-    b = chest_f(); j = creases(b, 95, .004, -.02, .16, 3); zip_ = lambda P: j(P) + .006 * np.exp(-(P[:, 1] / .006) ** 2) * ss(.02, .06, P[:, 0]); solid(zip_, 'suit', 1500, (-.2, -.28, -.15), (.2, .28, .52), .0065)
-    st = Mir(And(Grow(b, .020), lambda P: np.abs(P[:, 1] - .098 - .10 * np.maximum(0, .22 - P[:, 2])) - .024, above(.04), lambda P: .02 - P[:, 0] - 2 * np.maximum(0, P[:, 2] - .30), k=.006)); solid(st, 'orange', 620, (-.22, -.26, -.05), (.22, .26, .45), .006, hide=[b])          # the straps of the pack
-    for s in (-1, 1): p, n = on(st, (.5, s * .108, .17), (-1, 0, 0)); solid(bx(p + n * .004, (.010, .032, .022), .006), 'gun', 90, p - .06, p + .06, .005)
-    for s in (-1, 1): p, n = on(b, (.5, s * .055, .075), (-1, 0, 0)); solid(slab(p + n * .002, (.022, .036, .040), .012), 'rubber', 120, p - .08, p + .08, .006, hide=[b])          # pockets
+    b = chest_f(); quilt = lambda P: b(P) - .0050 * np.abs(np.sin((P[:, 2] + .35 * np.abs(P[:, 1])) * 74)) * ss(.17, .13, P[:, 2]) + .006 * np.exp(-(P[:, 1] / .005) ** 2) * ss(.02, .06, P[:, 0])
+    solid(quilt, 'suit', 2000, (-.2, -.28, -.13), (.2, .28, .52), .0055)
+    # breastplate: two hard halves with a gap, a step and a raised edge
+    front = pl((-1, 0, 0), -.012); pl_ = lambda P: np.abs(P[:, 1]); shape = lambda P: np.maximum.reduce([.012 - pl_(P), P[:, 2] - .345 + .30 * np.maximum(0, pl_(P) - .06), .150 + .42 * np.maximum(0, .085 - pl_(P)) - P[:, 2], pl_(P) - .150 - .10 * (P[:, 2] - .15)])
+    bp = And(Grow(b, .024), front, shape, k=.007); bp = Line(bp, lambda P: P[:, 2] - .235 - .55 * np.maximum(0, pl_(P) - .055), .0035, .006)
+    solid(bp, 'gun', 1500, (-.05, -.24, .08), (.22, .24, .40), .0045, hide=[Grow(b, .002)])
+    trim = And(Grow(b, .032), front, lambda P: np.maximum.reduce([.026 - pl_(P), pl_(P) - .105, np.abs(P[:, 2] - .303 - .05 * pl_(P)) - .014]), k=.004); solid(trim, 'orange', 360, (.0, -.16, .24), (.22, .16, .36), .0042, hide=[Grow(b, .018)])
+    for s in (-1, 1):
+        for y, z in ((.040, .182), (.120, .205), (.128, .312)): p, n = on(bp, (.5, s * y, z), (-1, 0, 0)); screw(p - n * .002, n, .0075)
+    # low ribs of armour over the belly
+    for i, z in enumerate((.112, .072, .034)): solid(And(Grow(b, .017), front, lambda P, z=z: np.abs(P[:, 2] - z - .10 * pl_(P)) - .015, lambda P, i=i: pl_(P) - .070 + .007 * i, k=.005), 'gun', 260, (.0, -.13, z - .05), (.2, .13, z + .06), .0045, hide=[b])
+    col = Cut(cy((.006, 0, .392), .084, .034, .010, (0, .22, 0), r2=.074), cy((.006, 0, .40), .064, .08, .002, (0, .22, 0))); solid(col, 'rubber', 420, (-.12, -.13, .32), (.13, .13, .47), .005)
+    # shoulder strap on the far side; on the near side the socket of the arm with its bolts
+    st = And(Grow(b, .017), lambda P: np.abs(P[:, 1] - .098) - .020, above(.10), k=.005); solid(st, 'leatherd', 460, (-.2, .05, .06), (.2, .16, .46), .005, hide=[b])
+    so = Cut(cy((-.006, -.186, .335), .088, .030, .012, X90), cy((-.006, -.225, .335), .058, .03, .003, X90)); solid(so, 'gun', 520, (-.12, -.25, .23), (.11, -.12, .45), .005, hide=[Grow(b, -.01)])
+    for i in range(8): a = i * math.tau / 8 + .2; rivet((-.006 + math.cos(a) * .074, -.215, .335 + math.sin(a) * .074), (0, -1, 0), .0085, 'steel')
+    br = U(rc((.02, -.12, .39), (-.05, -.09, .10), .013, .011), rc((-.03, -.165, .275), (-.055, -.10, .10), .011, .010)); solid(And(br, Neg(Grow(b, -.02))), 'steel', 200, (-.12, -.22, .06), (.08, -.05, .44), .0045)
+    # bandolier with charges: what he is there for
+    n = unit(A(.05, .62, .78)); c0 = A(0, 0, .205); bd = And(Grow(b, .034), lambda P: np.abs((P - c0) @ n) - .017, k=.004); solid(bd, 'leatherd', 760, (-.22, -.26, -.02), (.24, .26, .44), .005, hide=[Grow(b, .010)])
+    for i, y in enumerate((-.098, -.050, -.002, .046, .094)):
+        z = c0[2] - y * n[1] / n[2]; p, m = on(bd, (.5, y, z), (-1, 0, 0)); u = unit(n - m * (n @ m)); q = p + m * .014; ax = (0, math.acos(float(np.clip(u[2], -1, 1))), math.atan2(float(u[1]), float(u[0])))
+        solid(cy(tuple(q), .0175, .034, .003, ax), 'gun', 150, q - .055, q + .055, .0042); [solid(cy(tuple(q + u * w), .0198, .0055, .0015, ax), 'brass', 60, q + u * w - .035, q + u * w + .035, .004) for w in (-.016, .016)]; solid(cy(tuple(q + u * .037), .0105, .006, .003, ax), 'hot', 40, q + u * .037 - .02, q + u * .037 + .02, .004, line=0)
     return close('SChest')
 def scarf():
-    b = chest_f(); fold = lambda P: .0045 * np.sin((P[:, 2] * 1.1 + .35 * np.abs(P[:, 1]) - .25 * P[:, 0]) * 105 + 5 * vn(P, 8, 4)); hem = lambda P: np.where(P[:, 0] > .0, .145 + 1.12 * np.abs(P[:, 1]) + .8 * np.maximum(0, .10 - P[:, 0]), .345) + .012 * (fbm(P, 22, 6) - .5) - P[:, 2]
-    roll = lambda P: tor((.018, 0, .405), .118, .056, (0, .16, 0), sq=(1.08, 1.12, 1.12))(P) - .0075 * np.sin(np.arctan2(P[:, 1], P[:, 0] - .02) * 2 + P[:, 2] * 62 + 3 * vn(P, 8, 2)); drape = lambda P: smax(b(P) - .034 - fold(P), hem(P), .008); f = U(roll, And(drape, below(.44)), k=.022)
-    solid(Cut(f, rc((.02, 0, .36), (.04, 0, .56), .078, .092), k=.012), 'scarf', 1700, (-.24, -.30, .08), (.28, .30, .54), .006, hide=[Grow(b, .004)]); knot = ell((-.125, -.085, .385), (.045, .050, .042), cut=.08, seed=4); solid(knot, 'scarf', 160, (-.2, -.16, .3), (-.05, .0, .46), .006)
-    return close('SScarf')
-def scarft():                                                                    # the loose end, flutters behind him
-    return rag('SScarfT', .30, .10, .135, 6, lambda u, v: .012 * np.sin(u * math.pi), .14, .012, 8, 8)
+    """Wound twice round the neck, frayed, with one end tucked in at the front."""
+    b = chest_f(); an = lambda P: np.arctan2(P[:, 1], P[:, 0] + .01); wr = lambda P: .0055 * np.sin(an(P) * 1.0 + P[:, 2] * 150 + 4 * vn(P, 11, 2)) + .0035 * np.sin(an(P) * 3 + P[:, 2] * 210 + 5 * vn(P, 14, 5))
+    r1 = tor((.010, 0, .400), .092, .036, (0, .20, 0), sq=(1.06, 1.16, 1.0)); r2 = tor((.016, .004, .362), .112, .034, (.10, .34, 0), sq=(1.02, 1.16, .95)); roll = lambda P: smin(r1(P), r2(P), .006) - wr(P)
+    hem = lambda P: .205 + .9 * np.abs(P[:, 1] + .020) + .022 * (fbm(P, 26, 6) - .5) + .010 * np.sin(P[:, 1] * 240) - P[:, 2]; fr = And(lambda P: b(P) - .040 - .0055 * np.sin((P[:, 2] + .5 * np.abs(P[:, 1] + .02)) * 120 + 5 * vn(P, 9, 4)), hem, above(-.38) if False else below(.36), pl((-1, 0, 0), -.03), k=.007)
+    dirt = lambda C, M, P, N: (mix(C, rgb('4a2410'), (ss(.05, .0, -hem(P)) * .55 * (fbm(P, 20, 8) > .42) + ss(.55, .72, fbm(P, 9, 12)) * .35)[:, None]), M)
+    f = U(roll, fr, k=.016); solid(Cut(f, rc((-.01, 0, .30), (.02, 0, .56), .070, .078), k=.010), 'scarf', 2600, (-.20, -.24, .15), (.24, .24, .50), .0048, hide=[Grow(b, .004)], hook=dirt)
+    solid(lambda P: ell((-.108, -.055, .385), (.036, .042, .036), cut=.08, seed=4)(P) - wr(P) * .6, 'scarf', 260, (-.17, -.12, .31), (-.04, .02, .45), .005); return close('SScarf')
+def scarft(): return rag('SScarfT', .46, .12, .19, 6, lambda u, v: .012 * np.sin(u * math.pi), .30, .016, 10, 13)
 def pelvis():
-    b = U(ell((0, 0, .0), (.125, .150, .095), cut=.04, seed=21), Mir(ell((-.005, .078, -.055), (.100, .080, .085))), rc((0, 0, 0), (0, 0, .07), .118, .116), k=.04); solid(creases(b, 80, .004, -.12, .03, 5), 'suit', 520, (-.2, -.23, -.17), (.2, .23, .13), .007)
-    be = And(Grow(b, .022), lambda P: np.abs(P[:, 2] - .052) - .026, k=.006); solid(be, 'rubber', 340, (-.2, -.22, -.02), (.22, .22, .13), .006, hide=[b]); p, n = on(be, (.4, 0, .052), (-1, 0, 0)); solid(Cut(slab(p + A(.004, 0, 0), (.014, .052, .040), .010), slab(p + A(.020, 0, 0), (.012, .030, .020), .006)), 'plate', 200, p - .08, p + .08, .005)
-    for s in (-1, 1):
-        solid(slab((.045, s * .165, .015), (.048, .026, .052), .012, (0, 0, s * .15)), 'paint', 200, (-.03, s * .165 - .06, -.06), (.12, s * .165 + .06, .09), .006, team=True); solid(slab((.045, s * .172, .046), (.052, .028, .018), .008, (0, 0, s * .15)), 'rubber', 90, (-.03, s * .17 - .06, .0), (.12, s * .17 + .06, .09), .006)
-        solid(slab((-.075, s * .150, .010), (.040, .030, .050), .012, (0, 0, -s * .5)), 'rubber', 150, (-.16, s * .15 - .08, -.06), (.0, s * .15 + .08, .09), .006)
+    b = U(ell((0, 0, .0), (.098, .122, .080), cut=.04, seed=21), Mir(ell((-.012, .062, -.050), (.082, .064, .072))), rc((0, 0, 0), (0, 0, .07), .094, .094), k=.04); solid(creases(b, 90, .0035, -.12, .03, 5), 'suit', 620, (-.17, -.2, -.17), (.17, .2, .13), .006)
+    be = And(Grow(b, .018), lambda P: np.abs(P[:, 2] - .050 + .10 * P[:, 1]) - .022, k=.005); solid(be, 'leatherd', 460, (-.17, -.2, -.02), (.18, .2, .12), .005, hide=[b])
+    p, n = on(be, (.4, 0, .050), (-1, 0, 0)); S(Cut(bx(p + A(.004, 0, 0), (.012, .040, .030), .009), bx(p + A(.012, 0, 0), (.010, .024, .015), .004)), 'steel', 260, p, .07, .0042); S(bx(p + A(.006, .006, 0), (.007, .030, .005), .002), 'orange', 60, p, .05, .004)
+    # hip plates, pouches, two grenades on the near side
+    hp = And(Grow(b, .024), lambda P: .058 - np.abs(P[:, 1]) - .25 * (P[:, 2] + .06), lambda P: P[:, 2] - .022, lambda P: -.105 + .55 * np.maximum(0, np.abs(P[:, 0]) - .02) - P[:, 2], k=.006); solid(hp, 'orange', 560, (-.16, -.19, -.13), (.16, .19, .06), .0048, hide=[Grow(b, .002)])
+    for s, x in ((1, .055), (1, -.05), (-1, -.075)): q = A(x, s * .142, .018); S(bx(q, (.030, .022, .040), .008, (0, 0, -s * x * 5)), 'leather', 200, q, (.06, .05, .07), .0045); S(bx(q + A(0, s * .003, .024), (.033, .024, .014), .006, (0, 0, -s * x * 5)), 'leatherd', 110, q + A(0, 0, .024), (.06, .05, .035), .0045); rivet(q + A(0, s * .026, .018), (0, s, 0), .006, 'brass')
+    for x in (.062, .012):
+        q = A(x, -.148 + .15 * max(0, x - .04), .000); S(ell(tuple(q), (.026, .026, .034), cut=.10, seed=9, k=.004), 'gun', 170, q, .05, .0042); S(cy(tuple(q + A(0, 0, .036)), .013, .010, .003), 'steel', 50, q + A(0, 0, .036), .03, .004); S(tor(tuple(q), .0265, .004), 'hot', 70, q, .04, .0036, line=0)
     return close('SPelvis')
 def pack():
-    """The workshop on his back. Origin: where it lies against the shoulder blades."""
-    body = slab((-.125, 0, .02), (.115, .185, .215), .060); solid(lambda P: body(P) + .007 * np.exp(-((P[:, 2] - .055) / .007) ** 2), 'suit', 900, (-.30, -.24, -.25), (.03, .24, .29), .008)
-    cage = And(Grow(body, .014), Neg(Grow(body, -.03)), lambda P: smin(smin(np.abs(np.abs(P[:, 1]) - .125) - .024, np.abs(P[:, 2] - .165) - .022, 0), np.abs(P[:, 2] + .125) - .022, 0), k=.005); solid(cage, 'orange', 1300, (-.32, -.24, -.27), (.03, .24, .30), .0065, hide=[body])
-    solid(slab((-.235, 0, .015), (.030, .098, .100), .020), 'gun', 420, (-.29, -.13, -.11), (-.18, .13, .14), .006); solid(slab((-.262, 0, .045), (.010, .070, .040), .010), 'lens', 90, (-.29, -.09, -.01), (-.23, .09, .10), .006, line=0, hook=lambda C, M, P, N: (mix(rgb('0a3a52'), rgb('5cecff'), (ss(.012, .004, np.abs(((P[:, 1] * .5 + P[:, 2]) * 28) % 1 - .5) * .036) * .75 + .12)[:, None]), M * 0 + A(.15, 2.5)))
-    for y in (-.055, 0, .055): solid(cy((-.264, y, -.048), .014, .010, .003, X), 'hot' if y else 'lens', 40, (-.29, y - .03, -.08), (-.24, y + .03, -.02), .005, line=0)
-    for s in (-1, 1):                                                            # side pods with the team's plates, a gas bottle under the far one
-        solid(slab((-.115, s * .200, -.045), (.075, .042, .105), .024), 'rubber', 300, (-.21, s * .2 - .06, -.17), (-.02, s * .2 + .06, .08), .007, hide=[body]); solid(slab((-.115, s * .236, -.045), (.056, .014, .080), .010), 'paint', 150, (-.19, s * .236 - .03, -.14), (-.04, s * .236 + .03, .05), .006, team=True)
-        solid(cy((-.115, s * .185, .130), .044, .075, .012, (.0, 0, 0)), 'plate', 200, (-.18, s * .185 - .06, .03), (-.05, s * .185 + .06, .23), .006, hide=[body]); solid(cy((-.115, s * .185, .213), .026, .016, .006), 'gun', 60, (-.16, s * .185 - .04, .18), (-.07, s * .185 + .04, .24), .005)
-    solid(U(rc((-.10, -.065, .235), (-.10, -.050, .275), .015, .015), rc((-.10, -.050, .275), (-.10, .050, .275), .015, .015), rc((-.10, .050, .275), (-.10, .065, .235), .015, .015), k=.01), 'rubber', 160, (-.13, -.1, .2), (-.07, .1, .31), .006); solid(cy((-.150, .125, .232), .030, .022, .008), 'gun', 90, (-.2, .08, .19), (-.1, .17, .27), .005)
-    for z in (.10, .02): tube([(-.02, -.18, z), (-.03, -.235, z - .02), (-.10, -.245, z + .05 - .1 * (z < .05)), (-.15, -.19, z + .07 - .1 * (z < .05))], [.011] * 4, 'rubber', 5)
-    return close('SPack', 1.16)
-def ant():
-    for i in range(3): solid(tor((0, 0, .012 + i * .016), .016, .007), 'gun', 50, (-.04, -.04, i * .016 - .01), (.04, .04, .035 + i * .016), .0045)
-    tube([(0, 0, .0), (0, 0, .12), (0, 0, .25)], [.0095, .0080, .0060], 'gun', 5); solid(cy((0, 0, .245), .014, .012, .004), 'rubber', 40, (-.03, -.03, .22), (.03, .03, .27), .005); solid(ell((0, 0, .278), (.031, .031, .031)), 'hot', 110, (-.05, -.05, .23), (.05, .05, .33), .006, line=.6); return close('SAnt')
-
-# ---- head
-EY, EZ, EX = .090, .214, .156
-def face_f():
-    sk = ell((.02, 0, .235), (.172, .168, .180)); jaw = ell((.055, 0, .115), (.128, .118, .088)); chin = ell((.135, 0, .062), (.045, .050, .034)); cheek = Mir(ell((.115, .075, .125), (.060, .050, .050))); nose = ell((.205, 0, .150), (.030, .024, .024)); neck = rc((-.01, 0, -.05), (.0, 0, .10), .070, .075)
-    return U(U(sk, jaw, cheek, chin, k=.05), neck, k=.03), nose
-def head():
-    base, nose = face_f(); f = U(base, nose, k=.018); my = lambda P: P[:, 1]; line = lambda P: P[:, 2] - (.082 + .030 * ss(.0, -.07, P[:, 1]) + .010 * ss(.0, .06, P[:, 1])); wid = lambda P: ss(-.082, -.070, P[:, 1]) * ss(.050, .040, P[:, 1]) * ss(.08, .12, P[:, 0])     # a crooked smirk, higher on the near side
-    g = lambda P: f(P) + .010 * np.exp(-(line(P) / .008) ** 2) * wid(P) - .003 * np.exp(-((line(P) + .020) / .010) ** 2) * wid(P)
-    def coat(C, M, P, N):
-        t = np.clip(np.exp(-(line(P) / .0075) ** 2) * wid(P) * 1.4, 0, 1); C = mix(C, rgb('c9745a'), (np.exp(-ln((P - A(.17, -.10, .125)) * A(1, 1, 1.3)) ** 2 / .0016) * .45 + np.exp(-ln((P - A(.17, .10, .125)) * A(1, 1, 1.3)) ** 2 / .0016) * .45 + np.exp(-ln(P - A(.23, 0, .15)) ** 2 / .0008) * .4)[:, None])
-        teeth = ss(-.074, -.064, P[:, 1]) * ss(.0, -.012, P[:, 1]) * ss(.0065, .0035, np.abs(line(P) - .001)) * ss(.08, .12, P[:, 0]); C = mix(C, rgb('3a130f'), t[:, None]); C = mix(C, rgb('f6efe4'), teeth[:, None]); smut = ss(.60, .74, fbm(P, 13, 9)) * .45 * ss(.09, .14, P[:, 2] + .3 * np.abs(P[:, 1])); return mix(C, rgb('4a3a34'), smut[:, None]), M
-    solid(g, 'skin', 1500, (-.2, -.22, -.10), (.27, .22, .45), .0050, hook=coat)
-    R0 = lambda s: (0, math.pi / 2, s * .36)
-    band_ = And(Grow(base, .016), lambda P: np.abs(P[:, 2] - EZ - .06 * np.minimum(0, P[:, 0])) - .030, pl((1, 0, 0), .12), k=.005); solid(band_, 'rubber', 420, (-.22, -.24, .12), (.27, .24, .32), .006, hide=[base])
-    mask = U(And(Grow(base, .036), lambda P: np.abs(P[:, 2] - EZ) - .070 + .35 * np.abs(P[:, 1]) * ss(.09, .16, np.abs(P[:, 1])), pl((-1, 0, 0), -.075), k=.012), *[cy((EX, s * EY, EZ), .094, .046, .012, R0(s)) for s in (-1, 1)], k=.012); holes = [cy((EX + .052 * .936, s * (EY + .052 * .352), EZ), .079, .036, .002, R0(s)) for s in (-1, 1)]; solid(Cut(mask, *holes, k=.004), 'gun', 1000, (.0, -.24, .10), (.30, .24, .34), .0055, hide=[base])
+    """The power plant on his back. Origin: where it lies against the shoulder blades."""
+    body = U(bx((-.098, 0, .00), (.078, .118, .165), .030), bx((-.090, 0, .115), (.062, .090, .080), .026), k=.01); g_ = lambda P: body(P) + .006 * np.exp(-((np.abs(P[:, 2] + .035) - .055) / .004) ** 2); solid(g_, 'gun', 1200, (-.22, -.16, -.2), (.01, .16, .23), .0055)
+    sh = And(Grow(body, .013), lambda P: np.maximum.reduce([np.abs(P[:, 2] - .085) - .055, .030 - np.abs(P[:, 1]), P[:, 0] + .055]), k=.006); solid(sh, 'orange', 900, (-.24, -.17, .0), (.0, .17, .18), .005, hide=[body])
+    # two pressure bottles, a finned heat sink between them, lamps
     for s in (-1, 1):
-        d = A(math.cos(.36), s * math.sin(.36), 0); c = A(EX, s * EY, EZ); q = c + d * .044; solid(And(tor(tuple(q), .079, .0135, R0(s)), k=0), 'rubber', 260, q - .11, q + .11, .0055); e = c + d * .010; u = np.cross(A(0, 0, 1), d)
-        def eye(C, M, P, N, c=c, u=u, s=s): x, z = (P - c) @ u, P[:, 2] - EZ; r = np.sqrt(x * x + z * z); t = ss(.072, .018, r); C = mix(rgb('0b84b8'), rgb('66f0ff'), t[:, None]); hl = ss(.017, .011, np.sqrt((x + .020) ** 2 + (z - .024) ** 2)); ring_ = np.exp(-((r - .050) / .0045) ** 2) * .5; C = mix(C, rgb('0a4d70'), ring_[:, None]); C = mix(C, rgb('f4ffff'), hl[:, None]); return C, np.stack([M[:, 0] * 0 + .06, 2.35 + .75 * t + hl * .8], 1)
-        solid(And(ell(tuple(c + d * -.002), (.040, .075, .075), (0, 0, s * .36)), lambda P, d=d, c=c: -((P - c) @ d)), 'lens', 330, c - .10, c + .10, .0055, line=0, hook=eye)
-        for a in (.8, 2.35, 3.95, 5.5): w = u * math.cos(a) + A(0, 0, 1) * math.sin(a); rivet(c + d * .046 + w * .079 + d * .011, d, .0075, 'steel')
-        hx, hz = -.035, .205; solid(cy((hx, s * .182, hz), .082, .034, .014, X90), 'rubber', 380, (hx - .11, s * .182 - .06, hz - .11), (hx + .11, s * .182 + .06, hz + .11), .006, hide=[base]); solid(tor((hx, s * .214, hz), .060, .0145, X90), 'orange', 330, (hx - .09, s * .214 - .03, hz - .09), (hx + .09, s * .214 + .03, hz + .09), .0055)
-        solid(cy((hx, s * .216, hz), .040, .010, .005, X90), 'gun', 110, (hx - .06, s * .216 - .03, hz - .06), (hx + .06, s * .216 + .03, hz + .06), .0055); solid(cy((hx, s * .227, hz), .017, .004, .002, X90), 'lens', 40, (hx - .04, s * .227 - .02, hz - .04), (hx + .04, s * .227 + .02, hz + .04), .005, line=0)
-    arch = And(tor((-.035, 0, .235), .200, .017, X90, sq=(.9, 1, 1)), pl((0, 0, -1), -.23)); solid(arch, 'rubber', 260, (-.09, -.24, .2), (.02, .24, .47), .006); tube([(-.02, .215, .15), (.06, .200, .075), (.15, .115, .055)], [.008, .0075, .007], 'rubber', 5); solid(ell((.160, .100, .056), (.020, .015, .014)), 'rubber', 60, (.12, .07, .03), (.2, .13, .08), .005)
-    return close('SHead', 1.14)
-def hair():
-    """Big soft-edged spikes. Each lock is a bent, flattened cone; neighbours meet in deep grooves."""
-    base = face_f()[0]; g = np.random.default_rng(5); locks = []; cap = And(Grow(base, .030), lambda P: .285 - .55 * np.maximum(0, -P[:, 0] + .02) - P[:, 2] + .04 * ss(.06, .16, P[:, 0]), k=.02)
-    def lock(a, el, L, r, bend=(0, 0, .0), root=None):
-        """a: 0 = forward, 90 = near side; el: elevation in degrees."""
-        a, el = math.radians(a), math.radians(el); d = np.array((math.cos(a) * math.cos(el), -math.sin(a) * math.cos(el), math.sin(el))); o = np.array((-.005, 0, .285)) + d * (.085, .085, .095) if root is None else np.array(root); p = [o + d * L * t + np.array(bend) * L * t * t for t in np.linspace(0, 1, 6)]; rr = [r * k for k in (.95, 1.0, .86, .62, .33, .035)]
-        locks.append(U(*[rc(tuple(p[i]), tuple(p[i + 1]), rr[i], rr[i + 1]) for i in range(5)], k=.02))
-    for t in ((12, 34, .24, .090, (.22, -.12, -.42)), (48, 30, .25, .078, (.25, -.05, -.25)), (-38, 34, .25, .078, (.25, .05, -.25)), (25, 66, .25, .098, (.30, -.05, .0)), (100, 24, .22, .080, (-.15, -.1, -.15)), (-98, 24, .22, .080, (-.15, .1, -.15)), (85, 50, .25, .096, (-.12, -.16, .06)), (-82, 50, .25, .096, (-.12, .16, .06)),
-              (150, 70, .27, .104, (-.38, -.05, .06)), (-140, 58, .27, .098, (-.32, .08, .04)), (180, 42, .33, .102, (-.30, 0, .10)), (140, 26, .29, .092, (-.28, -.12, .04)), (-140, 26, .29, .092, (-.28, .12, .04)), (180, 8, .29, .096, (-.20, 0, .02)), (150, -8, .20, .082, (-.16, -.03, -.12)), (-150, -8, .20, .082, (-.16, .03, -.12)), (180, -26, .16, .078, (-.10, 0, -.16))): lock(*t)
-    f0 = U(cap, *locks, k=.012); groove = lambda P: .0042 * ss(.24, .33, P[:, 2]) * ss(-.24, -.10, P[:, 0]) * np.sin(np.arctan2(P[:, 1], P[:, 2] - .20 + .2 * P[:, 0]) * 34 + 6 * vn(P, 6, 8)); f = Cut(lambda P: f0(P) + groove(P), lambda P: Grow(base, .004)(P), k=0)
-    def coat(C, M, P, N): t = ss(.26, .60, P[:, 2] + .25 * np.abs(P[:, 0]))[:, None]; C = C * mix(.80, 1.10, t); return mix(C, C * rgb('c2c9ea') * 1.12, .5 * (1 - t)), M
-    solid(f, 'hairw', 3000, (-.55, -.45, .02), (.45, .45, .86), .0068, hook=coat, hide=[Grow(base, .006)]); return close('SHair', 1.14)
+        solid(rc((-.150, s * .098, -.095), (-.150, s * .098, .060), .050, .050), 'plate', 420, (-.22, s * .098 - .07, -.17), (-.08, s * .098 + .07, .13), .0055)
+        for z in (-.075, .035): solid(And(tor((-.150, s * .098, z), .050, .0085), k=0), 'rubber', 150, (-.22, s * .098 - .07, z - .02), (-.08, s * .098 + .07, z + .02), .0045)
+        S(cy((-.150, s * .098, .118), .019, .016, .005), 'brass', 80, (-.150, s * .098, .118), .03, .0045); S(And(Grow(rc((-.150, s * .098, -.095), (-.150, s * .098, .060), .050, .050), .005), lambda P: np.abs(P[:, 2] + .020) - .034, lambda P: P[:, 0] + .150, k=.003), 'paint', 200, (-.150, s * .098, -.02), .07, .0045, team=True)
+    fins = And(bx((-.176, 0, -.03), (.030, .040, .088), .004), lambda P: .0042 - np.abs((P[:, 2] * 55 % 1) - .5) / 55 * 1.0 - .0018); solid(fins, 'steel', 700, (-.22, -.06, -.13), (-.14, .06, .07), .0040); solid(bx((-.165, 0, -.03), (.026, .034, .084), .003), 'hot', 60, (-.2, -.05, -.13), (-.13, .05, .07), .006, line=0, hook=lambda C, M, P, N: (C, np.stack([M[:, 0], M[:, 1] * 0 + 2.7], 1)))
+    # rocket rack: three charges look over the shoulder
+    for i, y in enumerate((-.062, .0, .062)):
+        c = A(-.085, y, .235); S(cy(tuple(c - A(0, 0, .035)), .030, .040, .005), 'gun', 200, c - A(0, 0, .035), .06, .0048); S(cy(tuple(c + A(0, 0, .018)), .0225, .040, .004), 'orange', 190, c + A(0, 0, .018), .06, .0046, hook=hazard(46, (.5, .5, 1), lim=lambda P: (P[:, 2] < .262) * 1.)); S(ell(tuple(c + A(0, 0, .060)), (.0225, .0225, .040)), 'plate', 150, c + A(0, 0, .070), .05, .0046); S(cy(tuple(c + A(0, 0, .098)), .006, .010, .002), 'hot', 30, c + A(0, 0, .098), .02, .004, line=0)
+    # hoses to the arm
+    for k, z in enumerate((.055, .010)): cable([(-.05, -.105, z), (-.055, -.150 - .012 * k, z + .025), (-.035, -.185, z + .075), (-.005, -.180, z + .115 + .01 * k)], .0125)
+    for z in (.055, .010): S(cy((-.05, -.120, z), .020, .012, .004, X90), 'brass', 80, (-.05, -.120, z), .035, .0045)
+    S(cy((-.150, .040, .190), .016, .018, .005), 'gun', 70, (-.150, .040, .19), .035, .0045); return close('SPack')
+def ant():
+    for i in range(3): solid(tor((0, 0, .010 + i * .012), .011, .005), 'steel', 50, (-.03, -.03, i * .012 - .01), (.03, .03, .03 + i * .012), .0038)
+    tube([(0, 0, .0), (0, 0, .13), (0, 0, .28)], [.0070, .0052, .0036], 'gun', 5); solid(bx((0, 0, .272), (.007, .007, .014), .003), 'gun', 40, (-.02, -.02, .25), (.02, .02, .295), .004); solid(ell((0, 0, .296), (.012, .012, .015)), 'hot', 70, (-.03, -.03, .27), (.03, .03, .325), .004, line=.4); return close('SAnt')
 
-# ---- arms
+# ---- head: a man of forty who has stood too close to his own work
+EY, EZ, EX = .050, .222, .104
+def face_f():
+    sk = ell((-.012, 0, .262), (.128, .106, .124)); mid = ell((.050, 0, .185), (.082, .078, .092)); jaw = Mir(U(rc((-.018, .074, .150), (.020, .066, .086), .026, .024), rc((.020, .066, .086), (.098, .020, .050), .024, .022))); fl = ell((.030, 0, .095), (.088, .062, .050)); chin = Mir(ell((.112, .011, .052), (.022, .019, .022)))
+    cheek = Mir(ell((.078, .062, .176), (.036, .026, .020), rot=(.2, .25, -.5))); brow = Mir(rc((.112, .012, .262), (.080, .078, .268), .020, .018)); mz = ell((.088, 0, .118), (.050, .042, .042)); nk = U(rc((-.040, 0, -.07), (-.022, 0, .13), .054, .056), Mir(rc((.020, .016, -.055), (-.035, .066, .135), .015, .018)), k=.02)
+    base = U(U(sk, mid, jaw, fl, k=.035), cheek, brow, mz, chin, k=.022); base = Cut(base, Mir(ell((.110, .078, .120), (.050, .026, .036), rot=(0, 0, -.5))), k=.035); base = U(base, nk, k=.025)
+    nose = U(rc((.112, 0, .238), (.158, 0, .168), .0125, .0165), ell((.160, 0, .163), (.0195, .0165, .0150)), Mir(ell((.142, .0155, .157), (.0155, .0095, .0105))), k=.012); nose = Cut(nose, Mir(ell((.151, .0085, .1475), (.0080, .0050, .0060))), k=.004)
+    return base, nose
+def mouth_l(P): y = P[:, 1]; return P[:, 2] - (.1085 + 3.6 * np.maximum(0, np.abs(y + .004) - .010) ** 1.75 * np.where(y < -.004, 1.35, .75))        # a grin, higher on the near side
+def head():
+    base, nose = face_f(); f0 = U(base, nose, k=.012); wid = lambda P: ss(-.050, -.044, P[:, 1]) * ss(.040, .034, P[:, 1]) * ss(.05, .08, P[:, 0]); op = lambda P: .0105 * np.sqrt(np.clip(1 - ((P[:, 1] + .005) / .045) ** 2, 0, 1))
+    lips = lambda P: .0045 * np.exp(-((np.abs(mouth_l(P)) - op(P) - .004) / .0048) ** 2) * wid(P); gap = lambda P: np.maximum(np.abs(mouth_l(P)) - op(P), .06 - P[:, 0]); fold = lambda P: .0042 * np.exp(-((np.abs(P[:, 1] + .003) - .040 - .22 * (.150 - P[:, 2])) / .0040) ** 2) * ss(.095, .115, P[:, 2]) * ss(.165, .145, P[:, 2]) * ss(.05, .08, P[:, 0])
+    skin_ = lambda P: f0(P) - lips(P) + fold(P) + .0022 * np.exp(-((P[:, 2] - .072 - 5 * P[:, 1] ** 2) / .005) ** 2) * ss(.08, .11, P[:, 0]); inner = Grow(f0, -.016); g = And(skin_, Neg(And(gap, Neg(inner))), k=.0025)
+    def coat(C, M, P, N):
+        n = fbm(P, 60, 4); C = mix(C, rgb('b5604a'), (.38 * np.exp(-ln((P - A(.165, 0, .162)) * A(1, .9, 1)) ** 2 / .0005) + .26 * np.exp(-ln((np.stack([P[:, 0], np.abs(P[:, 1]), P[:, 2]], 1) - A(.09, .066, .165)) * A(1, 1, 1.4)) ** 2 / .0008))[:, None])
+        st = ss(.150, .118, P[:, 2] + .25 * (np.abs(P[:, 1]) < .02) * 0) * ss(-.03, .02, P[:, 0]) * ss(.018, .045, P[:, 2]) * (.45 + .7 * (n - .3)); st = np.maximum(st, np.exp(-((P[:, 2] - .132) / .008) ** 2) * (np.abs(P[:, 1]) < .036) * ss(.09, .11, P[:, 0]) * .5); C = mix(C, rgb('77706e'), np.clip(st, 0, .62)[:, None])
+        lp = np.exp(-((np.abs(mouth_l(P)) - op(P) - .003) / .0045) ** 2) * wid(P); C = mix(C, rgb('8f4a3c'), (lp * .65)[:, None]); ins = ss(.0015, -.002, gap(P)); C = mix(C, rgb('200a08'), ins[:, None])
+        soot = ss(.56, .70, fbm(P, 15, 9)) * .65 * ss(.045, .02, np.abs(P[:, 2] - .185 - .3 * (np.abs(P[:, 1]) - .05))) + ss(.60, .74, fbm(P, 24, 19)) * .4; C = mix(C, rgb('2c2422'), np.clip(soot, 0, .7)[:, None]); scar = np.exp(-(((P[:, 1] + .062) + .45 * (P[:, 2] - .15)) / .0030) ** 2) * ss(.110, .122, P[:, 2]) * ss(.185, .172, P[:, 2]) * (P[:, 0] > .02); return mix(C, rgb('e6b8a4'), (scar * .8)[:, None]), M
+    solid(g, 'skin', 4200, (-.16, -.14, -.11), (.20, .14, .40), .0033, hook=coat)
+    # teeth: two rows of single teeth, one of them gold
+    te = And(Grow(f0, -.0070), Neg(Grow(f0, -.018)), lambda P: np.abs(mouth_l(P)) - op(P) - .004, lambda P: .04 - P[:, 0], lambda P: np.abs(P[:, 1] + .004) - .043); cut = lambda P: te(P) + .0030 * np.exp(-(((P[:, 1] * 84 + .5 * (mouth_l(P) < 0)) % 1 - .5) / .13) ** 2) + .0035 * np.exp(-(mouth_l(P) / .0014) ** 2)
+    solid(cut, 'tooth', 900, (.04, -.06, .085), (.17, .055, .145), .0024, line=0, hook=lambda C, M, P, N: (np.where(((P[:, 1] > .0095) & (P[:, 1] < .0185) & (mouth_l(P) > 0))[:, None], rgb('e0a040'), mix(C, rgb('ece2cc'), .75) * mix(.45, 1, ss(.0, .0025, np.minimum(np.abs(((P[:, 1] * 84 + .5 * (mouth_l(P) < 0)) % 1 - .5)) / 84, np.abs(mouth_l(P)))))[:, None]), np.stack([M[:, 0] * 0 + .25, np.where((P[:, 1] > .0095) & (P[:, 1] < .0185) & (mouth_l(P) > 0), 1., 0.)], 1).astype(F)))
+    # brows: thick, white, drawn down in the middle
+    for s in (-1, 1):
+        g_ = np.random.default_rng(7 + s)
+        for i in range(9): t = i / 8; q0 = A(.138 - .052 * t, s * (.014 + .076 * t), .272 + .016 * math.sin(t * 2.6) + (.006 if s < 0 else 0)); d = A(-.030 * t + .004, s * (.030 + .006 * t), .010 + .012 * g_.random() - .012 * t); tube([q0, q0 + d * .6 + A(.004, 0, .002), q0 + d * 1.25], [.0082, .0068, .0012], 'hairw', 4, .7, line=.3)
+    # goggles: leather mask, two machined tubes, clamps; the near one carries a second lens on a hinge
+    band_ = And(Grow(base, .009), lambda P: np.abs(P[:, 2] - EZ - .05 * np.minimum(0, P[:, 0])) - .021, pl((1, 0, 0), .10), k=.004); solid(band_, 'leatherd', 560, (-.17, -.15, .16), (.16, .15, .28), .0048, hide=[base])
+    R0 = lambda s: (0, math.pi / 2, s * .26); msk = And(Grow(base, .015), lambda P: np.abs(P[:, 2] - EZ) - .036 + .10 * np.abs(P[:, 1]), pl((-1, 0, 0), -.055), k=.008); solid(Cut(msk, *[cy((EX, s * EY, EZ), .036, .06, .002, R0(s)) for s in (-1, 1)], k=.003), 'leather', 560, (.0, -.13, .15), (.19, .13, .29), .0040, hide=[base])
+    solid(U(bx((.140, 0, EZ + .004), (.010, .016, .009), .004), rc((.142, -.014, EZ + .012), (.142, .014, EZ + .012), .005, .005)), 'steel', 110, (.11, -.04, .19), (.17, .04, .26), .0036)
+    for s in (-1, 1):
+        d = A(math.cos(.26), s * math.sin(.26), 0); c = A(EX, s * EY, EZ) + d * .012; u = np.cross(A(0, 0, 1), d); L = .034 if s < 0 else .028; R1 = .0465
+        S(Cut(cy(tuple(c), R1, L, .005, R0(s)), cy(tuple(c + d * L), .0355, .018, .001, R0(s))), 'gun', 700, c + d * .01, .075, .0034, hide=[Grow(base, -.004)]); kn = lambda P, c=c, d=d, u=u, L=L: cy(tuple(c + d * (L - .012)), .0500, .0075, .002, R0(s))(P) + .0024 * (np.sin(np.arctan2(P[:, 2] - EZ, (P - c) @ u) * 26) > 0); S(Cut(kn, cy(tuple(c + d * L), .0400, .05, .001, R0(s))), 'brass', 620, c + d * L, .070, .0030); S(cy(tuple(c + d * (-.006)), .0490, .0050, .002, R0(s)), 'orange', 200, c, .07, .0036)
+        def eye(C, M, P, N, c=c, u=u, s=s):
+            x, z = (P - c) @ u, P[:, 2] - EZ; r = np.sqrt(x * x + z * z); a = np.arctan2(z, x); t = ss(.036, .006, r); C = mix(rgb('065a86'), rgb('6cf0ff'), t[:, None]); iris = np.exp(-((r - .0205) / .0018) ** 2) + (.6 * (np.sin(a * 9) > .3) * ss(.0205, .024, r) * ss(.033, .030, r)); C = mix(C, rgb('04324c'), np.clip(iris * .75, 0, 1)[:, None]); hl = ss(.0085, .0050, np.sqrt((x + .012 * s * -1) ** 2 + (z - .014) ** 2)); C = mix(C, rgb('f6ffff'), hl[:, None]); return C, np.stack([M[:, 0] * 0 + .06, 2.30 + .9 * t + hl * .8], 1)
+        S(And(ell(tuple(c + d * (L - .030)), (.026, .0365, .0365), (0, 0, s * .26)), lambda P, d=d, c=c: -((P - c) @ d)), 'lens', 620, c + d * L, .05, .0030, line=0, hook=eye)
+        for a in (.8, 2.35, 3.95, 5.5): w = u * math.cos(a) + A(0, 0, 1) * math.sin(a); rivet(c + d * (L + .0005) + w * .0415, d, .0042, 'steel')
+    c = A(EX, -EY, EZ) + A(math.cos(.26), -math.sin(.26), 0) * .050; lp = c + A(.004, -.020, .050); S(Cut(cy(tuple(lp), .024, .006, .002, (0, 1.05, -.26)), cy(tuple(lp), .018, .02, .001, (0, 1.05, -.26))), 'brass', 200, lp, .045, .0030); S(cy(tuple(lp), .0185, .002, .0005, (0, 1.05, -.26)), 'hot', 160, lp, .035, .0030, line=0, hook=lambda C, M, P, N: (mix(rgb('ffcf70'), rgb('b23a06'), ss(.0, .019, ln(P - lp))[:, None]), np.stack([M[:, 0], 2.25 + .9 * ss(.014, .0, ln(P - lp))], 1))); tube([c + A(-.012, -.040, .012), c + A(-.006, -.046, .030), lp + A(-.004, -.020, -.004)], [.0050, .0045, .0040], 'steel', 5)
+    # headset: a cup on each ear, a band over the head, a microphone on the far cheek
+    for s in (-1, 1):
+        hx, hz = -.022, .205; S(cy((hx, s * .112, hz), .050, .018, .008, X90), 'rubber', 420, (hx, s * .112, hz), (.07, .04, .07), .0045, hide=[base]); S(cy((hx, s * .131, hz), .040, .010, .006, X90, n=8), 'gun', 260, (hx, s * .131, hz), (.06, .03, .06), .0040); S(tor((hx, s * .139, hz), .029, .0050, X90), 'orange', 200, (hx, s * .139, hz), (.045, .02, .045), .0036); S(cy((hx, s * .141, hz), .014, .004, .002, X90), 'lens', 60, (hx, s * .141, hz), .025, .0036, line=0)
+    arch = And(tor((-.024, 0, .238), .124, .0095, X90, sq=(.9, 1.12, 1)), pl((0, 0, -1), -.225)); solid(arch, 'gun', 300, (-.06, -.15, .2), (.02, .15, .40), .0042); tube([(-.012, .134, .180), (.045, .122, .115), (.112, .070, .078)], [.0050, .0045, .0040], 'gun', 5); S(ell((.118, .062, .076), (.014, .010, .009)), 'rubber', 70, (.118, .062, .076), .025, .0036)
+    return close('SHead', HK)
+HK = 1.06
+def hair():
+    """Swept up and back as if by a blast: long flat locks with combed strands, ash-grey at the root, singed at some tips."""
+    base = face_f()[0]; g = np.random.default_rng(11); locks = []; cap = And(Grow(base, .009), lambda P: .272 + .062 * ss(-.02, .06, P[:, 0]) - .012 * np.cos(P[:, 1] * 60) * ss(.0, .06, P[:, 0]) + .022 * (fbm(P, 70, 5) - .5) - .75 * np.maximum(0, -P[:, 0] - .005) - P[:, 2], k=.012)
+    def lock(a, el, L, r, bend, flat=.62):
+        a, el = math.radians(a), math.radians(el); d = np.array((math.cos(a) * math.cos(el), -math.sin(a) * math.cos(el), math.sin(el))); o = np.array((-.016, 0, .285)) + d * (.080, .072, .078); T = np.linspace(0, 1, 9); p = np.array([o + d * L * t + np.array(bend) * L * t * t for t in T], F)
+        tv = d + np.array(bend) * .7; sd = np.cross(tv, np.array((-.5, 0, .3)) + d); sd = unit(sd if np.linalg.norm(sd) > .1 else np.array((0, 1., 0))).astype(F); nn = unit(np.cross(tv, sd)).astype(F); ph, tw = g.random() * 6, g.uniform(-5, 5)
+        def f(P):
+            best = None
+            for i in range(8):
+                ba = p[i + 1] - p[i]; q = P - p[i]; h = np.clip(q @ ba / float(ba @ ba), 0, 1); w = q - h[:, None] * ba; dd = (w * w).sum(1)
+                if best is None: best, t, W = dd, h / 8, w
+                else: m = dd < best; best = np.where(m, dd, best); t = np.where(m, (i + h) / 8, t); W = np.where(m[:, None], w, W)
+            x, y = W @ sd, W @ nn; R0 = r * np.interp(t, (0, .22, .45, .70, .88, 1), (.85, 1, .92, .60, .28, .015)); l = np.sqrt(np.maximum(best + y * y * (1 / flat ** 2 - 1), 1e-12)); k = np.clip(l / np.maximum(R0, .004), 0, 1); return (l - R0 * (1 + .10 * np.sin(x / r * 9.5 + ph + tw * t) * k + .05 * np.sin(x / r * 19 + ph * 2 + tw * t) * k)) * .72
+        locks.append(f)
+    e = lambda x: x * g.random(); q = lambda a: math.sin(math.radians(a))
+    for a in np.linspace(-74, 74, 11): lock(a, 27 + e(7), .085 + e(.025), .021, (-1.05 - e(.3), -.35 * q(a), .75 + e(.3)))              # the hairline
+    for a in np.linspace(-58, 58, 7): lock(a, 50, .120 + e(.035), .030, (-.95 - e(.3), -.18 * q(a), .30 + e(.25)))                      # off the forehead, bent back
+    for a in np.linspace(-80, 80, 6): lock(a + 7, 72, .150 + e(.045), .035, (-.95, -.30 * q(a), .10 + e(.25)))
+    for a in (95, -95, 122, -122, 150, -150, 180): lock(a, 48 + e(14), .185 + e(.06), .037, (-.55, .02 * q(-a), -.05 + e(.20)))
+    for a in (98, -98, 125, -125, 152, -152, 180): lock(a, 20 + e(12), .165 + e(.06), .035, (-.52, .06 * q(a), .02 + e(.16)))
+    for a in (112, -112, 138, -138, 165, -165): lock(a, -8 - e(8), .125 + e(.04), .032, (-.40, .05 * q(a), -.10 + e(.2)))
+    for a in (125, -125, 155, -155, 180): lock(a, -34, .080 + e(.03), .028, (-.35, 0, -.35))
+    for s in (-1, 1): lock(s * 78, -4, .085, .020, (-.10, 0, -.55))                                    # sideburns
+    f0 = U(cap, *locks, k=.004); f = Cut(f0, Grow(base, .002), k=0)
+    def coat(C, M, P, N):
+        d = ln(P - A(-.02, 0, .27)); t = ss(.10, .25, d)[:, None]; u = unit(P - A(-.03, 0, .25)); st = vn(u, 34, 3) * .6 + vn(u, 71, 4) * .4; C = C * mix(.60, 1.10, t) * (.62 + .74 * st)[:, None]; C = mix(C, C * rgb('aab4dc') * 1.12, .45 * (1 - t)); burn = ss(.27, .33, d + .05 * (fbm(P, 7, 3) - .5)) * ss(.50, .62, fbm(P, 5, 21)); return mix(C, rgb('2a2322'), (burn * .85)[:, None]), M
+    solid(f, 'hairw', 10000, (-.46, -.32, .04), (.22, .32, .66), .0042, hook=coat, hide=[Grow(base, .003)]); return close('SHair', HK)
+
+# ---- the far arm: his own, in a sleeve and a glove
 def arm():
-    b = U(rc((0, 0, .0), (0, 0, -.21), .066, .056), k=0); solid(creases(b, 105, .0045, -.21, -.06, 2), 'suit', 420, (-.1, -.1, -.3), (.1, .1, .09), .006)
-    dome = ell((.0, -.012, -.005), (.108, .098, .104), cut=.03, seed=8); pad = And(Cut(dome, Grow(dome, -.020)), above(-.058, 0, -.25), pl((0, 1, 0), .045), k=.007); solid(pad, 'orange', 700, (-.13, -.14, -.12), (.13, .07, .13), .0055); rim = And(Grow(dome, .006), Neg(Grow(dome, -.024)), lambda P: np.abs(P[:, 2] + .052 - .25 * np.abs(P[:, 1])) - .010, pl((0, 1, 0), .045), k=.004); solid(rim, 'rubber', 260, (-.13, -.14, -.12), (.13, .07, .03), .0055)
-    p, n = on(dome, (.03, -.5, .02), (0, 1, 0)); solid(And(Grow(dome, .007), slab((.012, -.10, .015), (.040, .06, .034), .012), k=.003), 'plate', 170, (-.05, -.14, -.05), (.08, -.03, .07), .005, hide=[Grow(dome, -.012)]); rivets(dome, [((x, -.3, z), (0, 1, 0)) for x, z in ((-.062, .0), (.074, .0))], .009)
-    solid(And(Grow(b, .014), lambda P: np.abs(P[:, 2] + .132) - .024, k=.005), 'paint', 260, (-.1, -.1, -.17), (.1, .1, -.09), .0055, team=True, hide=[b]); return close('SArm')
+    b = U(ell((0, 0, -.02), (.056, .054, .066)), rc((0, 0, .0), (0, 0, -.225), .050, .042), ell((.010, 0, -.105), (.046, .044, .070)), k=.02); solid(creases(b, 105, .0036, -.23, -.05, 2), 'suit', 620, (-.09, -.09, -.3), (.09, .09, .07), .0048)
+    dome = ell((.0, -.008, -.006), (.082, .076, .082), cut=.05, seed=8, k=.006); pad = And(Cut(dome, Grow(dome, -.014)), above(-.040, 0, -.25), pl((0, 1, 0), .030), k=.005); pad = Line(pad, lambda P: P[:, 2] - .012 + .3 * P[:, 0], .003, .005); solid(pad, 'orange', 900, (-.1, -.11, -.1), (.1, .06, .1), .0042); solid(And(Grow(dome, .004), Neg(Grow(dome, -.017)), lambda P: np.abs(P[:, 2] + .038 - .25 * np.abs(P[:, 1])) - .008, pl((0, 1, 0), .030), k=.003), 'gun', 320, (-.1, -.11, -.1), (.1, .06, .03), .0040); rivets(dome, [((x, -.3, z), (0, 1, 0)) for x, z in ((-.045, -.005), (.045, -.012), (.0, .045))], .0065)
+    solid(And(Grow(b, .010), lambda P: np.abs(P[:, 2] + .135) - .020, k=.004), 'paint', 260, (-.08, -.08, -.17), (.08, .08, -.1), .0046, team=True, hide=[b]); return close('SArm')
 def fore():
-    sl = rc((0, 0, .0), (0, 0, -.075), .060, .064); solid(And(creases(sl, 120, .004, -.10, .04, 7), above(-.082)), 'suit', 260, (-.09, -.09, -.12), (.09, .09, .08), .006); cuffr = And(Grow(sl, .008), lambda P: np.abs(P[:, 2] + .080) - .012, k=.004); solid(cuffr, 'orange', 150, (-.09, -.09, -.11), (.09, .09, -.05), .0055, hide=[sl])
-    sk = rc((0, 0, -.06), (0, 0, -.20), .047, .044); solid(sk, 'skin', 160, (-.07, -.07, -.27), (.07, .07, .0), .006, hide=[And(sl, above(-.075))]); solid(ell((-.045, 0, .0), (.036, .042, .046), cut=.08, seed=3), 'rubber', 130, (-.1, -.06, -.06), (.0, .06, .06), .006)
-    cf = Cut(cy((0, 0, -.185), .066, .042, .010, r2=.088), cy((0, 0, -.140), .060, .03, .001, r2=.075)); solid(cf, 'paint', 420, (-.11, -.11, -.25), (.11, .11, -.12), .0055, team=True); solid(tor((0, 0, -.146), .080, .0105), 'rubber', 200, (-.11, -.11, -.17), (.11, .11, -.12), .0055); return close('SFore')
+    b = U(rc((0, 0, 0), (0, 0, -.22), .042, .031), ell((.006, 0, -.070), (.044, .043, .070)), k=.02); solid(And(creases(b, 125, .0030, -.13, .04, 7), above(-.130)), 'suit', 420, (-.07, -.07, -.16), (.07, .07, .07), .0045); solid(And(b, below(-.115)), 'skin', 200, (-.06, -.06, -.28), (.06, .06, -.09), .0045)
+    gl = And(Grow(b, .009), lambda P: np.abs(P[:, 2] + .205) - .035, k=.004); solid(gl, 'leatherd', 330, (-.07, -.07, -.26), (.07, .07, -.15), .0042, hide=[b]); solid(And(Grow(b, .014), lambda P: np.abs(P[:, 2] + .196) - .009, k=.003), 'orange', 200, (-.07, -.07, -.22), (.07, .07, -.17), .004, hide=[Grow(b, .004)])
+    pt = And(Grow(b, .013), lambda P: np.maximum.reduce([np.abs(P[:, 2] + .070) - .046, P[:, 1] + .004]), k=.004); solid(pt, 'gun', 420, (-.08, -.08, -.13), (.08, .03, .0), .0042, hide=[Grow(b, .002)]); p, n = on(pt, (.0, -.4, -.070), (0, 1, 0)); S(bx(p, (.018, .005, .028), .003), 'lens', 90, p, .045, .0036, line=0, hook=lambda C, M, P, N: (mix(rgb('0a3a52'), rgb('5cecff'), ((np.sin(P[:, 2] * 520) > 0) * .7 + .15)[:, None]), M * 0 + A(.15, 2.4))); return close('SFore')
 def hand():
-    """Glove. Same grip as the devil's hand, so both hold the bazooka alike."""
-    palm = U(ell((.066, -.006, 0), (.080, .048, .082), cut=.06, seed=41, k=.014), rc((-.045, 0, 0), (.05, 0, 0), .054, .056), k=.03); f = []
-    for i in range(4): z = .066 - i * .043; s = .028 * (1.5 - i) * .5; a, b_, c = (.115, -.018, z * .95), (.170, -.024, z + s * .4), (.203, .012, z + s * .7); f.append(U(rc(a, b_, .030, .028), rc(b_, c, .028, .025), rc(c, (.196, .052, z + s), .025, .021), k=.008))
-    f.append(U(rc((.03, .01, -.062), (.088, .036, -.100), .036, .030), rc((.088, .036, -.100), (.122, .070, -.104), .030, .025), k=.01)); g = U(palm, U(*f, k=.003), k=.016); solid(g, 'rubber', 1500, (-.12, -.1, -.16), (.26, .1, .13), .0050)
-    k_ = And(Grow(g, .010), pl((0, 1, 0), -.018), slab((.066, -.05, 0), (.044, .05, .060), .014), k=.004); solid(k_, 'orange', 300, (.0, -.1, -.08), (.13, .0, .08), .005, hide=[Grow(g, -.004)])
-    for i in range(4): z = (.066 - i * .043) * .97; solid(And(Grow(g, .008), pl((0, 1, 0), -.020), slab((.148, -.04, z), (.018, .05, .0135), .006), k=.003), 'plate', 60, (.12, -.1, z - .03), (.18, .0, z + .03), .0045, hide=[Grow(g, -.004)])
-    return close('SHand', 1.10)
+    palm = U(ell((.050, -.004, 0), (.056, .026, .046), cut=.06, seed=41, k=.008), rc((-.028, 0, 0), (.03, 0, 0), .031, .034), k=.02); f = []
+    for i in range(4): z = .039 - i * .0255; s = .012 * (1.5 - i) * .5; a, b_, c, e = (.086, -.012, z * .95), (.128, -.018, z + s * .4), (.146, .010, z + s * .7), (.128, .036, z + s); f.append(U(rc(a, b_, .0160, .0148), rc(b_, c, .0148, .0135), rc(c, e, .0135, .0110), ell(b_, (.0165, .0160, .0150)), k=.004))
+    f.append(U(rc((.018, .008, -.036), (.062, .026, -.056), .0190, .0165), rc((.062, .026, -.056), (.098, .044, -.050), .0165, .0130), k=.006)); g = U(palm, U(*f, k=.002), k=.010); tip = lambda P: P[:, 0] * 0 + np.where((P[:, 1] > .012) & (P[:, 0] > .10), 1., 0.)
+    solid(g, 'leatherd', 2600, (-.07, -.06, -.09), (.18, .07, .08), .0036, hook=lambda C, M, P, N: (mix(C, rgb('c98f70') * (.8 + .4 * fbm(P, 50, 2))[:, None], tip(P)[:, None]), M)); solid(And(Grow(g, .006), pl((0, 1, 0), -.010), bx((.050, -.03, 0), (.030, .04, .040), .008), k=.003), 'gun', 330, (.0, -.06, -.06), (.1, .0, .06), .0038, hide=[Grow(g, -.002)])
+    for i in range(4): z = (.039 - i * .0255) * .97; solid(And(Grow(g, .005), pl((0, 1, 0), -.012), bx((.108, -.03, z), (.013, .04, .0095), .003), k=.002), 'orange', 70, (.085, -.06, z - .02), (.13, .0, z + .02), .0034, hide=[Grow(g, -.002)])
+    return close('SHand', 1.04)
+
+# ---- the near arm: his machine. Everything hangs down -Z, the front is +X, the camera sees -Y
+Y90N = X90
+def gear(c, r, h, n, dep, rot=(0, 0, 0), bev=.003):
+    R = rotm(rot); C = A(*c); base = cy(c, r, h, bev, rot)
+    def f(P): q = (P - C) @ R; a = np.arctan2(q[:, 1], q[:, 0]); return base(P) + dep * ss(-.25, .25, np.sin(a * n)) * 1.
+    return f
+def mpad():
+    """Shoulder plates over the drive, origin in the shoulder joint."""
+    dome = ell((.0, -.026, .010), (.126, .108, .118), cut=.035, seed=18, k=.004); edge = lambda P: P[:, 2] + .040 + .34 * np.minimum(0, P[:, 1] + .03) * -1 * 0 + .30 * np.abs(P[:, 1] + .02) - .05 * np.abs(P[:, 0]) * 0
+    sh = And(Cut(dome, Grow(dome, -.016)), lambda P: -edge(P), pl((0, 1, 0), .035), k=.004); sh = Line(Line(sh, lambda P: edge(P) - .034, .0032, .007), lambda P: np.abs(P[:, 0]) - .052 - .12 * P[:, 2], .0028, .005 * 1.0)
+    solid(sh, 'orange', 1700, (-.16, -.16, -.13), (.16, .06, .16), .0042, hook=hazard(30, (1, 0, 1), lim=lambda P: ss(.034, .031, edge(P))))
+    solid(And(Grow(dome, .007), Neg(Grow(dome, -.020)), lambda P: np.abs(edge(P) + .001) - .0075, pl((0, 1, 0), .035), k=.003), 'steel', 700, (-.16, -.16, -.13), (.16, .06, .10), .0040)
+    low = And(Cut(Grow(dome, -.012), Grow(dome, -.026)), lambda P: edge(P) - .0, lambda P: -.040 - edge(P), pl((0, 1, 0), .02), k=.004); solid(low, 'gun', 620, (-.16, -.16, -.17), (.16, .06, .08), .0044)
+    solid(And(Grow(dome, .010), lambda P: np.abs(P[:, 0]) - .012, lambda P: .052 - edge(P), pl((0, 1, 0), .035), k=.004), 'steel', 360, (-.04, -.16, -.0), (.04, .06, .16), .0040, hide=[Grow(dome, -.004)])
+    p, n = on(dome, (.0, -.5, .045), (0, 1, 0)); S(And(Grow(dome, .006), bx((.0, -.1, .046), (.060, .09, .030), .010), k=.003), 'paint', 420, (.0, -.11, .046), (.08, .07, .05), .0040, team=True, hide=[Grow(dome, -.008)]); rivets(dome, [((x, -.3, z), (0, 1, 0)) for x, z in ((-.076, .008), (.076, .008), (-.060, .072), (.060, .072))], .009)
+    for x in (-.028, 0, .028): solid(rc((x - .045, .000, .118 - 2 * x * x), (x - .062, .004, .162), .0115, .0125), 'gun', 110, (x - .09, -.03, .08), (x - .02, .035, .19), .004); solid(cy((x - .0625, .004, .1735), .0090, .003, .001, (0, -.37, 0)), 'hot', 30, (x - .08, -.015, .16), (x - .045, .02, .19), .0035, line=0)
+    return close('MPad')
+def marm():
+    S(cy((0, -.010, 0), .066, .060, .008, X90), 'gun', 620, (0, -.01, 0), (.09, .09, .09), .0045); S(gear((0, -.074, 0), .058, .010, 14, .007, X90), 'steel', 560, (0, -.074, 0), (.08, .03, .08), .0036); S(cy((0, -.088, 0), .032, .008, .005, X90), 'orange', 160, (0, -.088, 0), .045, .004); S(cy((0, -.097, 0), .014, .004, .002, X90, n=6), 'steel', 50, (0, -.097, 0), .025, .0036)
+    # frame, two pistons with bright rods, cables
+    fr = Cut(U(bx((0, .018, -.125), (.030, .014, .115), .006), bx((0, -.040, -.125), (.026, .012, .115), .006), bx((0, -.01, -.075), (.034, .045, .014), .005), bx((0, -.01, -.175), (.034, .045, .014), .005)), *[cy((0, 0, z), .013, .09, .001, X90) for z in (-.108, -.142)]); solid(fr, 'gun', 900, (-.06, -.08, -.26), (.06, .06, .01), .0042)
+    for s in (-1, 1):
+        x = s * .050; solid(cy((x, -.012, -.092), .0225, .058, .005), 'orange', 330, (x - .04, -.05, -.17), (x + .04, .03, -.02), .0042); solid(cy((x, -.012, -.152), .0255, .009, .003), 'gun', 110, (x - .04, -.05, -.17), (x + .04, .03, -.13), .004); solid(rc((x, -.012, -.140), (x * .85, -.012, -.232), .0115, .0115), 'plate', 120, (x - .03, -.04, -.26), (x + .03, .02, -.13), .004, hook=lambda C, M, P, N: (mix(C, rgb('d8dee2'), .5), M * 0 + A(.16, 1)))
+    cable([(-.020, -.060, .01), (-.052, -.068, -.07), (-.030, -.070, -.155), (-.012, -.062, -.225)], .0095); cable([(.018, -.060, .0), (.046, -.074, -.09), (.030, -.074, -.17), (.010, -.066, -.225)], .0080, 'orange'); return close('MArm')
+def octo(z, h, r0, r1, bev=.008, k=0): return cy((0, 0, z), r0, h, bev, (0, 0, math.pi / 8), r2=r1, n=8)
+def mfore():
+    """Forearm: drive housing, plates, three exhausts at the back. Origin in the elbow."""
+    S(cy((0, -.010, 0), .055, .062, .008, X90), 'steel', 560, (0, -.01, 0), (.08, .09, .08), .0044); S(cy((0, -.078, 0), .038, .008, .005, X90), 'gun', 170, (0, -.078, 0), .055, .004); S(cy((0, -.087, 0), .020, .004, .002, X90), 'hot', 60, (0, -.087, 0), .035, .0038, line=0)
+    hs = octo(-.118, .078, .098, .066); hs = U(hs, cy((0, 0, -.045), .058, .03, .006), k=.01); solid(Line(Line(hs, lambda P: P[:, 2] + .182, .0032, .006), lambda P: P[:, 2] + .070, .0028, .005), 'gun', 1300, (-.13, -.13, -.21), (.13, .13, -.0), .0048)
+    sl = lambda P: .066 + (.098 - .066) * np.clip((-.040 - P[:, 2]) / .156, 0, 1)
+    top = And(Grow(hs, .016), lambda P: np.maximum.reduce([np.abs(P[:, 2] + .122) - .056, np.abs(P[:, 0] - .010) - .058 - .10 * (-.122 - P[:, 2]), P[:, 1] + .035]), k=.005); top = Cut(top, bx((.010, -.12, -.118), (.036, .05, .036), .004)); solid(top, 'orange', 1200, (-.1, -.14, -.2), (.12, .0, -.04), .0042, hide=[Grow(hs, -.002)], hook=hazard(30, (1, 0, 1), lim=lambda P: ss(-.148, -.153, P[:, 2])))
+    S(And(Grow(hs, .008), bx((.010, -.10, -.118), (.034, .05, .034), .003)), 'paint', 200, (.010, -.09, -.122), (.04, .06, .045), .0042, team=True, hide=[Grow(hs, -.002)])
+    ft = And(Grow(hs, .015), lambda P: np.maximum.reduce([np.abs(P[:, 2] + .118) - .050, np.abs(P[:, 1]) - .034, .02 - P[:, 0]]), k=.005); solid(ft, 'plate', 480, (.0, -.06, -.19), (.14, .06, -.05), .0044, hide=[Grow(hs, -.002)])
+    for z in (-.095, -.145): p, n = on(ft, (.4, 0, z), (-1, 0, 0)); screw(p - n * .001, n, .010)
+    for x, z in ((-.034, -.082), (.054, -.082), (-.040, -.164), (.060, -.164)): p, n = on(top, (x, -.4, z), (0, 1, 0)); screw(p - n * .001, n, .0075)
+    for i, y in enumerate((-.045, .0, .045)):                                             # exhausts
+        solid(U(rc((-.070, y, -.150), (-.112, y, -.100), .0165, .0165), rc((-.112, y, -.100), (-.125, y, -.030), .0165, .0185), k=.004), 'steel', 260, (-.16, y - .03, -.19), (-.04, y + .03, .0), .0044, hook=lambda C, M, P, N: (mix(C, rgb('7a4a9a') * .5 + rgb('c07030') * .5, (ss(-.09, -.03, P[:, 2]) * .45)[:, None]), M)); solid(cy((-.1275, y, -.0145), .0135, .003, .001, (0, -.18, 0)), 'hot', 40, (-.15, y - .02, -.03), (-.105, y + .02, .0), .0036, line=0)
+    cable([(-.02, -.066, .010), (-.056, -.088, -.045), (-.070, -.080, -.110)], .0085); return close('MFore')
+def mrotor():
+    """The ring between forearm and fist. It spins round the arm."""
+    r = Cut(cy((0, 0, -.225), .106, .028, .006), cy((0, 0, -.225), .060, .05, .001)); cuts = [bx((math.cos(a) * .106, math.sin(a) * .106, -.225), (.020, .0125, .040), .003, (0, .0, a + .5)) for a in [i * math.tau / 10 for i in range(10)]]; solid(Cut(r, *cuts, k=.002), 'steel', 1900, (-.13, -.13, -.27), (.13, .13, -.18), .0042); solid(cy((0, 0, -.225), .090, .022, .002), 'hot', 240, (-.12, -.12, -.26), (.12, .12, -.19), .006, line=0)
+    for z in (-.196, -.254): solid(tor((0, 0, z), .100, .0065), 'gun', 420, (-.12, -.12, z - .02), (.12, .12, z + .02), .0040)
+    for i in range(5): a = i * math.tau / 5 + .31; q = A(math.cos(a) * .104, math.sin(a) * .104, -.225); S(bx(tuple(q), (.008, .014, .016), .003, (0, 0, a)), 'orange', 70, q, .03, .0038)
+    return close('MRotor')
+def msleeve():
+    solid(Cut(cy((0, 0, -.330), .056, .110, .004), cy((0, 0, -.44), .047, .02, .001)), 'gun', 360, (-.08, -.08, -.46), (.08, .08, -.20), .0055)
+    for z in (-.300, -.345, -.390): solid(tor((0, 0, z), .056, .0045), 'orange', 160, (-.07, -.07, z - .015), (.07, .07, z + .015), .004)
+    return close('MSleeve')
+def mrod():
+    solid(cy((0, 0, -.330), .034, .120, .004), 'plate', 200, (-.05, -.05, -.47), (.05, .05, -.19), .0055, hook=lambda C, M, P, N: (mix(C, rgb('dfe5e8'), .55), M * 0 + A(.14, 1)))
+    for i in range(3): a = i * math.tau / 3 + .5; x, y = math.cos(a) * .043, math.sin(a) * .043; solid(rc((x, y, -.22), (x, y, -.445), .0085, .0085), 'steel', 90, (x - .02, y - .02, -.47), (x + .02, y + .02, -.19), .0042)
+    return close('MRod')
+def mfist():
+    """The fist, origin where it leaves the forearm. Knuckles point down, the back of the hand is -Y, the thumb is in front."""
+    wr = cy((0, 0, -.022), .078, .024, .006, r2=.088); solid(wr, 'gun', 460, (-.11, -.11, -.06), (.11, .11, .02), .0046); solid(tor((0, 0, -.030), .084, .0085), 'rubber', 260, (-.11, -.11, -.05), (.11, .11, -.01), .0044)
+    palm = bx((0, .004, -.118), (.106, .074, .082), .020); palm = Line(palm, lambda P: P[:, 2] + .080, .0035, .006); solid(palm, 'gun', 1100, (-.14, -.11, -.22), (.14, .11, -.02), .0050)
+    W = .0545
+    for i in range(4):                                                                # index in front, little finger behind
+        x = .0815 - i * W; k = (0, .006, .002, -.010)[i]; w = W * .47; z0 = -.196 - k
+        kn = cy((x, -.040, z0), .034, w, .006, Y90); solid(kn, 'gun', 380, (x - .04, -.085, z0 - .045), (x + .04, .005, z0 + .045), .0042); cap = And(Grow(bx((x, -.048, z0 - .014), (w * .86, .030, .026), .009), 0), Neg(cy((x, -.040, z0), .024, w * 2, .001, Y90))); solid(cap, 'steel', 330, (x - .04, -.09, z0 - .055), (x + .04, -.005, z0 + .025), .0040)
+        s1 = bx((x, .012, z0 - .016), (w, .034, .024), .007); s2 = bx((x, .066, z0 + .012), (w * .96, .024, .038), .008); s3 = bx((x, .078, z0 + .064), (w * .90, .020, .028), .007); solid(U(s1, s2, s3), 'gun', 760, (x - .04, -.03, z0 - .055), (x + .04, .11, z0 + .11), .0046); solid(cy((x, .050, z0 - .012), .0235, w * 1.01, .003, Y90), 'steel', 170, (x - .04, .015, z0 - .05), (x + .04, .085, z0 + .025), .0044)
+        S(cy((x, -.040, z0 - .0415), .0105, .0035, .001), 'hot', 60, (x, -.040, z0 - .0415), .018, .0034, line=0); S(tor((x, -.040, z0 - .040), .0135, .0036), 'steel', 90, (x, -.040, z0 - .040), .022, .0032)
+    # thumb across the front
+    solid(U(cy((.112, .020, -.085), .033, .028, .006, X90), bx((.128, .026, -.128), (.020, .025, .040), .008, (0, .10, 0)), k=.004), 'gun', 520, (.06, -.05, -.18), (.17, .08, -.04), .0046); solid(bx((.124, .036, -.184), (.021, .024, .030), .008, (.0, -.15, 0)), 'gun', 260, (.08, -.01, -.23), (.17, .08, -.14), .0044); solid(bx((.142, .024, -.126), (.012, .021, .030), .006, (0, .10, 0)), 'orange', 200, (.11, -.02, -.17), (.17, .06, -.08), .0040); solid(cy((.126, .030, -.158), .0225, .026, .004, X90), 'steel', 190, (.09, -.01, -.19), (.16, .07, -.125), .0042)
+    # back of the hand: armour, and the charge that fires the last blow
+    bk = And(bx((-.004, -.078, -.112), (.092, .020, .066), .012), lambda P: np.abs(P[:, 0] + .004) - .096 - .30 * (P[:, 2] + .112), k=.003); bk = Cut(bk, cy((-.004, -.105, -.108), .046, .03, .002, X90)); solid(bk, 'orange', 1100, (-.12, -.12, -.20), (.12, -.04, -.02), .0042, hook=hazard(30, (1, 0, 1), lim=lambda P: ss(-.150, -.156, P[:, 2])))
+    c = (-.004, -.092, -.108); solid(Cut(cy(c, .045, .014, .004, X90), cy((-.004, -.106, -.108), .034, .012, .001, X90)), 'steel', 520, (-.06, -.12, -.17), (.06, -.07, -.05), .0036)
+    def core(C, M, P, N): r = np.sqrt((P[:, 0] + .004) ** 2 + (P[:, 2] + .108) ** 2); a = np.arctan2(P[:, 2] + .108, P[:, 0] + .004); t = ss(.034, .004, r); bar = (np.abs(np.sin(a * 1.5)) < .16) & (r > .010); C = mix(mix(rgb('ff5a10'), rgb('ffe09a'), t[:, None]), rgb('2a0c04'), (bar * .85)[:, None]); return C, np.stack([M[:, 0] * 0 + .2, np.where(bar, .0, 2.6 + 1.3 * t)], 1).astype(F)
+    solid(ell((-.004, -.094, -.108), (.035, .010, .035)), 'hot', 360, (-.05, -.115, -.155), (.045, -.08, -.06), .0034, line=0, hook=core)
+    for x, z in ((-.078, -.062), (.070, -.062), (-.070, -.160), (.062, -.160)): rivet((x, -.0985, z), (0, -1, 0), .0095, 'steel')
+    solid(And(Grow(palm, .006), lambda P: np.abs(P[:, 2] + .060) - .010, k=.002), 'paint', 330, (-.13, -.1, -.08), (.13, .1, -.04), .0045, team=True, hide=[palm]); return close('MFist', FK)
+FK = 1.12
 
 # ---- legs
 def thigh():
-    b = U(ell((0, 0, -.03), (.106, .092, .100)), rc((0, 0, -.05), (.005, 0, -.25), .092, .076), k=.03); solid(creases(b, 75, .0055, -.26, -.03, 6), 'suit', 620, (-.14, -.13, -.36), (.14, .13, .1), .007)
-    solid(And(Grow(b, .013), lambda P: np.abs(P[:, 2] + .150 + .15 * P[:, 0]) - .015, k=.004), 'rubber', 200, (-.13, -.13, -.21), (.13, .13, -.1), .006, hide=[b]); solid(slab((-.005, -.098, -.140), (.040, .024, .060), .012), 'orange', 170, (-.06, -.14, -.22), (.05, -.05, -.06), .006); return close('SThigh')
+    b = U(ell((0, 0, -.03), (.082, .074, .080)), rc((0, 0, -.04), (.006, 0, -.300), .074, .054), ell((.022, 0, -.120), (.062, .060, .110)), k=.03); solid(creases(b, 70, .0040, -.30, -.03, 6), 'suit', 980, (-.12, -.11, -.38), (.12, .11, .08), .0056)
+    pt = And(Grow(b, .014), lambda P: np.maximum.reduce([np.abs(P[:, 2] + .150) - .070 + .5 * np.maximum(0, np.abs(P[:, 1]) - .03), .012 - P[:, 0]]), k=.005); pt = Line(pt, lambda P: np.abs(P[:, 2] + .150) - .040, .003, .005); solid(pt, 'paint', 700, (-.02, -.12, -.25), (.14, .12, -.05), .0046, hide=[b], team=True)
+    for z in (-.105, -.200): solid(And(Grow(b, .010), lambda P, z=z: np.abs(P[:, 2] - z + .10 * P[:, 0]) - .010, k=.003), 'leatherd', 240, (-.11, -.11, z - .04), (.11, .11, z + .04), .0046, hide=[b])
+    q = A(-.012, -.084, -.150); S(bx(tuple(q), (.032, .018, .050), .008), 'leather', 240, q, .075, .0046); S(bx(tuple(q + A(0, -.004, .034)), (.034, .019, .015), .005), 'leatherd', 110, q + A(0, 0, .034), .05, .0044); rivet(q + A(0, -.023, .028), (0, -1, 0), .007, 'brass'); return close('SThigh')
 def shin():
-    b = U(rc((0, 0, 0), (-.005, 0, -.15), .078, .080), k=0); solid(And(creases(b, 85, .0055, -.17, -.05, 4), above(-.165)), 'suit', 380, (-.12, -.12, -.24), (.12, .12, .09), .007)
-    kn = ell((.018, 0, -.012), (.098, .090, .108), cut=.07, seed=9, k=.010); pad = And(Cut(kn, Grow(kn, -.022)), pl((-1, 0, 0), -.012), k=.006); solid(pad, 'orange', 560, (-.03, -.12, -.15), (.14, .12, .12), .0055); solid(And(Grow(kn, .008), slab((.1, 0, .006), (.06, .044, .038), .014), k=.003), 'plate', 160, (.03, -.07, -.06), (.15, .07, .07), .005, hide=[Grow(kn, -.014)]); solid(And(Grow(b, .012), lambda P: np.abs(P[:, 2] + .010) - .015, k=.004), 'rubber', 120, (-.11, -.11, -.05), (.05, .11, .03), .006, hide=[b])
-    sh = cy((-.004, 0, -.205), .088, .070, .012, r2=.098); solid(Cut(sh, cy((-.004, 0, -.125), .080, .03, .001)), 'rubber', 420, (-.13, -.13, -.3), (.13, .13, -.11), .0065); solid(And(Grow(sh, .010), lambda P: np.abs(P[:, 2] + .172) - .021, k=.004), 'paint', 260, (-.13, -.13, -.21), (.13, .13, -.13), .006, team=True, hide=[sh]); solid(bx((.02, -.112, -.172), (.022, .008, .017), .004), 'gun', 40, (-.03, -.14, -.21), (.07, -.09, -.13), .005); return close('SShin')
+    b = U(rc((0, 0, 0), (-.004, 0, -.270), .056, .040), ell((-.022, 0, -.095), (.052, .050, .085)), k=.025); solid(creases(b, 85, .0035, -.17, -.04, 4), 'suit', 520, (-.10, -.09, -.34), (.09, .09, .07), .0054)
+    kn = ell((.014, 0, .004), (.074, .066, .082), cut=.10, seed=9, k=.006); pad = And(Cut(kn, Grow(kn, -.016)), pl((-1, 0, 0), -.018), k=.004); pad = Line(pad, lambda P: P[:, 2] - .030, .003, .006); solid(pad, 'orange', 820, (-.01, -.1, -.11), (.11, .1, .11), .0042); solid(And(Grow(kn, .007), bx((.09, 0, -.008), (.05, .030, .026), .008), k=.003), 'steel', 200, (.03, -.05, -.05), (.13, .05, .04), .0040, hide=[Grow(kn, -.010)])
+    # greave: a keeled plate, side rails, buckles in team colour
+    gr = And(Grow(b, .019), lambda P: np.maximum.reduce([np.abs(P[:, 2] + .165) - .085, .006 - P[:, 0] + .10 * (P[:, 2] + .165)]), k=.005); keel = lambda P: gr(P) - .010 * np.exp(-(P[:, 1] / .012) ** 2) * ss(-.09, -.12, P[:, 2]) * (P[:, 0] > 0); solid(Line(keel, lambda P: P[:, 2] + .205 - .5 * np.abs(P[:, 1]), .003, .006), 'gun', 900, (-.03, -.1, -.27), (.12, .1, -.06), .0044, hide=[b])
+    solid(And(Grow(b, .024), lambda P: np.abs(P[:, 2] + .125 + .08 * P[:, 0]) - .013, k=.004), 'paint', 330, (-.11, -.11, -.17), (.11, .11, -.08), .0046, team=True, hide=[b]); solid(And(Grow(b, .013), lambda P: np.abs(P[:, 2] + .215) - .011, k=.003), 'leatherd', 240, (-.1, -.1, -.24), (.1, .1, -.19), .0044, hide=[b])
+    q = A(.0, -.082, -.125); S(Cut(bx(tuple(q), (.016, .006, .018), .003), bx(tuple(q), (.008, .02, .010), .002)), 'steel', 110, q, .035, .0036); return close('SShin')
 def boot():
-    up = U(ell((-.015, 0, -.012), (.100, .092, .078)), ell((.105, 0, -.030), (.118, .098, .066)), k=.05); up = And(up, pl((0, 0, -1), .078), k=.012); toe = lambda P: .070 + .10 * (P[:, 2] + .03) - P[:, 0]; solid(up, 'rubber', 520, (-.15, -.13, -.11), (.25, .13, .10), .006, hide=[And(up, toe)])
-    solid(And(Grow(up, .010), toe, k=.008), 'plate', 480, (.02, -.13, -.12), (.26, .13, .08), .0055, hide=[Grow(up, -.004)]); solid(And(Grow(up, .014), lambda P: np.abs(P[:, 0] - .045 - .10 * (P[:, 2] + .03)) - .018, k=.004), 'orange', 280, (-.02, -.13, -.1), (.12, .13, .09), .0055, hide=[up])
-    out = lambda P: np.sqrt((np.maximum(np.abs(P[:, 0] - .055) - .085, 0)) ** 2 + P[:, 1] ** 2 * 1.05) - .108; tread = lambda P: smax(smax(out(P), np.abs(P[:, 2] + .083) - .021, .006), -.006 + .0 * P[:, 0] - P[:, 2] * 0 - 1 + 0 * P[:, 1], 0) + .009 * ss(-.090, -.098, P[:, 2]) * (np.sin(P[:, 0] * 120) > .2)
-    solid(tread, 'suit', 480, (-.16, -.14, -.12), (.27, .14, -.05), .006); return close('SBoot', 1.12)
+    up = U(rc((-.012, 0, .050), (-.012, 0, -.030), .054, .056), ell((.045, 0, -.036), (.090, .054, .042)), rc((.0, 0, -.045), (.112, 0, -.052), .050, .040), k=.035); up = And(up, pl((0, 0, -1), .080), k=.006); laces = lambda P: up(P) - .0032 * np.abs(np.sin((P[:, 0] - P[:, 2]) * 95)) * (np.abs(P[:, 1]) < .022) * ss(.0, .02, P[:, 0]) * ss(.095, .080, P[:, 0]); solid(laces, 'leatherd', 1000, (-.1, -.08, -.1), (.18, .08, .13), .0044)
+    toe = lambda P: .082 + .25 * (P[:, 2] + .04) - P[:, 0]; tc = And(Grow(up, .008), toe, k=.004); tc = Line(tc, lambda P: P[:, 0] - .100 - .25 * (P[:, 2] + .04), .003, .005); solid(tc, 'steel', 620, (.04, -.08, -.1), (.19, .08, .02), .0040, hide=[Grow(up, -.002)])
+    solid(And(Grow(up, .009), lambda P: np.maximum(P[:, 0] + .030, np.abs(P[:, 2] + .035) - .040), k=.004), 'gun', 330, (-.1, -.08, -.1), (-.01, .08, .02), .0042, hide=[up])
+    for x, z, a in ((.006, .012, .5), (.044, -.006, .9)): n = unit(A(math.sin(a), 0, math.cos(a))); solid(And(Grow(up, .008), lambda P, n=n, x=x, z=z: np.abs((P - A(x, 0, z)) @ np.cross(n, A(0, 1, 0)).astype(F)) - .010, k=.003), 'orange' if x < .02 else 'leather', 240, (-.09, -.09, -.08), (.13, .09, .08), .0042, hide=[up])
+    sole = lambda P: np.maximum(np.sqrt(np.maximum(np.abs(P[:, 0] - .040) - .075, 0) ** 2 + (P[:, 1] * (1.0 + .10 * (P[:, 0] < .02))) ** 2) - .062, np.abs(P[:, 2] + .083) - .020); tr = Cut(sole, *[bx((x, 0, -.103), (.0065, .1, .010), .001) for x in np.arange(-.075, .17, .030)]); solid(tr, 'rubber', 900, (-.12, -.09, -.12), (.2, .09, -.05), .0046); return close('SBoot', 1.08)
 def remote():
-    """The detonator from the picture: held in the fist, its whip pointing up and forward."""
-    b = slab((0, 0, .02), (.030, .034, .085), .012); solid(b, 'gun', 260, (-.05, -.05, -.08), (.05, .05, .12), .005); solid(And(Grow(b, .006), lambda P: np.abs(P[:, 2] - .058) - .013, k=.003), 'orange', 150, (-.05, -.05, .03), (.05, .05, .09), .005, hide=[b]); solid(slab((.006, -.036, .026), (.014, .006, .018), .004), 'lens', 50, (-.03, -.05, 0), (.03, -.02, .05), .004, line=0); solid(cy((.030, 0, .080), .013, .010, .004, X), 'hot', 60, (.0, -.03, .05), (.06, .03, .11), .0045, line=0)
-    tube([(0, 0, .10), (0, 0, .16), (0, 0, .215)], [.010, .0085, .0065], 'gun', 5); solid(ell((0, 0, .235), (.024, .024, .024)), 'hot', 90, (-.04, -.04, .2), (.04, .04, .27), .005, line=.5); return close('SRemote')
+    """The detonator, held in the far fist, its whip pointing up."""
+    b = bx((0, 0, .012), (.018, .021, .058), .006); solid(b, 'gun', 330, (-.03, -.04, -.06), (.03, .04, .08), .0036); solid(And(Grow(b, .004), lambda P: np.abs(P[:, 2] - .048) - .009, k=.002), 'orange', 160, (-.03, -.04, .03), (.03, .04, .07), .0036, hide=[b], hook=hazard(60, (1, 1, 1))); solid(bx((.004, -.022, .010), (.009, .004, .012), .002), 'lens', 50, (-.02, -.035, -.01), (.025, -.01, .03), .003, line=0); solid(cy((0, 0, .076), .0125, .009, .003), 'hot', 80, (-.02, -.02, .06), (.02, .02, .095), .0034, line=0)
+    tube([(.010, .012, .065), (.010, .012, .12), (.012, .012, .175)], [.0048, .0040, .0030], 'gun', 5); solid(ell((.012, .012, .182), (.008, .008, .009)), 'hot', 60, (-.01, -.01, .17), (.03, .03, .2), .0034, line=.4); return close('SRemote')
 
 # ---- his things
 def mine():
@@ -185,26 +346,51 @@ def strand():
     for i in range(5): a = i * math.tau / 5 + .3; tube([(.955, 0, 0), (1.0, math.cos(a) * g.uniform(.08, .14), math.sin(a) * g.uniform(.10, .17))], [.014, .005], 'silk', 4, line=.4)
     return close('SStrand')
 
-PARTS = dict(SHead=head, SHair=hair, SScarf=scarf, SChest=chest, SPelvis=pelvis, SPack=pack, SAnt=ant, SScarfT=scarft, SArm=arm, SFore=fore, SHand=hand, SThigh=thigh, SShin=shin, SBoot=boot, SRemote=remote, SMine=mine, SDrillTip=tip, SDrillBody=drillbody, SSpider=spider, SLegA=lega, SLegB=legb, SWeb=web, SStrand=strand); TWICE = ('SArm', 'SFore', 'SHand', 'SThigh', 'SShin', 'SBoot')
-L1, L2, A1, A2 = .255, .270, .215, .225                                            # thigh, shin, upper arm, forearm
+PARTS = dict(SHead=head, SHair=hair, SScarf=scarf, SChest=chest, SPelvis=pelvis, SPack=pack, SAnt=ant, SScarfT=scarft, SArm=arm, SFore=fore, SHand=hand, SThigh=thigh, SShin=shin, SBoot=boot, SRemote=remote, MPad=mpad, MArm=marm, MFore=mfore, MRotor=mrotor, MSleeve=msleeve, MRod=mrod, MFist=mfist, SMine=mine, SDrillTip=tip, SDrillBody=drillbody, SSpider=spider, SLegA=lega, SLegB=legb, SWeb=web, SStrand=strand); TWICE = ('SThigh', 'SShin', 'SBoot')
+def _full(f):
+    def g():
+        global DENSE; was, DENSE = DENSE, 1
+        try: return f()
+        finally: DENSE = was
+    return g
+def _warm(f):
+    """The sun and lamps of the game are stronger and colder than the light of the portrait. For the game mesh only: orange cloth and plates get a little
+    more colour, skin stays below the point where it burns out to yellow, bare metal becomes darker and rougher so that the arm reads as steel."""
+    def g():
+        o = f()
+        if os.environ.get('HI'): return o
+        d = o.data.attributes['Col'].data; c = np.zeros(len(d) * 4, np.float32); d.foreach_get('color', c); c = c.reshape(-1, 4); q = c[:, :3].copy(); own = c[:, 3] > .5
+        u = o.data.uv_layers['Mat'].data; m = np.zeros(len(u) * 2, np.float32); u.foreach_get('uv', m); m = m.reshape(-1, 2); glow = m[:, 1] > 1.5; iron = np.where(glow, 0, np.clip(m[:, 1], 0, 1))
+        r = q[:, 0] - q[:, 2]; w = np.clip(r * 4 - .15, 0, 1) * own * ~glow; skin = np.clip((.56 - r) / .16, 0, 1) * np.clip((q[:, 0] - .55) / .2, 0, 1); l = q.mean(1, keepdims=True)
+        k = 1 + w * (.28 * (1 - skin) + .04 * skin); e = np.where(glow, 1, (1 - .16 * w * skin - .08 * w * (1 - skin)) * (1 - .10 * (1 - w)) * (1 - .36 * iron))
+        c[:, :3] = np.clip((l + (q - l) * k[:, None]) * e[:, None], 0, 1); d.foreach_set('color', c.ravel()); m[:, 0] += .13 * iron; m[:, 0] = np.minimum(m[:, 0], 3); u.foreach_set('uv', m.ravel()); o.data.update(); return o
+    return g
+for _n in PARTS:
+    if _n[:2] in ('SH', 'SC', 'SS', 'SP', 'SA', 'SF', 'ST', 'SB', 'MP', 'MA', 'MF', 'MR', 'MS') and _n not in ('SSpider', 'SStrand'): PARTS[_n] = _warm(PARTS[_n])
+for _n in ('SMine', 'SDrillTip', 'SDrillBody', 'SSpider', 'SLegA', 'SLegB', 'SWeb', 'SStrand'): PARTS[_n] = _full(PARTS[_n])      # his things keep every triangle
+L1, L2, A1, A2 = .300, .285, .225, .220                                            # thigh, shin, upper arm, forearm
+M1, M2, WR = .235, .262, .262                                                      # his machine arm: upper arm, elbow to wrist
 def pose(parts, P=None):
-    """Places copies of the parts in a standing pose (previews and portrait). SpindleView.cs has the live version."""
-    P = dict(dict(lean=.22, head=(0, -.02, 0), near=(.26, -.36, .62), far=(.34, .26, .74), hn=(0, .15, 0), hf=(0, .1, 0), hip=.585, f0=(.19, -.19, .115), f1=(-.17, .19, .115), y0=-.25, y1=.35, twist=0, ant=.25), **(P or {})); out = []
+    """Places copies of the parts in a standing pose (previews and portrait). SpindleView.cs has the live version.
+    near: wrist of the machine arm, ext: how far the fist has shot out, far: the other hand."""
+    P = dict(dict(lean=.14, head=(0, .02, -.1), near=(.20, -.40, .62), far=(.30, .22, .86), hf=(0, -.2, 0), hip=.640, f0=(.17, -.15, .111), f1=(-.17, .15, .111), y0=-.25, y1=.35, twist=0, ant=.25, ext=0, spin=.2, pole_1=(-.8, -.55, -.1), pole1=(-.6, .5, -.45), roll=(1, 0, .6), pad=.3, tail=(-.8, -.35, -.75)), **(P or {})); out = []
     def put(n, p, z=None, x=(1, 0, 0), m=1, R=None):
-        if n not in parts: return Matrix.Translation(Vector(p)) @ (Euler(R).to_matrix().to_4x4() if R else Matrix())
         if R is None: k = -Vector(z).normalized(); f = Vector(x); f = (f - k * f.dot(k)).normalized(); s = k.cross(f); R = Matrix((f, s, k)).transposed()
         elif isinstance(R, Matrix): R = R.to_3x3()
         else: R = Euler(R).to_matrix()
-        o = bpy.data.objects.new(n + '_v', parts[n].data); sc.collection.objects.link(o); o.matrix_world = Matrix.Translation(Vector(p)) @ R.to_4x4() @ Matrix.Diagonal((1, m, 1, 1)); out.append(o); return o.matrix_world
-    h = Vector((-.02, 0, P['hip'])); put('SPelvis', h, R=(0, P['lean'] * .3, 0)); cm = Matrix.Translation(h + Vector((0, 0, .055))) @ Euler((0, P['lean'], P['twist'])).to_matrix().to_4x4(); cr = cm.to_3x3(); put('SChest', cm.translation, R=cr); put('SScarf', cm.translation, R=cr); pk = put('SPack', cm @ Vector((-.125, 0, .215)), R=cr); put('SAnt', pk @ Vector((-.174, .145, .284)), R=(0, P['ant'] * -1, 0)); put('SScarfT', cm @ Vector((-.13, -.10, .40)), (-.8, -.35, -.75))
-    hm = put('SHead', cm @ Vector((.03, 0, .400)), R=P['head']); put('SHair', hm.translation, R=P['head'])
+        W = Matrix.Translation(Vector(p)) @ R.to_4x4() @ Matrix.Diagonal((1, m, 1, 1))
+        if n in parts: o = bpy.data.objects.new(n + '_v', parts[n].data); sc.collection.objects.link(o); o.matrix_world = W; out.append(o)
+        return W
+    h = Vector((-.02, 0, P['hip'])); put('SPelvis', h, R=(0, P['lean'] * .3, P['twist'] * .4)); cm = Matrix.Translation(h + Vector((0, 0, .055))) @ Euler((0, P['lean'], P['twist'])).to_matrix().to_4x4(); cr = cm.to_3x3(); put('SChest', cm.translation, R=cr); put('SScarf', cm.translation, R=cr); pk = put('SPack', cm @ Vector((-.100, 0, .215)), R=cr); put('SAnt', pk @ Vector((-.130, .085, .180)), R=(0, P['ant'] * -1, 0)); put('SScarfT', cm @ Vector((-.10, -.06, .39)), P['tail'])
+    hm = put('SHead', cm @ Vector((.018, 0, .425)), R=P['head']); put('SHair', hm.translation, R=P['head'])
     for m, k, y in ((1, 'f0', 'y0'), (-1, 'f1', 'y1')):
-        hip = h + Vector((0, -.085 * m, -.04)); ft = Vector(P[k]); kn, an = two(hip, ft, L1, L2, (1, -.35 * m, .1)); fw = Vector((math.cos(P[y]), math.sin(P[y]), 0)); put('SThigh', hip, kn - hip, fw, m); put('SShin', kn, an - kn, fw, m); put('SBoot', ft, R=(0, 0, P[y]), m=m)
-    for m, wr, hr in ((1, P['near'], P['hn']), (-1, P['far'], P['hf'])): sh = cm @ Vector((-.005, -.205 * m, .325)); el, w = two(sh, wr, A1, A2, P.get('pole%d' % m, (-.6, -.7 * m, -.35))); put('SArm', sh, el - sh, m=m); put('SFore', el, w - el, m=m); q = put('SHand', w, R=hr, m=m); m == -1 and P.get('remote') and put('SRemote', q @ Vector((.135, -.040, .0)), R=(q.to_3x3() @ Matrix.Diagonal((1, -1, 1)) @ Euler(P['remote']).to_matrix()))
+        hip = h + Vector((0, -.066 * m, -.035)); ft = Vector(P[k]); kn, an = two(hip, ft, L1, L2, (1, -.35 * m, .1)); fw = Vector((math.cos(P[y]), math.sin(P[y]), 0)); put('SThigh', hip, kn - hip, fw, m); put('SShin', kn, an - kn, fw, m); put('SBoot', ft, R=(0, 0, P[y]), m=m)
+    sh = cm @ Vector((-.005, .185, .335)); el, w = two(sh, P['far'], A1, A2, P['pole1']); put('SArm', sh, el - sh, m=-1); put('SFore', el, w - el, m=-1); q = put('SHand', w, R=P['hf'], m=-1); put('SRemote', q @ Vector((.100, .020, .012)), R=q.to_3x3() @ Matrix.Diagonal((1, -1, 1)))
+    sh = cm @ Vector((-.006, -.262, .335)); el, w = two(sh, P['near'], M1, M2, P['pole_1']); a = put('MArm', sh, el - sh, P['roll']); put('MPad', sh, R=cr @ Euler((0, -P['pad'], 0)).to_matrix()); f = put('MFore', el, w - el, P['roll']); e = P['ext']; put('MRotor', f.translation, R=f.to_3x3() @ Euler((0, 0, P['spin'])).to_matrix()); put('MSleeve', f @ Vector((0, 0, -e * .32)), R=f); put('MRod', f @ Vector((0, 0, -e * .62)), R=f); put('MFist', f @ Vector((0, 0, -WR - e)), R=f)
     return out
 if __name__ == '__main__':
     only = os.environ.get('ONLY'); made = {n: f() for n, f in PARTS.items() if not only or n in only.split(',')}
     for i, o in enumerate(made.values()): o.location = (i * .8, 0, 0)
-    print('HERO TRIS', sum(len(o.data.polygons) * (2 if n in TWICE else 1) for n, o in made.items() if n not in ('SRemote', 'SMine', 'SDrillTip', 'SDrillBody', 'SSpider', 'SLegA', 'SLegB', 'SWeb', 'SStrand')))
+    print('HERO TRIS', sum(len(o.data.polygons) * (2 if n in TWICE else 1) for n, o in made.items() if n not in ('SMine', 'SDrillTip', 'SDrillBody', 'SSpider', 'SLegA', 'SLegB', 'SWeb', 'SStrand')))
     if os.environ.get('SAVE'): bpy.ops.wm.save_as_mainfile(filepath=os.environ['SAVE'])
     else: export()

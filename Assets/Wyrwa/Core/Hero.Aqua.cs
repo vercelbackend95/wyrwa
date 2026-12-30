@@ -5,7 +5,7 @@ using System.IO;
 namespace Wyrwa
 {
     /// <summary>
-    /// Aqua the Surfer, invented by Bartko: a nimble hero of water. A wide wave that hurts a lot, a ride on a wave from one place to another,
+    /// Aqua the Surfer, invented by Bartko: a nimble hero of water. A jet of water under high pressure from his hands, a wide wave that hurts a lot, a ride on a wave from one place to another,
     /// and his board as a shield that lets no harm through. First numbers, meant to be tuned by playing.
     /// </summary>
     public static class Aqua
@@ -17,9 +17,41 @@ namespace Wyrwa
         // The block: nothing hurts or pushes him. He walks slowly, cannot shoot, and Doom or a grab still work on him
         public const float BlockTime = 1.6f, BlockRun = 0.45f, BlockCooldown = 10f;
 
+        // The jet, his normal attack: hits at once and without a break as long as he holds the button, but not far. Full harm up to JetFull of its reach, JetWeak of it at the very end.
+        // It pushes people back a little and eats into the ground slowly. JetHold: seconds the water still comes after a hit, a little more than the time between two
+        public const float JetHold = 0.15f, JetFull = 0.6f, JetWeak = 0.6f, JetWide = 0.2f, JetPush = 6f, JetPushAir = 2.5f, JetPushMost = 9f, JetDig = 0.40f;
+        static readonly float[] reach = { 11, 12, 13, 15 };
+        /// <summary>speed is only for bots who aim ahead: the water is there at once.</summary>
+        public static readonly WeaponDef[] Jets =
+        {
+            new WeaponDef{ name="Strumień wody",             rarity=Rarity.Common,    cooldown=0.09f, speed=90, blast=0.90f, damage=3.2f, pierce=1, shots=0 },
+            new WeaponDef{ name="Rzadki strumień wody",      rarity=Rarity.Rare,      cooldown=0.09f, speed=90, blast=1.00f, damage=3.7f, pierce=1, shots=90 },
+            new WeaponDef{ name="Epicki strumień wody",      rarity=Rarity.Epic,      cooldown=0.09f, speed=90, blast=1.10f, damage=4.2f, pierce=1, shots=80 },
+            new WeaponDef{ name="Legendarny strumień wody",  rarity=Rarity.Legendary, cooldown=0.09f, speed=90, blast=1.30f, damage=5.2f, pierce=3, shots=70 },
+        };
+        public static float JetReach(int weapon) => reach[weapon > 0 && weapon < reach.Length ? weapon : 0];
+        public static float JetHarm(float damage, float at, float reach) => damage * (at <= reach * JetFull ? 1 : 1 - (1 - JetWeak) * M.Clamp((at - reach * JetFull) / (reach * (1 - JetFull)), 0, 1));
+        /// <summary>Where the water ends: at solid ground, in the last enemy it can go through, or in the air. Fills hit with those it meets, nearest first, and returns how many. The picture asks the same question.</summary>
+        public static int Jet(Terrain t, PlayerState[] all, int me, V2 from, V2 dir, float reach, int pierce, int[] hit, float[] at, out float length, out bool wall)
+        {
+            length = t.Ray(from, dir, reach, out wall); int n = 0;
+            for (int k = 0; k < all.Length; k++)
+            {
+                ref var q = ref all[k]; if (k == me || !q.used || !q.alive || q.team == all[me].team || q.Untouchable) continue;
+                // the box of his body, made wider by the water, against the line
+                float near = 0, far = length; if (!Slab(q.pos.x - from.x - Tune.HalfW - JetWide, q.pos.x - from.x + Tune.HalfW + JetWide, dir.x, ref near, ref far) || !Slab(q.pos.y - from.y - JetWide, q.pos.y - from.y + Tune.Height + JetWide, dir.y, ref near, ref far)) continue;
+                int p = n++; while (p > 0 && at[p - 1] > near) { at[p] = at[p - 1]; hit[p] = hit[p - 1]; p--; } at[p] = near; hit[p] = k;
+            }
+            if (n >= pierce) { n = pierce; length = Math.Min(length, at[n - 1] + 0.3f); wall = false; } return n;
+        }
+        static bool Slab(float lo, float hi, float d, ref float near, ref float far)
+        {
+            if (Math.Abs(d) < 1e-5f) return lo <= 0 && hi >= 0; float a = lo / d, b = hi / d; if (a > b) (a, b) = (b, a); near = Math.Max(near, a); far = Math.Min(far, b); return near <= far;
+        }
+
         public static readonly HeroDef Def = new HeroDef
         {
-            name = "Aqua", title = "Surfer z zalanego szybu", art = "aqua", rules = new AquaRules(), kills = new[] { (Cause.Wave, "fala"), (Cause.Ride, "surf") }, skills = new[]
+            name = "Aqua", title = "Surfer z zalanego szybu", art = "aqua", weapons = Jets, weaponIcon = "strumien", rules = new AquaRules(), kills = new[] { (Cause.Jet, "strumien"), (Cause.Wave, "fala"), (Cause.Ride, "surf") }, skills = new[]
             {
                 new SkillDef { kind = SkillKind.Wave, icon = "fala", cooldown = WaveCooldown, name = "Wielka fala", text = "Szeroka fala wody zmiata wszystkich na swojej drodze." },
                 new SkillDef { kind = SkillKind.Ride, icon = "surf", cooldown = RideCooldown, name = "Jazda na fali", text = "Wskakuje na deskę i pędzi po fali, raniąc wrogów po drodze." },
@@ -39,9 +71,13 @@ namespace Wyrwa
         public float ride, block; public sbyte rideDir;
         /// <summary>Host only: who has been run over in this ride, one bit each.</summary>
         public ushort swept;
+        /// <summary>Seconds for which water still comes out of his hands. Everybody sees it: the jet itself is worked out from his aim.</summary>
+        public float jet;
+        /// <summary>Host only: seconds until the jet bites into the ground again.</summary>
+        public float jetDig;
     }
     public sealed partial class World { public readonly List<Wave> waves = new List<Wave>(); internal ushort WaveId() => nextId++; }
-    public sealed partial class Bot { internal int AquaMe => me; }
+    public sealed partial class Bot { internal int AquaMe => me; internal float AquaSkill => skill; }
 
     public sealed class AquaRules : HeroRules
     {
@@ -50,7 +86,7 @@ namespace Wyrwa
         public override bool Lit(in PlayerState p, SkillKind k) => k == SkillKind.Ride ? p.ride > 0 : k == SkillKind.Block && p.block > 0;
         public override float Run(in PlayerState p) => p.block > 0 ? Aqua.BlockRun : 1;
         /// <summary>A grab ends the ride. The block holds until its time is over, or until he is dead for some other reason.</summary>
-        public override void Clear(ref PlayerState p) { p.ride = 0; if (!p.alive) p.block = 0; }
+        public override void Clear(ref PlayerState p) { p.ride = p.jet = 0; if (!p.alive) p.block = 0; }
 
         public override bool Move(Terrain t, MapData map, ref PlayerState p, in PlayerInput inp, float dt)
         {
@@ -90,9 +126,25 @@ namespace Wyrwa
             w.events.Add(new GameEvent { type = Ev.Wave, a = (sbyte)i, pos = at, value = p.facing }); return true;
         }
 
+        readonly int[] met = new int[Tune.MaxPlayers]; readonly float[] where = new float[Tune.MaxPlayers];
+        public override bool Shoot(World w, int i, in WeaponDef weapon, V2 from, V2 dir)
+        {
+            ref var p = ref w.players[i]; if (p.jet <= 0) w.events.Add(new GameEvent { type = Ev.Jet, a = (sbyte)i, pos = from, value = p.aim, kind = p.weapon }); p.jet = Aqua.JetHold;
+            float reach = Aqua.JetReach(p.weapon); int n = Aqua.Jet(w.terrain, w.players, i, from, dir, reach, weapon.pierce, met, where, out float length, out bool wall);
+            for (int m = 0; m < n; m++)
+            {
+                int k = met[m]; ref var q = ref w.players[k]; bool stands = q.block > 0 || q.slam != 0 || q.Held || (Heroes.Rules(q.hero)?.Firm(q) ?? false);
+                w.Damage(k, i, Aqua.JetHarm(weapon.damage, where[m], reach), default, Cause.Jet, false); if (stands || !q.alive) continue;
+                // pressure: steady and gentle, never a throw. In the air a little is enough
+                float push = Math.Min(q.grounded ? Aqua.JetPush : Aqua.JetPushAir, Aqua.JetPushMost - (q.vel.x * dir.x + q.vel.y * dir.y)); if (push > 0) q.vel += new V2(dir.x * push, dir.y * push * 0.5f);
+            }
+            if (wall && p.jetDig <= 0) { p.jetDig = Aqua.JetDig; w.Carve(from + dir * length, weapon.blast, i); }
+            return true;
+        }
+
         public override void Step(World w, int i, in PlayerState before, in PlayerInput inp, float dt)
         {
-            ref var p = ref w.players[i]; if (p.Held) p.block = Math.Max(0, p.block - dt);           // somebody holds him, so Move is not asked
+            ref var p = ref w.players[i]; p.jet = Math.Max(0, p.jet - dt); p.jetDig = Math.Max(0, p.jetDig - dt); if (p.block > 0) p.jet = 0; if (p.Held) p.block = Math.Max(0, p.block - dt);           // somebody holds him, so Move is not asked
             if (before.block <= 0 && p.block > 0) w.events.Add(new GameEvent { type = Ev.Block, a = (sbyte)i, pos = p.Center });
             if (before.ride <= 0 && p.ride > 0) w.events.Add(new GameEvent { type = Ev.Ride, a = (sbyte)i, pos = p.pos, value = p.rideDir });
             if (before.ride > 0 && p.ride <= 0) w.events.Add(new GameEvent { type = Ev.RideEnd, a = (sbyte)i, pos = p.pos, value = before.rideDir });
@@ -143,17 +195,18 @@ namespace Wyrwa
             // Nobody else needs more than whether, which way, and roughly how long
             if (own) { w.Write(p.ride); w.Write(p.block); w.Write(p.rideDir); }
             else { w.Write((byte)M.Clamp((int)Math.Ceiling(p.ride * 100), 0, 255)); w.Write((byte)M.Clamp((int)Math.Ceiling(p.block * 100), 0, 255)); w.Write(p.rideDir); }
+            w.Write((byte)M.Clamp((int)Math.Ceiling(p.jet * 200), 0, 255));
         }
         public override void Read(BinaryReader r, ref PlayerState p, bool own)
         {
-            if (own) { p.ride = r.ReadSingle(); p.block = r.ReadSingle(); } else { p.ride = r.ReadByte() / 100f; p.block = r.ReadByte() / 100f; } p.rideDir = (sbyte)(r.ReadSByte() < 0 ? -1 : 1);
+            if (own) { p.ride = r.ReadSingle(); p.block = r.ReadSingle(); } else { p.ride = r.ReadByte() / 100f; p.block = r.ReadByte() / 100f; } p.rideDir = (sbyte)(r.ReadSByte() < 0 ? -1 : 1); p.jet = r.ReadByte() / 200f;
         }
 
         // ---------- bots ----------
 
         public override void Think(Bot b, World w, in PlayerState p, ref BotPlan plan)
         {
-            var d = plan.foe.pos - p.pos; float side = d.x >= 0 ? 1 : -1;
+            var d = plan.foe.pos - p.pos; float side = d.x >= 0 ? 1 : -1; Spray(b, w, p, ref plan);
             // Block what he sees coming: a rocket about to land here, flames, a devil on his way down. Worse bots do it rarely
             if (Bot.Ready(p, SkillKind.Block) && plan.use > 0 && b.Chance(plan.use * 0.6f))
             {
@@ -170,6 +223,14 @@ namespace Wyrwa
                 if (!(flee || hunt || chase)) return; float way = flee ? -side : side; if (Blocked(w, p, way)) return;
                 if (b.Chance(plan.use * (flee ? 1 : 0.5f))) { plan.move = way; plan.buttons |= Bot.Key(p, SkillKind.Ride); }
             }
+        }
+        /// <summary>The jet has to be held, and it is short. Weaker bots let go again and again.</summary>
+        static void Spray(Bot b, World w, in PlayerState p, ref BotPlan plan)
+        {
+            float reach = Aqua.JetReach(p.weapon) - 0.5f; bool on = p.jet > 0 || (plan.buttons & Btn.Fire) != 0; if (!on) return; plan.buttons &= ~Btn.Fire;
+            if (plan.see) { if (plan.dist < reach && (w.time + b.AquaMe * 0.7f) % 1.5f < 0.8f + 0.7f * b.AquaSkill) plan.buttons |= Btn.Fire; return; }
+            // nobody in sight: he is digging or washing somebody's cover away. Go on until it is open
+            var c = p.Center + new V2(0, 0.1f); var dir = V2.FromAngle(plan.aim); float free = w.terrain.Ray(c, dir, 4.5f, out bool wall); if (wall && w.terrain.MatAt(c.x + dir.x * (free + 0.3f), c.y + dir.y * (free + 0.3f)) != Mat.Metal) plan.buttons |= Btn.Fire;
         }
         static bool Blocked(World w, in PlayerState p, float way) { w.terrain.Ray(p.Center + new V2(0, 0.8f), new V2(way, 0), 6, out bool hit); return hit; }
 

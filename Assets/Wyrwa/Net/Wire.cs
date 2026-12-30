@@ -106,7 +106,7 @@ namespace Wyrwa
             if (!p.used) return p;
             byte t = r.ReadByte(); p.team = (byte)(t & 1); p.hero = (byte)Math.Min(t >> 1 & 63, Heroes.All.Length - 1);
             p.pos = new V2(r.ReadSingle(), r.ReadSingle()); p.vel = new V2(r.ReadSingle(), r.ReadSingle()); p.aim = r.ReadInt16() / 10000f;
-            p.hp = r.ReadByte() / 2f; p.weapon = (byte)Math.Min(r.ReadByte(), Weapons.All.Length - 1); p.shots = r.ReadByte(); p.shield = r.ReadByte() / 40f; p.respawn = r.ReadByte() / 40f; p.kills = r.ReadInt16(); p.deaths = r.ReadInt16(); p.slam = (byte)Math.Min((int)r.ReadByte(), 2); p.fire = r.ReadByte() / 100f; p.silence = r.ReadByte() / 40f;
+            p.hp = r.ReadByte() / 2f; p.weapon = (byte)Math.Min(r.ReadByte(), Weapons.Versions - 1); p.shots = r.ReadByte(); p.shield = r.ReadByte() / 40f; p.respawn = r.ReadByte() / 40f; p.kills = r.ReadInt16(); p.deaths = r.ReadInt16(); p.slam = (byte)Math.Min((int)r.ReadByte(), 2); p.fire = r.ReadByte() / 100f; p.silence = r.ReadByte() / 40f;
             if ((f & 128) != 0) { p.grip = (byte)Math.Min((int)r.ReadByte(), Heroes.All.Length - 1); p.bind = r.ReadByte() / 40f; p.drag = r.ReadByte() / 40f; if (own) { p.bind = r.ReadSingle(); p.drag = r.ReadSingle(); p.dragSpeed = r.ReadSingle(); p.dragTo = new V2(r.ReadSingle(), r.ReadSingle()); } }
             if ((t & 128) != 0) { p.slow = r.ReadByte() / 40f; p.slowTo = r.ReadSingle(); if (own) p.slow = r.ReadSingle(); }
             Heroes.Rules(p.hero)?.Read(r, ref p, own);
@@ -151,7 +151,7 @@ namespace Wyrwa
         {
             var s = new Snapshot { tick = r.ReadUInt32(), phase = (Phase)r.ReadByte(), timer = r.ReadSingle(), s0 = r.ReadByte(), s1 = r.ReadByte(), winner = r.ReadSByte() };
             int own = r.ReadByte(), n = Math.Min((int)r.ReadByte(), Tune.MaxPlayers); for (int i = 0; i < n; i++) s.players[i] = Wire.ReadPlayer(r, i == own);
-            n = r.ReadByte(); for (int i = 0; i < n; i++) { var k = new Rocket { id = r.ReadUInt16() }; byte b = r.ReadByte(); k.owner = (sbyte)Math.Min(b & 31, Tune.MaxPlayers - 1); k.weapon = b >> 5 == 7 ? Weapons.Doom : (byte)Math.Min(b >> 5, Weapons.All.Length - 1); k.pos = new V2(r.ReadInt16() / 128f, r.ReadInt16() / 128f); k.vel = new V2(r.ReadInt16() / 128f, r.ReadInt16() / 128f); s.rockets.Add(k); }
+            n = r.ReadByte(); for (int i = 0; i < n; i++) { var k = new Rocket { id = r.ReadUInt16() }; byte b = r.ReadByte(); k.owner = (sbyte)Math.Min(b & 31, Tune.MaxPlayers - 1); k.weapon = b >> 5 == 7 ? Weapons.Doom : (byte)Math.Min(b >> 5, Weapons.Versions - 1); k.pos = new V2(r.ReadInt16() / 128f, r.ReadInt16() / 128f); k.vel = new V2(r.ReadInt16() / 128f, r.ReadInt16() / 128f); s.rockets.Add(k); }
             n = r.ReadByte(); for (int i = 0; i < n; i++) s.rubble.Add(new Rubble { id = r.ReadUInt16(), mat = r.ReadByte(), radius = r.ReadByte() / 64f, pos = new V2(r.ReadInt16() / 128f, r.ReadInt16() / 128f), vel = new V2(0, r.ReadInt16() / 128f) });
             n = r.ReadByte(); for (int i = 0; i < n; i++) { ushort id = r.ReadUInt16(); byte b = r.ReadByte(); s.crates.Add(new Crate { id = id, revealed = true, content = (CrateContent)(b & 15), rarity = (Rarity)Math.Min(b >> 4, 3), pos = new V2(r.ReadInt16() / 128f, r.ReadInt16() / 128f) }); }
             foreach (var h in HeroThings.All) h.Read(r, s);

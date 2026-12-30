@@ -89,7 +89,7 @@ static partial class Program
             var w = new World(Four(), (uint)((from + m) * 7 + 1)); int ticks = 0, still = 0, secs = 0, see = 0, any = 0, hidden = 0; var last = new V2[4]; var kinds = new int[8]; int self = 0;
             while (w.phase != Phase.Ended && ticks++ < 60 * 400)
             {
-                w.Step(); foreach (var e in w.events) if (e.type == Ev.Kill) { kinds[e.kind]++; if (e.a < 0) self++; } else if (e.type == Ev.Shot && !SeesAny(w, e.a)) hidden++;
+                w.Step(); foreach (var e in w.events) if (e.type == Ev.Kill) { kinds[e.kind]++; if (e.a < 0) self++; } else if ((e.type == Ev.Shot || e.type == Ev.TridentThrow) && !SeesAny(w, e.a)) hidden++;
                 if (w.phase != Phase.Playing || ticks % 60 != 0) continue; secs++;
                 for (int i = 0; i < 4; i++) { if (!w.players[i].alive) continue; any++; if (SeesAny(w, i)) see++; if ((w.players[i].pos - last[i]).Len < 0.7f) still++; last[i] = w.players[i].pos; }
             }

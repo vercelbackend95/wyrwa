@@ -81,21 +81,15 @@ namespace Wyrwa
         public int pierce;
     }
 
-    /// <summary>The bazooka, for every hero who has no attack of his own (HeroDef.weapons). Crates hand out rarer versions with limited shots.</summary>
+    /// <summary>Every hero has an attack of his own (HeroDef.weapons) in four versions. Crates hand out the rarer ones with limited shots.</summary>
     public static class Weapons
     {
-        /// <summary>Rocket.weapon of the doom bolt. It is not a weapon: never look it up in All.</summary>
+        /// <summary>Rocket.weapon of the doom bolt, the only thing that still flies as a Rocket. It is not a weapon: never look it up in a list.</summary>
         public const byte Doom = 100;
         /// <summary>What a hero shoots with. PlayerState.weapon is only the rarity: 0 to 3, the same places in every list.</summary>
-        public static WeaponDef Of(byte hero, int rarity) => (Heroes.All[hero].weapons ?? All)[rarity];
+        public static readonly int Versions = 4;
+        public static WeaponDef Of(byte hero, int rarity) => Heroes.All[hero].weapons[rarity];
         public static WeaponDef Of(in PlayerState p) => Of(p.hero, p.weapon);
-        public static readonly WeaponDef[] All =
-        {
-            new WeaponDef{ name="Bazooka",            rarity=Rarity.Common,    cooldown=0.72f, speed=27, gravity=10, blast=1.95f, damage=30, knock=17, shots=0 },
-            new WeaponDef{ name="Bazooka rzadka",     rarity=Rarity.Rare,      cooldown=0.62f, speed=30, gravity=9,  blast=2.5f, damage=34, knock=18, shots=10 },
-            new WeaponDef{ name="Bazooka epicka",     rarity=Rarity.Epic,      cooldown=0.55f, speed=33, gravity=8,  blast=2.9f, damage=40, knock=20, shots=8 },
-            new WeaponDef{ name="Bazooka legendarna", rarity=Rarity.Legendary, cooldown=0.80f, speed=36, gravity=6,  blast=4.0f, damage=55, knock=25, shots=5 },
-        };
     }
 
     public enum SkillKind : byte
@@ -113,7 +107,7 @@ namespace Wyrwa
         public string name, title; public SkillDef[] skills;
         /// <summary>Name of his pictures in Resources/Art/Icons: art.png for the hero choice, art_face.png for the round portrait.</summary>
         public string art;
-        /// <summary>His own normal attack: four versions, common to legendary, common without a limit of shots. Null: the bazooka. HeroRules.Shoot fires it.</summary>
+        /// <summary>His own normal attack: four versions, common to legendary, common without a limit of shots. HeroRules.Shoot fires it.</summary>
         public WeaponDef[] weapons;
         /// <summary>Picture of his own attack: UI/ikony/name.png for the hero sheet, Art/Icons/name0.png to name3.png for what he finds in crates.</summary>
         public string weaponIcon;
@@ -128,7 +122,7 @@ namespace Wyrwa
     {
         public static readonly HeroDef[] All =
         {
-            new HeroDef { name = "Diabeł", title = "Pan spod kopalni", art = "hero", kills = new[] { (Cause.Fire, "fire"), (Cause.Slam, "slam") }, skills = new[]
+            new HeroDef { name = "Diabeł", title = "Pan spod kopalni", art = "hero", weapons = DevilRules.Tridents, weaponIcon = "trident", rules = new DevilRules(), kills = new[] { (Cause.Trident, "trident"), (Cause.Fire, "fire"), (Cause.Slam, "slam") }, skills = new[]
             {
                 new SkillDef { kind = SkillKind.Fire, icon = "fire", cooldown = Tune.FireCooldown, name = "Zianie ogniem", text = "Zieje ogniem tam, gdzie celujesz." },
                 new SkillDef { kind = SkillKind.Doom, icon = "doom", cooldown = Tune.DoomCooldown, name = "Doom", text = "Trafiony wróg przez 5 sekund nie użyje umiejętności." },

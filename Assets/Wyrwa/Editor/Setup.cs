@@ -36,10 +36,12 @@ namespace Wyrwa.EditorTools
             GraphicsSettings.defaultRenderPipeline = pipe;
             for (int i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = pipe; QualitySettings.vSyncCount = 1; }
 
-            // Terrain texture array from the six Blender tiles
-            var names = new[] { "dirt", "rock", "brick", "wood", "metal", "foam", "moss" };
-            foreach (var n in names) Import($"{Root}/Textures/{n}.png", t => { t.isReadable = true; t.textureCompression = TextureImporterCompression.Uncompressed; t.wrapMode = TextureWrapMode.Repeat; t.maxTextureSize = 2048; });
-            foreach (var n in names) if (File.Exists($"{Root}/Textures/{n}_n.png")) Import($"{Root}/Textures/{n}_n.png", t => { t.sRGBTexture = false; t.isReadable = true; t.textureCompression = TextureImporterCompression.Uncompressed; t.wrapMode = TextureWrapMode.Repeat; t.maxTextureSize = 2048; });
+            // Terrain texture array from the painted tiles (Art/Blender/textures.py). Phones get them at half size
+            int tile = EditorUserBuildSettings.activeBuildTarget == BuildTarget.StandaloneWindows64 ? 2048 : 1024;
+            if (File.Exists(Res + "/Art/Leaves.png")) Import(Res + "/Art/Leaves.png", t => { t.alphaIsTransparency = false; t.mipmapEnabled = true; t.mipMapsPreserveCoverage = true; t.alphaTestReferenceValue = .42f; t.textureCompression = TextureImporterCompression.CompressedHQ; t.wrapMode = TextureWrapMode.Clamp; t.anisoLevel = 4; });
+            var names = new[] { "dirt", "rock", "brick", "wood", "metal", "foam", "moss", "bark", "path", "trim" };
+            foreach (var n in names) Import($"{Root}/Textures/{n}.png", t => { t.isReadable = true; t.textureCompression = TextureImporterCompression.Uncompressed; t.wrapMode = TextureWrapMode.Repeat; t.maxTextureSize = tile; });
+            foreach (var n in names) if (File.Exists($"{Root}/Textures/{n}_n.png")) Import($"{Root}/Textures/{n}_n.png", t => { t.sRGBTexture = false; t.isReadable = true; t.textureCompression = TextureImporterCompression.Uncompressed; t.wrapMode = TextureWrapMode.Repeat; t.maxTextureSize = tile; });
             foreach (var f in Directory.GetFiles(Res + "/Art/Icons", "*.png")) Import(f.Replace('\\', '/'), t => { t.alphaIsTransparency = true; t.mipmapEnabled = true; t.maxTextureSize = 2048; t.npotScale = TextureImporterNPOTScale.None; t.textureCompression = TextureImporterCompression.CompressedHQ; t.wrapMode = TextureWrapMode.Clamp; });
             foreach (var f in Directory.GetFiles(Res + "/Art/Models", "*.fbx"))
             {

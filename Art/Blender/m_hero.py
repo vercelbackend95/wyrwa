@@ -1,5 +1,5 @@
 # blender -b --factory-startup -t 4 -P m_hero.py -- [preview.png]
-# Sculpts the devil and his bazooka out of distance fields: soft unions, chisel cuts and chamfers become a dense mesh,
+# Sculpts the first devil and his cursed bolt out of distance fields: soft unions, chisel cuts and chamfers become a dense mesh,
 # which is then thinned out while keeping exact normals. Colour, wear and dirt are painted into the vertices.
 # Colours are stored sRGB encoded (so black fur does not band). Second UV: 2 + roughness, metal (2 + x = glow x). First UV: outline width, fur.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -331,25 +331,8 @@ def chain():
         solid(f, 'iron', 110, (-.05, -.05, z - .05), (.05, .05, z + .05), .0045, line=.6)
     return close('DChain')
 
-# ---- one bazooka, dearer ones only in other metal; rocket, cursed bolt, old auger
-METAL = [None, ('2d4a6e', '101a2a', '9fc4ea'), ('4a3560', '180f24', 'c3a0e6'), ('a87a24', '3a2208', 'ffe08a')]; GLOWC = ['ff9a3c', '4aa8ff', 'b45cff', 'ffc83c']; X = (0, math.pi / 2, 0)
-def bazooka(k):
-    old = dict(PAINT)
-    if k: PAINT['iron'] = (*METAL[k], .32 if k == 3 else .36, 1, .35, 1); PAINT['brass'] = ('6a6f75', '1c1f23', 'dfe4e6', .3, 1, .4, 1) if k in (1, 2) else ('4a3018', '1c1008', 'e0a850', .34, 1, .4, 1)
-    tubef = Cut(U(cy((.18, 0, .10), .138, .62, .008, X), cy((.18, 0, .10), .150, .30, .012, X), k=.004), cy((.8, 0, .10), .112, .3, .001, X)); seams = lambda P: np.min([np.abs(P[:, 0] - x) for x in (-.02, .38)], 0); solid(Line(tubef, seams, .006, .006), 'iron', 560, (-.5, -.2, -.1), (.85, .2, .3), .008)
-    bell = Cut(U(cy((.80, 0, .10), .172, .085, .012, X, r2=.225), cy((.905, 0, .10), .240, .045, .016, X), k=.006), cy((.96, 0, .10), .165, .2, .001, X, r2=.19)); solid(bell, 'brass', 560, (.68, -.27, -.17), (.98, .27, .37), .008); solid(cy((.84, 0, .10), .19, .008, .002, X), 'black', 40, (.8, -.2, -.1), (.88, .2, .3), .009, line=0)
-    rear = Cut(U(cy((-.50, 0, .10), .205, .10, .014, X, r2=.158), cy((-.60, 0, .10), .222, .028, .012, X), k=.006), cy((-.64, 0, .10), .150, .08, .001, X, r2=.13)); solid(rear, 'brass', 380, (-.66, -.25, -.15), (-.36, .25, .35), .008); solid(cy((-.585, 0, .10), .155, .008, .002, X), 'black', 40, (-.62, -.2, -.1), (-.55, .2, .3), .009, line=0)
-    for x in (-.10, .47): solid(cy((x, 0, .10), .168, .030, .010, X), 'brass', 200, (x - .05, -.2, -.1), (x + .05, .2, .3), .007, hide=[tubef]); [rivet((x, math.cos(a) * .167, .10 + math.sin(a) * .167), (0, math.cos(a), math.sin(a)), .014) for a in [i * math.tau / 8 + .2 for i in range(8)]]
-    for i in range(8): a = i * math.tau / 8 + .2; rivet((.907, math.cos(a) * .238, .10 + math.sin(a) * .238), (0, math.cos(a), math.sin(a)), .016)
-    sl = cy((.18, 0, .10), .158, .13, .010, X); solid(lambda P: sl(P) - .004 * np.abs(np.sin((P[:, 0] + .1 * P[:, 2]) * 80)), 'leather', 380, (.02, -.2, -.1), (.34, .2, .3), .007, hide=[tubef]); solid(bx((0, 0, -.13), (.045, .036, .125), .016, (0, .2, 0)), 'leatherd', 110, (-.12, -.06, -.3), (.12, .06, .05), .007); solid(bx((.40, 0, -.11), (.040, .034, .105), .014), 'leatherd', 100, (.3, -.06, -.25), (.5, .06, .03), .007); solid(U(bx((.09, 0, -.075), (.055, .010, .010), .003), bx((.14, 0, -.05), (.010, .010, .03), .003)), 'iron', 60, (0, -.04, -.12), (.2, .04, .0), .007)
-    solid(U(bx((.12, 0, .285), (.15, .026, .022), .008), bx((.22, 0, .305), (.018, .022, .03), .006), bx((.02, 0, .305), (.018, .022, .03), .006)), 'iron', 150, (-.1, -.06, .22), (.32, .06, .38), .007); solid(Cut(cy((.12, 0, .355), .050, .13, .010, X), cy((.27, 0, .355), .038, .04, .001, X), cy((-.02, 0, .355), .036, .04, .001, X)), 'brass', 230, (-.05, -.07, .28), (.28, .07, .43), .007)
-    gl = lambda C, M, P, N: (C * 0 + rgb(GLOWC[k]), np.stack([M[:, 0] * 0 + .2, M[:, 1] * 0 + (2.6, 3.2, 3.3, 3.2)[k]], 1)); solid(cy((.225, 0, .355), .036, .006, .001, X), 'glass', 30, (.2, -.05, .3), (.25, .05, .4), .007, line=0, hook=gl)
-    for s in (-1, 1): solid(cy((.62, s * .142, .10), .048, .020, .008, X90), 'brass', 100, (.55, s * .142 - .05, .03), (.69, s * .142 + .05, .17), .007); solid(cy((.62, s * .162, .10), .034, .006, .002, X90), 'glass', 40, (.57, s * .162 - .02, .05), (.67, s * .162 + .02, .15), .006, line=0, hook=gl)      # charge gauge, tells the rarity
-    r = close('Bazooka' + (str(k) if k else ''), (k * 2, 0, -1.6)); PAINT.clear(); PAINT.update(old); return r
-def rocket():
-    solid(U(cy((0, 0, 0), .098, .17, .012, X), cy((.13, 0, 0), .110, .022, .008, X), cy((-.13, 0, 0), .106, .018, .006, X)), 'iron', 260, (-.2, -.14, -.14), (.2, .14, .14), .007); solid(U(cy((.27, 0, 0), .100, .115, .004, X, r2=.028), ell((.375, 0, 0), (.035, .030, .030)), k=.01), 'cloth', 200, (.14, -.13, -.13), (.42, .13, .13), .007, hook=lambda C, M, P, N: (mix(rgb('8e2b1c'), rgb('c9b99a'), (np.sin(P[:, 0] * 70) > .55)[:, None] * 1.) * (.6 + .5 * fbm(P, 20, 3))[:, None], M * A(.5, 1))); solid(cy((-.185, 0, 0), .060, .035, .006, X, r2=.08), 'brass', 110, (-.24, -.1, -.1), (-.13, .1, .1), .007); solid(cy((-.218, 0, 0), .048, .006, .001, X), 'glass', 30, (-.24, -.07, -.07), (-.2, .07, .07), .008, line=0)
-    for i in range(4): a = i * math.pi / 2 + .4; R = rotm((a, 0, 0)); solid(bx(tuple(R @ A(-.15, 0, .125)), (.070, .009, .070), .006, (a, .25, 0)), 'iron', 40, (-.28, -.24, -.24), (-.02, .24, .24), .009)
-    return close('Rocket', (8, 0, -1.6))
+# ---- cursed bolt, old auger
+X = (0, math.pi / 2, 0)
 def doom():
     """The cursed bolt: a shard of black iron, split and burning red inside."""
     g = np.random.default_rng(21); core = ell((.03, 0, 0), (.37, .105, .105), cut=.22, n=16, seed=77, k=.004); sp = [rc((-.12 + .07 * i, 0, 0), (-.34 + .08 * i, math.cos(i * 2.4) * .19, math.sin(i * 2.4) * .19), .045, .004) for i in range(6)]; f = Disp(U(core, *sp, k=.03), 16, .02, 5); solid(f, 'iron', 700, (-.5, -.35, -.35), (.45, .35, .35), .009, hook=lambda C, M, P, N: (C * mix(rgb('4a4450'), rgb('17141c'), fbm(P, 12, 3)[:, None]) * 1.6, M))
@@ -384,7 +367,5 @@ def pose(parts, P=None):
     for m, wr, hr in ((1, P['near'], P['hn']), (-1, P['far'], P['hf'])): sh = ch @ Vector((.0, -.265 * m, .365)); el, w = two(sh, wr, .27, .28, (-.6, -.7 * m, -.35)); put('DArm', sh, el - sh, m=m); m == 1 and put('DDrape', sh, el - sh, m=m); put('DFore', el, w - el, m=m); put('DHand', w, R=hr, m=m)
     return out
 if __name__ == '__main__':
-    made = {n: f() for n, f in PARTS.items()}
-    for i, o in enumerate(made.values()): o.location = (i * .6, 0, 0)
-    for k in range(4): bazooka(k)
-    rocket(); doom(); drill(); print('HERO TRIS', sum(len(o.data.polygons) * (2 if n in TWICE else 1) for n, o in made.items())); export()
+    # The devil himself is in m_devil.py now. His old parts above stay for the shared tools and the poses, but do not go into the game
+    doom(); drill(); export()

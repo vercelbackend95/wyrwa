@@ -30,7 +30,6 @@ namespace Wyrwa
                 {
                     bool bomb = e.kind == (byte)Cause.Bomb; blastAt = at; blastR = e.value; blastT = Time.time; fx.Boom(at, e.value, bomb); sfx.At("boom", at, .95f, (bomb ? -.16f : 0) + (e.value > 2.6f ? -.10f : 0)); fx.Shake((.24f + e.value * .10f) * close, focus - at); break;
                 }
-                case Ev.Shot: { var d = new Vector2(Mathf.Cos(e.value), Mathf.Sin(e.value)); if (e.a >= 0 && heroes[e.a]) heroes[e.a].Shoot(); fx.Muzzle(new Vector3(at.x, at.y, -.4f), d); sfx.At("shot", at, mine ? .6f : .45f); if (mine) fx.Shake(.07f, -d); break; }
                 case Ev.Hurt:
                 {
                     if (e.b >= 0 && e.b != e.a && s.players[e.b].fire > 0 && e.value <= Tune.FireDamage + .01f)

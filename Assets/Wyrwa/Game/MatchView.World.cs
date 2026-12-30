@@ -7,7 +7,7 @@ namespace Wyrwa
     /// <summary>The forest and the relics standing on the ground, what carries the upper levels, pads, sealed rooms.</summary>
     public sealed partial class MatchView
     {
-        readonly List<(Transform t, Vector2 foot, bool big)> deco = new List<(Transform, Vector2, bool)>(); readonly List<(Transform t, float v)> pads = new List<(Transform, float)>(); readonly List<V2> covers = new List<V2>(); Critters critters;
+        readonly List<(Transform t, Vector2 foot, bool big)> deco = new List<(Transform, Vector2, bool)>(); readonly List<(Transform t, float v)> pads = new List<(Transform, float)>(); readonly List<V2> covers = new List<V2>(); readonly HashSet<Transform> rooted = new HashSet<Transform>(); Critters critters;
 
         /// <summary>Top of the ground at x, searching down from a height. False when there is none, or no room above it.</summary>
         bool Top(float x, float from, out float y, out bool moss)
@@ -35,7 +35,7 @@ namespace Wyrwa
             };
             foreach (var q in trees)
             {
-                if (!Top(q.x, q.from, out float y, out bool moss) || !moss || !t.Solid(q.x - .6f, y - .6f) || !t.Solid(q.x + .6f, y - .6f)) continue; float z = R(2.0f, 2.7f), k = q.k * 1.22f; var g = Plant(q.m, leaf, q.x, y, z, k, R(-35, 35), true, true);
+                if (!Top(q.x, q.from, out float y, out bool moss) || !moss || !t.Solid(q.x - .6f, y - .6f) || !t.Solid(q.x + .6f, y - .6f)) continue; float z = R(2.0f, 2.7f), k = q.k * 1.22f; var g = Plant(q.m, leaf, q.x, y, z, k, R(-35, 35), true, true); rooted.Add(g);
                 crowns.Add(new Vector3(q.x, y + 3.3f * k, z)); perch.Add(new Vector3(q.x + R(-.5f, .5f), y + (q.m == "TreeDead" ? 3.75f : 4.3f) * k, z - .3f));
             }
             // What the mine left behind
@@ -67,10 +67,17 @@ namespace Wyrwa
                 float X(float x) => side == 0 ? x : Terrain.Width - x;
                 foreach (var p in map.piers)
                 {
-                    int n = Mathf.Max(1, Mathf.RoundToInt((p[2] - p[1]) / 10)); float h = (p[2] - p[1]) / n; for (int i = 0; i < n; i++) { var g = Art.Make("Pier", stoneMat, props, new Vector3(X(p[0]), p[1] + h * i, p[3])); g.transform.localScale = new Vector3(.86f, h / 10, .9f); g.transform.localRotation = Quaternion.Euler(0, (i + side) % 2 * 180, 0); }
+                    // The shaft goes on into the ground as its footing, so it never hangs in the air when someone digs beside it
+                    float foot = p[1]; while (foot > p[1] - 7 && t.Solid(X(p[0]), foot - .6f) && t.Solid(X(p[0]) - .9f, foot - .6f) && t.Solid(X(p[0]) + .9f, foot - .6f)) foot -= .25f;
+                    int n = Mathf.Max(1, Mathf.RoundToInt((p[2] - foot) / 10)); float h = (p[2] - foot) / n; for (int i = 0; i < n; i++) { var g = Art.Make("Pier", stoneMat, props, new Vector3(X(p[0]), foot + h * i, p[3])); g.transform.localScale = new Vector3(.86f, h / 10, .9f); g.transform.localRotation = Quaternion.Euler(0, (i + side) % 2 * 180, 0); }
                     if (p[2] < 50) continue; var c = Art.Make("Banner", dead, props, new Vector3(X(p[0]) + R(-.1f, .1f), p[2] - 1.6f, p[3] - .78f), R(1.05f, 1.35f)); c.transform.localRotation = Quaternion.Euler(0, 0, R(-3, 3)) * Art.Flip;
                 }
-                foreach (var c in map.chains) for (float y = c[2]; y > c[1] + .1f; y -= 4) { var g = Art.Make("Chain", chain, props, new Vector3(X(c[0]), y, 1.7f)); float l = Mathf.Min(1, (y - c[1]) / 4); g.transform.localScale = new Vector3(1, l < .6f ? .6f : l, 1); }
+                foreach (var c in map.chains)
+                {
+                    // Hang it from something: move aside until there is ground at the upper end
+                    float cx = X(c[0]); for (int i = 0; i < 13; i++) { float d = (i + 1) / 2 * .2f * (i % 2 == 0 ? 1 : -1); if (!t.Solid(cx + d - .15f, c[2]) || !t.Solid(cx + d + .15f, c[2]) || !(t.Solid(cx + d, c[1] - .3f) || t.Solid(cx + d, c[1] - .1f) || t.Solid(cx + d, c[1] + .1f))) continue; cx += d; break; }
+                    int n = Mathf.Max(1, Mathf.RoundToInt((c[2] - c[1]) / 4)); float l = (c[2] - c[1]) / n; for (int i = 0; i < n; i++) Art.Make("Chain", chain, props, new Vector3(cx, c[2] - i * l, 1.7f)).transform.localScale = new Vector3(1, l / 4, 1);
+                }
                 foreach (var b in map.bridges)
                 {
                     float Y(float x) { float u = Mathf.Clamp01((x - b[0]) / (b[2] - b[0])); return b[1] + (b[3] - b[1]) * u - b[4] * 4 * u * (1 - u); } int n = Mathf.Max(1, Mathf.RoundToInt((b[2] - b[0]) / 2.4f)); float w = (b[2] - b[0]) / n; if (side == 1 && b[2] > 57) continue;
@@ -94,7 +101,8 @@ namespace Wyrwa
         /// <summary>Plants whose ground is gone go with it.</summary>
         void Roots()
         {
-            for (int i = deco.Count - 1; i >= 0; i--) { var (t, f, big) = deco[i]; if (s.terrain.Solid(f.x, f.y - .22f) || s.terrain.Solid(f.x, f.y - .45f)) continue; if (big) fx.Debris(f + Vector2.up * 1.1f, .9f, 9, Mat.Wood); critters.Leaves(new Vector3(f.x, f.y + (big ? 2.6f : .4f), 1), big ? 16 : 3); Destroy(t.gameObject); deco.RemoveAt(i); }
+            for (int i = deco.Count - 1; i >= 0; i--) { var (t, f, big) = deco[i]; var gr = s.terrain; bool torn = rooted.Contains(t) && !(gr.Solid(f.x - .6f, f.y - .75f) && gr.Solid(f.x + .6f, f.y - .75f)); if (!torn && (gr.Solid(f.x, f.y - .22f) || gr.Solid(f.x, f.y - .45f))) continue; if (big)      // a tree falls as soon as one side of its roots hangs free
+                fx.Debris(f + Vector2.up * 1.1f, .9f, 9, Mat.Wood); critters.Leaves(new Vector3(f.x, f.y + (big ? 2.6f : .4f), 1), big ? 16 : 3); Destroy(t.gameObject); deco.RemoveAt(i); }
         }
 
         void WorldTick(float dt)

@@ -14,6 +14,7 @@ namespace Wyrwa
             new SpindleThings(),
             new GrokThings(),
             new FrostThings(),
+            new DevilThings(),
             // heroes: things. Host and guests go through this list in the same order
         };
         /// <summary>For one receiver. Leave out what that team must not know.</summary>

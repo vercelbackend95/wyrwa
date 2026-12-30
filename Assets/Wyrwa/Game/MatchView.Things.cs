@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace Wyrwa
 {
-    /// <summary>Rockets, falling rubble and crates.</summary>
+    /// <summary>The doom bolt, falling rubble and crates.</summary>
     public sealed partial class MatchView
     {
         readonly Dictionary<int, Transform> things = new Dictionary<int, Transform>(); readonly List<int> gone = new List<int>(); readonly HashSet<int> seen = new HashSet<int>();
@@ -17,12 +17,8 @@ namespace Wyrwa
             foreach (var r in s.rockets)
             {
                 var p = new Vector3(r.pos.x, r.pos.y, -.1f); var along = Quaternion.Euler(0, 0, Mathf.Atan2(r.vel.y, r.vel.x) * Mathf.Rad2Deg); var back = p - new Vector3(r.vel.x, r.vel.y).normalized * .5f;
-                if (r.weapon == Weapons.Doom)
-                {   // the cursed bolt: the sign in an iron ring, kept roughly face-on so it can be read; its index is not a weapon
-                    var d = Get(r.id, "DoomBolt", Doomed(), 1.15f); d.position = p; d.rotation = along * Quaternion.Euler(Mathf.Sin(Time.time * 11 + r.id) * 32, 0, 0) * Art.Flip; fx.Trail(back, .46f, new Color(.64f, .36f, 1f, .8f)); continue;
-                }
-                var t = Get(r.id, "Rocket", Art.Toon("rocket", .03f), r.weapon == 3 ? 1.7f : 1.1f + r.weapon * .12f); t.position = p; t.rotation = along * Quaternion.Euler(Time.time * 500, 0, 0) * Art.Flip;
-                fx.Trail(back, .42f + .12f * r.weapon, r.weapon == 0 ? new Color(.86f, .80f, .74f, .9f) : Color.Lerp(Art.Rarity[r.weapon], Color.white, .35f));
+                // the cursed bolt: the sign in an iron ring, kept roughly face-on so it can be read
+                var d = Get(r.id, "DoomBolt", Doomed(), 1.15f); d.position = p; d.rotation = along * Quaternion.Euler(Mathf.Sin(Time.time * 11 + r.id) * 32, 0, 0) * Art.Flip; fx.Trail(back, .46f, new Color(.64f, .36f, 1f, .8f));
             }
             foreach (var r in s.rubble) { var t = Get(1 << 17 | r.id, "Chunk", Rock((Mat)r.mat, r.pos.y), r.radius * 2.1f); t.position = new Vector3(r.pos.x, r.pos.y, 0); t.Rotate(50 * dt, 90 * dt, 130 * dt); }
             foreach (var c in s.crates)

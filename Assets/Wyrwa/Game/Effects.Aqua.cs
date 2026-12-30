@@ -5,7 +5,7 @@ namespace Wyrwa
     /// <summary>Drops, foam and mist of Aqua's skills. The bodies of the waves are drawn by Water.shader; this is everything that flies off them.</summary>
     public sealed partial class Effects
     {
-        static readonly Color32 Brine = new Color32(132, 214, 236, 255), Foam = new Color32(236, 250, 255, 255), Haze = new Color32(196, 226, 238, 255), Sea = new Color32(120, 236, 226, 255); static readonly Color SeaLight = new Color(.50f, .95f, .92f); float waveAcc, surfAcc, domeAcc, dripAcc;
+        static readonly Color32 Brine = new Color32(132, 214, 236, 255), Foam = new Color32(236, 250, 255, 255), Haze = new Color32(196, 226, 238, 255), Sea = new Color32(120, 236, 226, 255); static readonly Color SeaLight = new Color(.50f, .95f, .92f); float waveAcc, surfAcc, domeAcc, dripAcc; readonly float[] jetAcc = new float[Tune.MaxPlayers];
 
         /// <summary>One flying drop: falls, and is gone where it lands.</summary>
         ref Bit Droplet(Vector2 at, float z, Vector2 v, float size, float life) { z = Mathf.Max(z, -.74f); ref var b = ref Add(Liquid, (byte)(z < 0 ? 3 : 1), V(at, z), V(v, 0), size, size * .7f, life, Random.value < .5f ? Foam : Brine); b.drag = .7f; b.grav = 28; b.hit = Die; b.len = .045f; return ref b; }
@@ -22,6 +22,37 @@ namespace Wyrwa
             for (int i = 0; i < 2 + power; i++) { var d = (dir + Random.insideUnitCircle * .5f).normalized; Splat(at + d * .7f * power, i % 2 == 0 ? -.72f : .8f, d, R(.9f, 1.4f) * Mathf.Sqrt(power), R(.38f, .55f)); }
             for (int i = 0; i < 5 * power; i++) Mist(at + Random.insideUnitCircle * .5f, i % 3 == 0 ? -.8f : R(.6f, 1.8f), dir * R(1, 5) + Random.insideUnitCircle * 2.5f, .3f, R(2, 3.4f), R(.4f, .9f), .38f);
         }
+
+        // ---------- the jet ----------
+
+        /// <summary>The first burst as the water breaks out of his hands.</summary>
+        public void JetStarts(Vector3 at, Vector2 dir)
+        {
+            for (int i = 0; i < 12; i++) { var d = (dir + Random.insideUnitCircle * .55f).normalized; Droplet((Vector2)at + d * .1f, at.z + R(-.25f, .15f), d * R(6, 20), Mathf.Lerp(.02f, .06f, Random.value), R(.2f, .45f)); } Splat((Vector2)at + dir * .3f, -.7f, dir, .55f, .22f); Mist(at, -.75f, dir * 4, .16f, 3, .35f, .5f);
+        }
+        /// <summary>One frame of the jet, from his hands to its end. struck: 0 it ends in the air, 1 solid ground, 2 somebody. The body of the water is a WaterSheet; this is what flies off it.</summary>
+        public void JetRuns(int who, Vector3 from, Vector3 to, Vector2 dir, int struck, float dt)
+        {
+            Vector2 a = from, b = to, side = new Vector2(-dir.y, dir.x); float len = Vector2.Distance(a, b), z = to.z;
+            ref float acc = ref jetAcc[who]; for (acc += dt * (struck == 0 ? 95 : 150); acc >= 1; acc--)
+            {
+                float q = Random.value;
+                if (q < .16f) { float u = Random.value; Droplet(Vector2.Lerp(a, b, u) + side * R(-.10f, .10f), R(-.6f, .2f), dir * R(14, 24) + side * R(-3.2f, 3.2f) * (.4f + u), R(.014f, .04f), R(.15f, .4f)); }           // torn off on the way
+                else if (struck == 0)
+                {   // the pressure is gone: it falls apart into heavy drops
+                    if (q < .80f) Droplet(b + dir * R(-.8f, .2f) + side * R(-.16f, .16f), R(-.6f, .4f), dir * R(9, 19) + side * R(-3, 3), Mathf.Lerp(.025f, .085f, Random.value * Random.value), R(.35f, .8f)); else if (q < .95f) Mist(b + dir * R(-1, 0), R(-.8f, .6f), dir * R(5, 10), .16f, R(2.4f, 3.6f), R(.25f, .5f), .30f); else Rope(b - dir * .3f, R(-.6f, .2f), dir * R(12, 17) + side * R(-2, 2), R(.04f, .065f));
+                }
+                else
+                {   // it bursts: a flat crown of water thrown back and to the sides
+                    float k = Random.value < .5f ? -1 : 1; var back = side * (k * R(.55f, 1)) - dir * R(.10f, .85f);
+                    if (q < .66f) Droplet(b - dir * .12f + side * R(-.12f, .12f), R(-.74f, .3f), back * R(5, 15), Mathf.Lerp(.018f, .075f, Random.value * Random.value), R(.25f, .65f)); else if (q < .76f) Rope(b - dir * .1f, R(-.72f, .1f), back.normalized * R(6, 11), R(.035f, .06f)); else if (q < .90f) Mist(b - dir * .2f, Random.value < .6f ? -.78f : .5f, back * R(2, 5), .20f, R(2, 3.2f), R(.22f, .5f), .42f);
+                    else if (q < .97f) Splat(b - dir * .15f, Random.value < .7f ? -.74f : .3f, back.normalized, R(.34f, .60f), R(.14f, .24f)); else { ref var r = ref Add(Shock, 3, V(b - dir * .1f, -.92f), default, .12f, R(.5f, .8f), .13f, Foam); r.alpha = .55f; }
+                }
+            }
+            if (struck > 0) { ref var g = ref Add(Glow, 3, V(b - dir * .15f, Mathf.Min(z, 0) - .85f), default, .55f, .5f, Once, Foam); g.alpha = .34f; } ref var h = ref Add(Glow, 0, V(Vector2.Lerp(a, b, .4f), 1.2f), default, len * .5f, len * .5f, Once, Sea); h.alpha = .07f;
+        }
+        /// <summary>The hard water hits somebody: a slap of drops, no blood.</summary>
+        public void JetBites(Vector2 at, Vector2 dir) { for (int i = 0; i < 5; i++) { var d = (Random.insideUnitCircle - dir * .4f).normalized; Droplet(at - dir * .25f + Random.insideUnitCircle * .3f, R(-.8f, -.3f), d * R(4, 11), R(.02f, .06f), R(.25f, .5f)); } }
 
         // ---------- the big wave ----------
 

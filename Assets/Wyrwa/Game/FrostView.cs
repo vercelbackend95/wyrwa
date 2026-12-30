@@ -17,18 +17,18 @@ namespace Wyrwa
         static readonly Mesh[] bodies = new Mesh[2]; static readonly Mesh[] spears = new Mesh[4];
         static readonly Color[] Cloth = { new Color(.22f, .66f, 1f), new Color(1f, .19f, .17f) };          // as the devil's, a little lighter to make up for the shade
         /// <summary>Snow, ice and pale skin would burn out to plain white in the evening sun; this keeps their shapes.</summary>
-        static readonly Color Shade = new Color(.60f, .70f, .76f);
+        static readonly Color Shade = new Color(.70f, .75f, .80f);
         static readonly int FlashId = Shader.PropertyToID("_Flash"), HeatId = Shader.PropertyToID("_Heat"), RimId = Shader.PropertyToID("_Rim"), HexId = Shader.PropertyToID("_Hex");
         /// <summary>Everything she makes is of this colour. Blue belongs to a team, cyan to somebody else.</summary>
         public static readonly Color Ice = new Color(.78f, .96f, .94f);
         /// <summary>How big the spear in her hand and in flight is.</summary>
-        public const float SpearSize = .78f; const float HeadSize = 1.10f;
+        public const float SpearSize = .78f; const float HeadSize = 1.17f;          // as HEAD in m_frost.py
 
         Transform body, spear; Transform[] bone; SkinnedMeshRenderer skin; MeshFilter spearMesh; Material mat, spearMat; GameObject ring; bool flipped, wasGround, fresh = true; Vector3[][] at, old;
         float phase, yaw = 1, idle, flash, look, lean, run, air, fall, dip, dipV, flinch, flinchV, sway, swayV, hush, cheer, heat = 1, lastVy, toss, grow, wall, call, step, hold; Vector2 lastPos, lastVel; Vector3 palm;
 
         public override Vector3 Muzzle => spear.position;
-        public override Vector3 MouthPos => bone[Head].TransformPoint(new Vector3(.12f, .09f, 0));
+        public override Vector3 MouthPos => bone[Head].TransformPoint(new Vector3(.13f, .085f, 0));
         public override Vector3 LampPos => palm;
         public override Color LampColor => Ice;
         public override float LampPower => .75f;
@@ -112,7 +112,7 @@ namespace Wyrwa
 
             // ---- hips and legs. She runs light and upright; in the air one knee is drawn up and the other leg trails
             float cycle = Mathf.Lerp(1.10f, 2.55f, run); if (ground) { float was = phase; phase += rel * dt / cycle; if (speed > 2 && Mathf.Floor(was * 2) != Mathf.Floor(phase * 2)) stepped = true; } const float duty = .36f; float reach = duty * cycle * .5f, a2 = phase * Mathf.PI * 4;
-            float breathe = Mathf.Sin(idle * (1.5f + hush)), hipY = .825f + dip - hush * .05f - raise * .06f + breathe * .006f * (1 - run) + (Mathf.Cos(a2 + .9f) * .030f - .035f) * run; hipY = Mathf.Max(hipY, .48f);
+            float breathe = Mathf.Sin(idle * (1.5f + hush)), hipY = .845f + dip - hush * .05f - raise * .06f + breathe * .006f * (1 - run) + (Mathf.Cos(a2 + .9f) * .030f - .035f) * run; hipY = Mathf.Max(hipY, .48f);
             float straight = 3 + hush * 16 + run * Mathf.Clamp(rel * 1.05f, -12, 14) - air * 2 + fall * air * 9 + (p.wall != 0 && !ground ? -8 : 0) + step * 26; lean = Damp(lean, straight, 13, dt);
             float chestLean = lean + dip * -60 - flinch * 15 + sway * 6 - look * .14f + thrown * 15 - wind * 8 - raise * 11 - sky * (13 - sweep * 24) - cheer * 9;
             var hips = new Vector3(-.01f - thrown * -.03f, hipY, 0); float roll = Mathf.Sin(phase * Mathf.PI * 2) * run; var pelvis = Quaternion.Euler(roll * 4, roll * 10 + 5 * (1 - run), -(chestLean * .30f + fall * air * 4)); Set(Pelvis, hips, pelvis);
@@ -122,32 +122,32 @@ namespace Wyrwa
                 float side = s == 0 ? -1 : 1, z = s == 0 ? -.105f : .115f, c = Mathf.Repeat(phase + s * .5f, 1), x, y, tip; if (c < duty) { x = Mathf.Lerp(reach, -reach, c / duty); y = 0; tip = Mathf.Max(0, c / duty - .72f) * 95; } else { float t = (c - duty) / (1 - duty); x = Mathf.Lerp(-reach, reach, Ease(t * 1.08f)); y = Mathf.Sin(Mathf.Pow(t, .8f) * Mathf.PI) * .31f; tip = Mathf.Lerp(62, -20, Ease(t)); }
                 var go = new Vector3(x - .02f, .10f + y + tip * .0009f, z * .5f); var still = new Vector3(s == 0 ? .10f + thrown * .10f : -.13f - thrown * .06f, .10f, z); var o = Vector3.Lerp(still, go, Ease(run * 1.6f)); tip *= Ease(run * 1.6f);
                 var rise = s == 0 ? new Vector3(-.20f, .13f, z) : new Vector3(.17f, .40f, z); var drop = s == 0 ? new Vector3(-.10f, .07f, z) : new Vector3(.13f, .20f, z); float k = fall * .5f + .5f; o = Vector3.Lerp(o, Vector3.Lerp(rise, drop, Ease(k)) + new Vector3(0, Mathf.Sin(idle * 2.1f + s * 2) * .012f, 0), air); tip = Mathf.Lerp(tip, Mathf.Lerp(s == 0 ? 58 : 30, 22, k), air); var q = Tilt(tip) * Quaternion.Euler(0, s == 0 ? 12 : -16, 0);
-                var hip = hips + pelvis * new Vector3(0, -.03f, .068f * side); var knee = Bend(hip, ref o, .36f, .37f, new Vector3(1, .05f, .14f * side)); var fwd = new Vector3(1, 0, .12f * side); Set(Thigh + s, hip, Hang(knee - hip, fwd)); Set(Shin + s, knee, Hang(o - knee, fwd)); Set(Foot + s, o, q); legs[s] = (knee - hip).normalized; if (legs[s].x > lead.x) lead = legs[s];
+                var hip = hips + pelvis * new Vector3(0, -.03f, .074f * side); var knee = Bend(hip, ref o, .36f, .37f, new Vector3(1, .05f, .14f * side)); var fwd = new Vector3(1, 0, .12f * side); Set(Thigh + s, hip, Hang(knee - hip, fwd)); Set(Shin + s, knee, Hang(o - knee, fwd)); Set(Foot + s, o, q); legs[s] = (knee - hip).normalized; if (legs[s].x > lead.x) lead = legs[s];
             }
 
             // ---- chest and head
             float twist = 13 - roll * 9 - thrown * 34 + wind * 26 - raise * 4 + sky * 10; var chest = Quaternion.Euler(-roll * 3, twist, 0) * Tilt(chestLean); var spine = hips + pelvis * new Vector3(0, .060f, 0); Set(Chest, spine, chest); Set(Waist, spine, Quaternion.Slerp(pelvis, chest, .35f)); float puff = 1 + breathe * .010f + raise * .02f; bone[Chest].localScale = new Vector3(puff, 1, puff);
             Vector3 On(float x, float y, float z) => spine + chest * new Vector3(x, y, z);
             float seized = Mathf.Clamp01(Mathf.PerlinNoise(idle * 2.9f, 7.3f) * 3.2f - 1.75f) * hush, nod = -look * .60f + 4 + hush * 20 - flinch * 24 + breathe * 1.2f + run * 3 + thrown * 6 - raise * 8 - sky * (30 - sweep * 46) - cheer * 13 + step * 16 + seized * Mathf.Sin(idle * 61) * 14;
-            var neck = On(-.012f, .385f, 0); var head = Quaternion.Euler(roll * -2 + hush * 7 + seized * 14 + cheer * 4, 16 * (1 - sky), 0) * Tilt(nod); Set(Head, neck, head); bone[Head].localScale = Vector3.one * HeadSize;      // her face is turned towards the camera a little
+            var neck = On(-.018f, .425f, 0); var head = Quaternion.Euler(roll * -2 + hush * 7 + seized * 14 + cheer * 4, 16 * (1 - sky), 0) * Tilt(nod); Set(Head, neck, head); bone[Head].localScale = Vector3.one * HeadSize;      // her face is turned towards the camera a little
 
             // ---- the arm of ice follows the aim, the spear hovers over its palm
-            float bob = Mathf.Sin(idle * 2.3f); var aimQ = flat * Quaternion.Euler(0, 0, look); var sh0 = On(-.005f, .295f, -.165f); var sh1 = On(-.005f, .295f, .165f);
+            float bob = Mathf.Sin(idle * 2.3f); var aimQ = flat * Quaternion.Euler(0, 0, look); var sh0 = On(.004f, .338f, -.156f); var sh1 = On(.004f, .338f, .156f); Vector3 To(float x, float y, float z) => On(x, y + .043f, z);          // To: where a hand goes, measured from the shoulders
             var near = sh0 + aimQ * new Vector3(Mathf.Lerp(.20f, .445f, thrown) - wind * .16f - sway * .02f, Mathf.Lerp(-.16f, .015f, thrown) + wind * .14f + bob * .008f, Mathf.Lerp(-.07f, .02f, thrown)) + new Vector3(0, Mathf.Sin(a2 + .3f) * .016f * run, 0); var nearQ = aimQ * Quaternion.Euler(-62 + thrown * 40, 0, 22 - thrown * 30 + wind * 26);
             var spot = near + aimQ * new Vector3(.16f, .150f + bob * .012f, -.03f); var spotQ = aimQ * Quaternion.Euler(idle * 40, 0, 0);
             void Reach(float k, Vector3 g, Quaternion q) { near = Vector3.Lerp(near, g, k); nearQ = Quaternion.Slerp(nearQ, q, k); spot = Vector3.Lerp(spot, near + q * new Vector3(.10f, .20f, 0), k); }
-            Reach(raise * .8f, On(.30f, .10f + (1 - wall) * .34f, -.24f), Tilt(-40) * Quaternion.Euler(-70, 0, 0)); Reach(hush * .4f * (1 - thrown), On(.20f, .02f, -.20f), aimQ * Quaternion.Euler(-50, 0, -20)); Reach(sky * .85f, On(.16f, .02f, -.30f), Tilt(20) * Quaternion.Euler(-60, 0, 0)); Reach(step, On(-.26f, .10f, -.24f), Tilt(150)); Reach(cheer, On(.20f, .62f + bob * .02f, -.20f), Tilt(-72));
+            Reach(raise * .8f, To(.30f, .10f + (1 - wall) * .34f, -.24f), Tilt(-40) * Quaternion.Euler(-70, 0, 0)); Reach(hush * .4f * (1 - thrown), To(.20f, .02f, -.20f), aimQ * Quaternion.Euler(-50, 0, -20)); Reach(sky * .85f, To(.16f, .02f, -.30f), Tilt(20) * Quaternion.Euler(-60, 0, 0)); Reach(step, To(-.26f, .10f, -.24f), Tilt(150)); Reach(cheer, To(.20f, .62f + bob * .02f, -.20f), Tilt(-72));
             // ---- the living hand: loose at her side, or weaving
-            var far = On(.13f - roll * .20f, -.015f + breathe * .006f, .26f) + new Vector3(0, .02f * bob, 0); var farQ = flat * Tilt(38 - roll * 26 + breathe * 3) * Quaternion.Euler(58, 0, 0); void Free(float k, Vector3 g, Quaternion q) { far = Vector3.Lerp(far, g, k); farQ = Quaternion.Slerp(farQ, q, k); }
-            Free(air * .8f, On(-.10f + fall * .06f, .22f + fall * .12f, .40f), Tilt(-10 - fall * 18) * Quaternion.Euler(70, -30, 0)); Free(thrown * .8f, On(-.18f, .12f, .32f), Tilt(100) * Quaternion.Euler(40, 0, 0)); Free(raise, On(.36f, .04f + (1 - wall) * .46f, .16f), Tilt(-52) * Quaternion.Euler(62, 0, 0));
-            Free(sky, Vector3.Lerp(On(.06f, .74f, .17f), On(.42f, .16f, .12f), sweep), Quaternion.Slerp(Tilt(-84), Tilt(34), sweep) * Quaternion.Euler(40, 0, 0)); Free(step, On(-.24f, .06f, .24f), Tilt(150)); Free(cheer, On(.10f, .10f, .30f), Tilt(24) * Quaternion.Euler(60, 0, 0));
+            var far = To(.13f - roll * .20f, -.015f + breathe * .006f, .26f) + new Vector3(0, .02f * bob, 0); var farQ = flat * Tilt(38 - roll * 26 + breathe * 3) * Quaternion.Euler(58, 0, 0); void Free(float k, Vector3 g, Quaternion q) { far = Vector3.Lerp(far, g, k); farQ = Quaternion.Slerp(farQ, q, k); }
+            Free(air * .8f, To(-.10f + fall * .06f, .22f + fall * .12f, .40f), Tilt(-10 - fall * 18) * Quaternion.Euler(70, -30, 0)); Free(thrown * .8f, To(-.18f, .12f, .32f), Tilt(100) * Quaternion.Euler(40, 0, 0)); Free(raise, To(.36f, .04f + (1 - wall) * .46f, .16f), Tilt(-52) * Quaternion.Euler(62, 0, 0));
+            Free(sky, Vector3.Lerp(To(.06f, .74f, .17f), To(.42f, .16f, .12f), sweep), Quaternion.Slerp(Tilt(-84), Tilt(34), sweep) * Quaternion.Euler(40, 0, 0)); Free(step, To(-.24f, .06f, .24f), Tilt(150)); Free(cheer, To(.10f, .10f, .30f), Tilt(24) * Quaternion.Euler(60, 0, 0));
             for (int s = 0; s < 2; s++) { float side = s == 0 ? -1 : 1; var sh = s == 0 ? sh0 : sh1; var wr = s == 0 ? near : far; var el = Bend(sh, ref wr, .235f, .225f, new Vector3(-.55f, -.60f + sky * s * .7f, .55f * side)); Set(Arm + s, sh, Hang(el - sh, Vector3.right)); Set(Fore + s, el, Hang(wr - el, Vector3.up + Vector3.right * .4f)); Set(Hand + s, wr, s == 0 ? nearQ : farQ); }
             if (flipped) { spot.z = -spot.z; spotQ = new Quaternion(-spotQ.x, -spotQ.y, spotQ.z, spotQ.w); } spear.localPosition = spot; spear.localRotation = spotQ; float size = Ease(grow) * (1 - step) * (1 - raise * .6f) * (1 - hold); bool shown = size > .02f; if (spear.gameObject.activeSelf != shown) spear.gameObject.SetActive(shown); spear.localScale = new Vector3(SpearSize * Mathf.Lerp(.25f, 1, size), SpearSize * size, SpearSize * size); palm = shown ? spear.position : bone[Hand].position; var kind = SpearMesh(p.weapon); if (spearMesh.sharedMesh != kind) spearMesh.sharedMesh = kind;
 
             // ---- cloth and braid follow on their own; the skirt gives way to the knees
             int b = Links; var wide = new Vector3(0, 0, .30f); float flare = air * (.10f + Mathf.Max(0, fall) * .5f);
-            Root(0, ref b, On(-.090f, .325f, 0), new Vector3(-.16f - run * .10f - flare, -1, 0), dt); Root(1, ref b, hips + pelvis * new Vector3(.100f, 0, 0), Vector3.Lerp(new Vector3(.06f, -1, 0), lead + Vector3.right * .18f, .80f), dt); Root(2, ref b, hips + pelvis * new Vector3(-.105f, 0, 0), new Vector3(-.16f - flare - run * .08f, -1, 0), dt);
-            Root(3, ref b, hips + pelvis * new Vector3(-.01f, 0, -.128f), Vector3.Lerp(Vector3.down, legs[0], .62f) - wide - new Vector3(flare * .3f, 0, 0), dt, new Vector3(.25f, 0, -1)); Root(4, ref b, hips + pelvis * new Vector3(-.01f, 0, .128f), Vector3.Lerp(Vector3.down, legs[1], .62f) + wide - new Vector3(flare * .3f, 0, 0), dt, new Vector3(.25f, 0, 1)); Root(5, ref b, neck + head * new Vector3(-.178f, .215f, 0) * HeadSize, new Vector3(-.30f - run * .2f, -1, -.10f), dt); fresh = false;
+            Root(0, ref b, On(-.080f, .345f, 0), new Vector3(-.16f - run * .10f - flare, -1, 0), dt, Vector3.left); Root(1, ref b, hips + pelvis * new Vector3(.098f, .035f, 0), Vector3.Lerp(new Vector3(.06f, -1, 0), lead + Vector3.right * .18f, .80f), dt); Root(2, ref b, hips + pelvis * new Vector3(-.082f, .035f, 0), new Vector3(-.16f - flare - run * .08f, -1, 0), dt, Vector3.left);
+            Root(3, ref b, hips + pelvis * new Vector3(0, .035f, -.148f), Vector3.Lerp(Vector3.down, legs[0], .62f) - wide - new Vector3(flare * .3f, 0, 0), dt, new Vector3(.25f, 0, -1)); Root(4, ref b, hips + pelvis * new Vector3(0, .035f, .148f), Vector3.Lerp(Vector3.down, legs[1], .62f) + wide - new Vector3(flare * .3f, 0, 0), dt, new Vector3(.25f, 0, 1)); Root(5, ref b, neck + head * new Vector3(-.080f, .150f, 0) * HeadSize, new Vector3(-.30f - run * .2f, -1, -.10f), dt); fresh = false;
 
             // ---- material: cold light in the ice, hurt flash, spawn protection, and white frost while she takes shape again after her step
             heat = Damp(heat, 1 + raise * 1.5f + sky * 1.7f + thrown * .9f + cheer * .4f + step, 14, dt); mat.SetFloat(HeatId, heat); spearMat.SetFloat(HeatId, 1 + grow * .35f + bob * .08f); mat.SetFloat(HexId, hush); var hurt = new Color(1, .93f, .86f, flash * flash * .8f); if (step > .01f) hurt = new Color(.86f, 1, .98f, Mathf.Max(hurt.a, step)); mat.SetColor(FlashId, hurt); body.localScale = new Vector3(1 + step * .55f, 1 - step * .30f, 1 + step * .2f);
@@ -161,6 +161,7 @@ namespace Wyrwa
             if (fresh) { x[0] = top; for (int i = 1; i <= d.n; i++) x[i] = x[i - 1] + rest * d.seg; System.Array.Copy(x, o, x.Length); }
             float keep = Mathf.Exp(-d.drag * t); o[0] = x[0] = top;
             for (int i = 1; i <= d.n; i++) { var v = (x[i] - o[i]) * keep; o[i] = x[i]; float stiff = d.stiff * Mathf.Lerp(2, .6f, i / (float)d.n); x[i] += v + (Vector3.down * d.gravity + new Vector3(Mathf.Sin(idle * 2.3f + i) * 1.7f, 0, Mathf.Cos(idle * 1.7f + i * .8f))) * (t * t); x[i] = Vector3.Lerp(x[i], x[i - 1] + rest * d.seg, 1 - Mathf.Exp(-stiff * t * .35f)); }
+            if (k == 0 || k == 5) for (int i = 1; i <= d.n; i++) { var q = body.InverseTransformPoint(x[i]); float behind = root.x - (k == 0 ? .022f : .012f) * i; if (q.x > behind) { q.x = behind; x[i] = body.TransformPoint(q); } }          // cape and braid stay behind her back
             for (int i = 1; i <= d.n; i++) x[i] = x[i - 1] + (x[i] - x[i - 1]).normalized * d.seg;
             if (wasGround) for (int i = 1; i <= d.n; i++) x[i].y = Mathf.Max(x[i].y, transform.position.y + .04f);
             for (int i = 0; i < d.n; i++, b++) { bone[b].position = x[i]; bone[b].rotation = Hang(x[i + 1] - x[i], fwd); }

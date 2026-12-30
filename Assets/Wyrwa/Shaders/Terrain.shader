@@ -62,7 +62,7 @@ Shader "Wyrwa/Terrain"
                 if (m == 0) { c = lerp(c, l * half3(1.18, 1.0, .88), mid * .75); c = lerp(c, l * lerp(half3(.62, .66, .80), half3(1.05, .50, .47), smoothstep(.45, .8, Noise2(ws.xy * .23 + 40))), deep * .85); }
                 else if (m == 1) { c *= lerp(1, half3(.74, .76, .84), max(mid * .4, deep)); }
                 else if (m == 5) c *= 1.05;
-                else c = lerp(c, l * half3(1.02, .96, .96), deep * .45);
+                else { c = lerp(c, l * half3(1.02, .96, .96), deep * .45); if (m == 2) c *= lerp(half3(1.10, 1.02, 1.0), half3(1.30, 1.16, 1.12), mid); }
                 return c * (.80 + .40 * Noise2(ws.xy * .41 + 11));
             }
             half4 frag(V i, bool front : SV_IsFrontFace) : SV_Target
@@ -70,21 +70,25 @@ Shader "Wyrwa/Terrain"
                 half3 n = normalize(i.n); float3 ws = i.ws; float2 xy = ws.xy - n.xy * .20;      // look a little inside the ground
                 // Texture axes: the front uses x,y; tops and sides use depth, joined so stones wrap around the edge
                 float3 au = float3(1, 0, 0), av = float3(0, 1, 0); float2 uv = ws.xy;
-                if (abs(n.z) < .55) { if (abs(n.y) > abs(n.x)) { uv = float2(ws.x, ws.y + ws.z + .6); av = float3(0, 0, 1); } else { uv = float2(ws.x + ws.z + .6, ws.y); au = float3(0, 0, 1); } }
+                if (abs(n.z) < .55) { if (abs(n.y) > abs(n.x)) { float k = n.y < 0 ? -.45 : 1; uv = float2(ws.x, ws.y + k * (ws.z + .6)); av = float3(0, 0, sign(k)); } else { float k = n.x < 0 ? -1 : 1; uv = float2(ws.x + k * (ws.z + .6), ws.y); au = float3(0, 0, k); } }      // the sign keeps depth from cancelling height on ceilings and left walls, which smeared the picture
                 uv *= .125; float2 dx = ddx(uv), dy = ddy(uv);
                 if (_Back > .5)
                 {   // Back wall: another plane, never to be mistaken for ground. Big soft shapes, dark, cool, almost without contrast
-                    uv = uv * .6 + .37; dx *= 1.8; dy *= 1.8; half l = dot(SAMPLE_TEXTURE2D_ARRAY_GRAD(_Tiles, sampler_Tiles, uv, 1, dx, dy).rgb, LUM); half4 rb = Relief(1, uv, dx, dy); half2 tb = (rb.rg * 2 - 1) * .55;
+                    float2 mu = uv * 1.6; half earth = smoothstep(27, 31, ws.y + (Noise2(ws.xy * .6 + 5) - .5) * 5); uv = uv * .6 + .37; half4 rb = lerp(Relief(1, uv, dx * .6, dy * .6), Relief(0, uv, dx * .6, dy * .6), earth); half2 tb = (rb.rg * 2 - 1) * lerp(.55, .85, earth);
+                    half3 soil = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Tiles, sampler_Tiles, uv, 0, dx * .6, dy * .6).rgb; half l = dot(SAMPLE_TEXTURE2D_ARRAY_GRAD(_Tiles, sampler_Tiles, uv, 1, dx * .6, dy * .6).rgb, LUM);
                     half big = Noise2(ws.xy * .22) * .6 + Noise2(ws.xy * .71 + 9) * .4, v0 = .62 * lerp(.028, l, .20) * lerp(.62, 1.25, big) * lerp(.80, 1.12, rb.b) * lerp(1, 1.7, smoothstep(26, 34, ws.y));
                     float away = max(0, .5 - SAMPLE_TEXTURE2D(_Grid, sampler_Grid, ((ws.xy + float2(-.25, .55)) * 4 + .5) / GRID).r) * 255 / 36, near = max(0, .5 - SAMPLE_TEXTURE2D(_Grid, sampler_Grid, (ws.xy * 4 + .5) / GRID).r) * 255 / 36;      // units to the ground in front
                     v0 *= lerp(.22, 1, smoothstep(0, 1.7, away)) * lerp(.45, 1, smoothstep(0, .7, near));
                     half3 cb = v0 * lerp(lerp(half3(.86, .98, 1.10), half3(1.05, 1.0, .92), smoothstep(26, 34, ws.y)), half3(.80, .98, 1.16), smoothstep(16, 6, ws.y));
+                    // Near the top it is the far bank of the pit: shaded soil with a skin of grass, not a bare grey sheet
+                    cb = lerp(cb, soil * .50 * lerp(.70, 1.10, big) * lerp(.35, 1, smoothstep(0, 1.7, away)) * lerp(.55, 1, smoothstep(0, .7, near)), earth); half turf = smoothstep(.62, .40, SkyMap(ws.xy + float2(0, .55 + .5 * Noise2(ws.xx * 1.7))).b) * step(29, ws.y); turf = max(turf, smoothstep(.25, .5, n.y) * step(29, ws.y));
+                    UNITY_BRANCH if (turf > .01) { half4 mr = Relief(6, mu, dx * 1.6, dy * 1.6); half3 g = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Tiles, sampler_Tiles, mu, 6, dx * 1.6, dy * 1.6).rgb; turf = smoothstep(.3, .6, turf + (mr.b - .5) * .6); cb = lerp(cb, g * .62, turf); tb = lerp(tb, mr.rg * 2 - 1, turf); }
                     half3 nb = normalize(n + au * tb.x + av * tb.y); cb = Stain(cb, ws, nb); return half4(Lit(cb, nb, ws, 1.15) + stainGlow, 1);
                 }
                 if (_Prop > -.5)
                 {   // piers behind the play line: same masonry, held back in value so nobody tries to stand on them
-                    int k = (int)(_Prop + .5); half3 cp = Tile(k, uv, dx, dy, ws); half4 rp = Relief(k, uv, dx, dy); half2 tp = rp.rg * 2 - 1; cp = lerp(dot(cp, LUM).xxx, cp, .7) * .62 * lerp(.6, 1.1, rp.b);
-                    cp = lerp(cp, half3(.055, .085, .028), .8 * smoothstep(.62, .80, Noise2(ws.xy * .7 + 5) + .22 * saturate(n.y))); return half4(lerp(Lit(cp, normalize(n + au * tp.x + av * tp.y), ws, 1), half3(.40, .39, .34), .16), 1);      // a little evening haze in front of it
+                    int k = (int)(_Prop + .5); half3 cp = Tile(k, uv, dx, dy, ws); half4 rp = Relief(k, uv, dx, dy); half2 tp = rp.rg * 2 - 1; cp = lerp(dot(cp, LUM) * half3(.98, 1.0, 1.02), cp, .50) * .58 * half3(.95, 1.0, 1.06) * lerp(.72, 1.1, rp.b);
+                    cp = lerp(cp, half3(.055, .085, .028), .8 * smoothstep(.62, .80, Noise2(ws.xy * .7 + 5) + .22 * saturate(n.y))); return half4(Lit(cp, normalize(n + au * tp.x + av * tp.y), ws, 1) + half3(.010, .012, .013) * SkyVis(ws), 1);      // solid stone: no veil over it, or it looks like glass
                 }
                 // The two strongest materials around this point. Built things keep straight borders, natural ones a ragged border.
                 int here = Node(int2(floor(xy * 4 + .5))); float wob = Built(here) ? 0 : .34; xy += (float2(Noise2(ws.xy * 2.3), Noise2(ws.xy * 2.3 + 17)) - .5) * wob;
@@ -96,7 +100,9 @@ Shader "Wyrwa/Terrain"
                     half own = ma == ICE ? wa : wb, other = ma == ICE ? wb : wa; if (own + (Noise2(ws.xy * 6) - .5) * .5 >= other) return IceLook(ws, n, au, av, uv * 8, max(0, SAMPLE_TEXTURE2D(_Grid, sampler_Grid, (ws.xy * 4 + .5) / GRID).r - .5) * 255 / 36);
                     if (ma == ICE) ma = mb; wb = 0;
                 }
-                half3 c = Tile(ma, uv, dx, dy, ws); half4 r = Relief(ma, uv, dx, dy); half seam = 1;
+                // Seen from far away loam calms down, so that masonry, iron and the players stand out from it
+                half far = smoothstep(.0045, .0090, max(length(dx), length(dy))); float calm = 1 + (ma == 0 ? 1.8 : 0) * far;
+                half3 c = Tile(ma, uv, dx * calm, dy * calm, ws); half4 r = Relief(ma, uv, dx * calm, dy * calm); half seam = 1;
                 if (wb > .01)
                 {
                     half3 c2 = Tile(mb, uv, dx, dy, ws); half4 r2 = Relief(mb, uv, dx, dy); bool built = Built(ma) || Built(mb);
@@ -105,16 +111,16 @@ Shader "Wyrwa/Terrain"
                 half4 grid = SAMPLE_TEXTURE2D(_Grid, sampler_Grid, (ws.xy * 4 + .5) / GRID); float inside = max(0, grid.r - .5) * 255 / 36, below = grid.a * 255 / 32;      // both in units
                 #if !defined(SHADER_API_GLES3)
                 {   // second, finer layer of the same relief: grit and hairline cracks up close, gone by itself in the wide view
-                    half4 fine = Relief(ma, uv * 5.3 + .21, dx * 5.3, dy * 5.3); c *= lerp(.74, 1.22, fine.b); r.rg += (fine.rg - .5) * .55;
+                    half4 fine = Relief(ma, uv * 5.3 + .21, dx * 5.3, dy * 5.3); c *= lerp(.88, 1.10, fine.b); r.rg += (fine.rg - .5) * .28;
                 }
                 #endif
                 half moss = saturate(grid.b * 2 - 1), fresh = saturate(1 - grid.b * 2) * smoothstep(.9, .2, inside); if (ma == 4) fresh = 0;
                 {   // stones and blocks throw small shadows on what lies lower, away from the light at the upper left
-                    static const float D[4] = { .035, .08, .15, .25 }; float2 to = float2(-.56, .83) * .125; half up = 0; [unroll] for (int k = 0; k < 4; k++) up = max(up, Relief(ma, uv + to * D[k], dx, dy).b - r.b - D[k] * 1.1); c *= 1 - .60 * smoothstep(.02, .30, up);
+                    static const float D[4] = { .035, .08, .15, .25 }; float2 to = float2(-.56, .83) * .125; half up = 0; [unroll] for (int k = 0; k < 4; k++) up = max(up, Relief(ma, uv + to * D[k], dx, dy).b - r.b - D[k] * 1.1); c *= 1 - .38 * smoothstep(.02, .30, up);
                 }
-                c *= seam * lerp(.72, 1.12, r.b);
+                c *= seam * lerp(.86, 1.10, r.b);
 
-                bool isFront = n.z < -.5; half onTop = smoothstep(.35, .7, n.y); half2 tn = (r.rg * 2 - 1) * (1.15 + fresh); half under = smoothstep(34, 26, ws.y);
+                bool isFront = n.z < -.5; half onTop = smoothstep(.35, .7, n.y); half2 tn = (r.rg * 2 - 1) * (1.15 + fresh) * (ma == 0 ? 1 - .35 * far : 1); half under = smoothstep(34, 26, ws.y);
                 // Moss: a thick skin on the old surface that hangs over the edge in uneven tongues
                 float drip = .20 + .46 * pow(Noise2(float2(ws.x * 1.9, 3)), 2) + .22 * Noise2(float2(ws.x * 6.1, 9)); half cover = moss > .3 && ma < 2 ? saturate(max(onTop, smoothstep(.0, -.05, below - drip) * step(-.3, n.y))) : 0;
                 half tuft = Noise2(ws.xz * 7 + ws.y * 7);
@@ -125,12 +131,20 @@ Shader "Wyrwa/Terrain"
                     c = lerp(c, green, cover); tn = lerp(tn, (mr.rg * 2 - 1) * 1.2, cover);
                 }
                 c *= 1 - .45 * (1 - cover) * step(.3, moss) * smoothstep(.30, .0, below - drip) * step(below, drip + .3) * (1 - onTop);   // shadow under the moss
+                // Trodden floor: packed grit and sunk stones wherever one can walk on bare ground. It ends in a ragged edge
+                half tread = (1 - cover) * (1 - fresh) * (ma < 2 ? 1 : 0) * max(smoothstep(.45, .75, n.y), smoothstep(.24, .10, below) * smoothstep(.05, .30, n.y) * smoothstep(.25, .5, abs(n.z))), floorLit = 0;
+                UNITY_BRANCH if (tread > .01)
+                {
+                    float2 pu = uv * 1.3 + .13; half4 pr = Relief(8, pu, dx * 1.3, dy * 1.3); half3 pc = SAMPLE_TEXTURE2D_ARRAY_GRAD(_Tiles, sampler_Tiles, pu, 8, dx * 1.3, dy * 1.3).rgb; half l = dot(pc, LUM); tread = smoothstep(.25, .60, tread + (pr.b - .4) * .5 + (Noise2(ws.xz * 1.7 + ws.y) - .5) * .35);
+                    pc = lerp(pc, l * half3(1.02, 1.0, 1.0), smoothstep(26, 14, ws.y) * .5); pc = lerp(pc, l * half3(.88, .98, 1.10), smoothstep(14, 8, ws.y)); pc *= lerp(half3(.60, .46, .34), .95, smoothstep(32, 24, ws.y)) * lerp(.75, 1.10, pr.b);      // up in the daylight it is trodden loam, down in the mine pale grit
+                    c = lerp(c, pc, tread); tn = lerp(tn, (pr.rg * 2 - 1) * 1.2, tread); floorLit = tread;
+                }
                 // Raw ground where something exploded: darker, damp, no worn edge
-                c *= lerp(1, lerp(.42, .80, tuft), fresh); 
+                if (ma < 2) c = lerp(c, dot(c, LUM) * lerp(half3(1.0, .98, 1.0), half3(1.75, 1.02, .58), smoothstep(16, 28, ws.y)), fresh * .75); c *= lerp(1, lerp(.42, .80, tuft), fresh);
                 // Worn pale lip along every edge one can stand on
-                half brow = max(onTop * .75, smoothstep(.20, .06, below) * smoothstep(.08, .32, n.y)); if (isFront || abs(n.z) > .3) c *= lerp(1, .34, smoothstep(.15, .03, inside) * (1 - saturate(brow * 2)) * (1 - cover));   // thin dark edge where one cannot stand
-                half lip = (1 - cover) * (1 - fresh * .55) * brow * (ma == 4 ? .35 : 1); half3 pale = lerp(dot(c, LUM).xxx, half3(.58, .49, .36), .30) * 1.5 * lerp(.50, 1.18, smoothstep(.10, .75, r.b)) * lerp(.80, 1.12, Noise2(ws.xz * 1.3 + ws.y));
-                c = lerp(c, lerp(pale, pale * half3(.88, .98, 1.08), smoothstep(14, 8, ws.y)), lip * lerp(.38, .72, under));
+                half rimUp = smoothstep(.20, .06, below) * smoothstep(.08, .32, n.y) * smoothstep(.25, .5, abs(n.z)), brow = max(onTop * .75, rimUp); if (isFront || abs(n.z) > .3) c *= lerp(1, .34, smoothstep(.15, .03, inside) * (1 - saturate(brow * 2)) * (1 - cover));   // thin dark edge where one cannot stand
+                half lip = (1 - cover) * (1 - fresh * (ma < 2 ? .95 : .55)) * brow * (ma == 4 ? .35 : 1); half3 pale = lerp(dot(c, LUM).xxx, half3(.58, .49, .36), .30) * 1.5 * lerp(.50, 1.18, smoothstep(.10, .75, r.b)) * lerp(.80, 1.12, Noise2(ws.xz * 1.3 + ws.y));
+                c = lerp(c, lerp(pale, pale * half3(.88, .98, 1.08), smoothstep(14, 8, ws.y)), lip * lerp(.38, .72, under) * (1 - floorLit * .85));
                 // The inside of the ground falls off into shade: eyes go to the edges, where the game is
                 if (isFront) c *= lerp(1, lerp(.66, .64, under), smoothstep(.35, 3.2, inside));
                 else c *= lerp(1, .60, saturate((ws.z - .8) / 3) * (1 - onTop * .5));

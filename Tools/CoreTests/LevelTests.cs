@@ -22,7 +22,7 @@ static partial class Program
                     foreach (var e in w.events)
                     {
                         if (e.type is Ev.Fire or Ev.Doom or Ev.Slam && e.a >= 0) use[w.players[e.a].team == side ? 0 : 1]++;
-                        else if (e.type == Ev.Shot) shots[w.players[e.a].team == side ? 0 : 1]++;
+                        else if (e.type == Ev.Shot || e.type == Ev.TridentThrow) shots[w.players[e.a].team == side ? 0 : 1]++;
                         else if (e.type == Ev.Hurt && e.b >= 0 && e.a != e.b) dmg[w.players[e.b].team == side ? 0 : 1] += e.value;
                     }
                 }

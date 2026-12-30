@@ -11,8 +11,14 @@ namespace Wyrwa
 
         public static Material Foliage(string key, float sway = 1, float leaf = .5f, float flap = 0)
         {
-            key = "leaf " + key; if (mats.TryGetValue(key, out var m) && m) return m; m = new Material(Shader.Find("Wyrwa/Foliage")) { name = key, enableInstancing = true };
+            Dress(); key = "leaf " + key; if (mats.TryGetValue(key, out var m) && m) return m; m = new Material(Shader.Find("Wyrwa/Foliage")) { name = key, enableInstancing = true };
             m.SetFloat("_Sway", sway); m.SetFloat("_Leaf", leaf); m.SetFloat("_Flap", flap); return mats[key] = m;
+        }
+        /// <summary>Pictures shared by plants, relics and mine dressing (Dress.hlsl): sprigs, and the same tiles the ground is made of.</summary>
+        static void Dress()
+        {
+            if (Shader.GetGlobalTexture("_Leaves")) return; Shader.SetGlobalTexture("_Leaves", Resources.Load<Texture2D>("Art/Leaves"));
+            Shader.SetGlobalTexture("_DressT", Resources.Load<Texture2DArray>("Art/Tiles")); Shader.SetGlobalTexture("_DressN", Resources.Load<Texture2DArray>("Art/TilesN"));
         }
     }
 }

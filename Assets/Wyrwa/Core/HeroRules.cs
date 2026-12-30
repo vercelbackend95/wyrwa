@@ -34,7 +34,7 @@ namespace Wyrwa
         /// <summary>He pressed the button and may use the skill. True starts the cooldown. Skills that Move starts come here too.</summary>
         public virtual bool Skill(World w, int i, SkillKind k) => false;
         /// <summary>He fires his normal attack. from: his chest, dir: where he aims, w: the version he holds (HeroDef.weapons). Cooldown and shots are counted for him.
-        /// True: he has fired something of his own, with his own event. False: a rocket flies.</summary>
+        /// True: he has fired, with an event of his own. False: nothing happens.</summary>
         public virtual bool Shoot(World w, int i, in WeaponDef weapon, V2 from, V2 dir) => false;
         /// <summary>Every tick for every living player with this hero, after he moved. before: his state before the movement.</summary>
         public virtual void Step(World w, int i, in PlayerState before, in PlayerInput inp, float dt) { }

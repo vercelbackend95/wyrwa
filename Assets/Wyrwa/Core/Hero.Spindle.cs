@@ -4,7 +4,7 @@ using System.IO;
 
 namespace Wyrwa
 {
-    /// <summary>Spindle the Tech Wiz: a mine nobody else sees, himself as a steered drill with a warhead, and a robot spider that hunts on its own.</summary>
+    /// <summary>Spindle the Tech Wiz: a mechanical fist that strikes three times, a mine nobody else sees, himself as a steered drill with a warhead, and a robot spider that hunts on its own.</summary>
     public static class Spindle
     {
         public const byte Number = 1;       // place in Heroes.All
@@ -17,9 +17,21 @@ namespace Wyrwa
         // Spider: seconds it hunts, speed alone and with a prey, how far (along the way) it smells an opponent and carries him to a mine, wrapping, gluing
         public const float SpiderLife = 10f, SpiderSpeed = 14f, CarrySpeed = 17f, SpiderReach = 70f, CarryReach = 34f, WrapTime = 0.3f, GlueTime = 1.5f, SpiderCooldown = 16f;
 
+        // Fist: a punch, a turn of the whole arm that hits everybody round him, and the fist shot out on its pistons with a bang.
+        // Hit: seconds from the press to the blow. Pause: seconds to the next blow, Hurt: damage, both times the number of the weapon. Window: how long after that the series still goes on; Tap: how long a press that came too early is remembered
+        public static readonly float[] FistHit = { 0.07f, 0.12f, 0.17f }, FistPause = { 1, 1.25f, 2.2f }, FistHurt = { 1, 1.2f, 2.25f }, FistLunge = { 6, 4, 9 };
+        public const float FistReach = 2.4f, FistSpin = 2.5f, FistFar = 3.1f, FistWide = 0.32f, FistDig = 1.15f, FistWindow = 0.45f, FistTap = 0.3f;
+        public static readonly WeaponDef[] Fists =
+        {
+            new WeaponDef{ name="Mechaniczna pięść",             rarity=Rarity.Common,    cooldown=0.30f, speed=200, blast=1.9f, damage=20, knock=24, shots=0 },
+            new WeaponDef{ name="Rzadka mechaniczna pięść",      rarity=Rarity.Rare,      cooldown=0.28f, speed=200, blast=2.2f, damage=23, knock=25, shots=24 },
+            new WeaponDef{ name="Epicka mechaniczna pięść",      rarity=Rarity.Epic,      cooldown=0.26f, speed=200, blast=2.5f, damage=27, knock=27, shots=21 },
+            new WeaponDef{ name="Legendarna mechaniczna pięść",  rarity=Rarity.Legendary, cooldown=0.26f, speed=200, blast=3.1f, damage=34, knock=30, shots=15 },
+        };
+
         public static readonly HeroDef Def = new HeroDef
         {
-            name = "Spindle", title = "Spec od wybuchów", art = "spindle", rules = new SpindleRules(), kills = new[] { (Cause.Mine, "mina"), (Cause.DrillBomb, "wiertlo") },
+            name = "Spindle", title = "Spec od wybuchów", art = "spindle", weapons = Fists, weaponIcon = "piesc", rules = new SpindleRules(), kills = new[] { (Cause.Fist, "piesc"), (Cause.Mine, "mina"), (Cause.DrillBomb, "wiertlo") },
             skills = new[]
             {
                 new SkillDef { kind = SkillKind.Mine, icon = "mina", cooldown = MineCooldown, name = "Mina", text = "Wróg widzi ją dopiero, gdy na nią wejdzie." },
@@ -33,6 +45,8 @@ namespace Wyrwa
     {
         /// <summary>Spindle as a drill: seconds left, and where the tip points (radians).</summary>
         public float bore, boreDir;
+        /// <summary>His fist, only on the host. blow: the one under way (1 to 3), blowT: its age. combo: which one comes next (0 to 2) while chain lasts. blowOf: the version of the fist it began with. tap: a press that came too early.</summary>
+        public byte blow, combo, blowOf; public float blowT, chain, tap;
     }
 
     /// <summary>fuse: seconds until it goes off, below zero while nobody has touched it.</summary>
@@ -45,7 +59,7 @@ namespace Wyrwa
         public override bool Busy(in PlayerState p) => p.bore > 0;
         public override bool Firm(in PlayerState p) => p.bore > 0;
         public override bool Steers(in PlayerState p) => p.bore > 0;
-        public override void Clear(ref PlayerState p) { p.bore = 0; }
+        public override void Clear(ref PlayerState p) { p.bore = 0; p.blow = p.combo = 0; p.chain = p.tap = 0; }
 
         static readonly V2[] around = Ring(8);
         static V2[] Ring(int n) { var r = new V2[n]; for (int i = 0; i < n; i++) r[i] = V2.FromAngle(i * 6.2831853f / n); return r; }
@@ -88,9 +102,11 @@ namespace Wyrwa
         public override void Step(World w, int i, in PlayerState before, in PlayerInput inp, float dt)
         {
             ref var p = ref w.players[i];
+            if (p.bore > 0) { p.blow = p.combo = 0; p.chain = p.tap = 0; } else w.StepFist(i, before, inp, dt); if (!p.alive) return;
             if (p.bore > 0) w.Bore(i);
             else if (before.bore > 0) { w.Blast(p.Center, Spindle.DrillRadius, Spindle.DrillDamage, Spindle.DrillKnock, i, Cause.DrillBomb, Ev.DrillBoom, true); w.players[i].vel = new V2(0, 9); }
         }
+        public override bool Shoot(World w, int i, in WeaponDef weapon, V2 from, V2 dir) { w.Punch(i, weapon, from, dir); return true; }
         public override void WorldStep(World w, float dt) { w.StepMines(dt); w.StepSpiders(dt); }
         public override void Blasted(World w, V2 at, float reach, int by, Cause cause) => w.HitSpiders(at, reach, by);
 
@@ -106,11 +122,23 @@ namespace Wyrwa
                 plan.buttons = Btn.None; plan.jump = false; var dir = V2.FromAngle(p.boreDir); plan.aim = plan.target >= 0 ? (plan.foe.Center - p.Center).Angle : p.boreDir + (w.terrain.SolidMetal(p.Center.x + dir.x * 2, p.Center.y + dir.y * 2) || p.Center.y < 4 ? 1.2f : 0); return;
             }
             var d = plan.foe.pos - p.pos; float far = d.Len; bool knows = plan.target >= 0;
+            Brawl(b, w, p, ref plan, d);
             // A mine where somebody is likely to come by: behind himself in a fight, or now and then on the way
             if (Bot.Ready(p, SkillKind.Mine) && p.grounded && b.Chance(plan.use * (knows && far < 12 ? 0.35f : 0.04f)) && w.MineNear(p.team, p.pos, 5) < 0) plan.buttons |= Bot.Key(p, SkillKind.Mine);
             else if (Bot.Ready(p, SkillKind.Spider) && knows && far < 26 && b.Chance(plan.use * 0.6f)) plan.buttons |= Bot.Key(p, SkillKind.Spider);
             // As a drill he reaches people behind cover and below him; the aim has to point there first
             else if (Bot.Ready(p, SkillKind.DrillBomb) && knows && !plan.foe.Untouchable && far > 3 && far < 17 && d.y < 5 && b.Chance(plan.use * (plan.see ? 0.25f : 0.5f))) { plan.aim = d.Angle; plan.buttons |= Bot.Key(p, SkillKind.DrillBomb); }
+        }
+        /// <summary>With a fist he has to go to people. He only strikes what he can reach: somebody close by, or ground that is in his way.</summary>
+        static void Brawl(Bot b, World w, in PlayerState p, ref BotPlan plan, V2 d)
+        {
+            bool near = false; if (plan.target >= 0 && plan.see)
+            {
+                near = plan.dist < Spindle.FistReach + 0.3f; bool chase = plan.dist < 16 && Math.Abs(d.y) < 6 && !plan.foe.Untouchable && p.hp > 18;
+                if (chase) { plan.move = Math.Abs(d.x) > 1.1f ? Math.Sign(d.x) : 0; if (d.y > 1.4f && Math.Abs(d.x) < 7 && (p.grounded || p.wall != 0 || p.airJumps > 0 && p.vel.y < 1)) plan.jump = true; else if (d.y <= 1.4f && plan.dist < 5 && !b.Chance(0.02f)) plan.jump = false; }
+                if (near && !plan.foe.Untouchable && plan.use > 0 && b.Chance(0.03f + 0.22f * b.skill)) plan.buttons |= Btn.Fire;
+            }
+            if (near || (plan.buttons & Btn.Fire) == 0) return; w.terrain.Ray(p.Center, V2.FromAngle(plan.aim), Spindle.FistReach, out bool ground); if (!ground) plan.buttons &= ~Btn.Fire;
         }
         public override int Danger(World w, int me, in PlayerState p, out bool low)
         {   // only what a person would see too: a mine that has come up, a spider close by
@@ -123,6 +151,54 @@ namespace Wyrwa
     public sealed partial class World
     {
         public readonly List<Mine> mines = new List<Mine>(); public readonly List<SpiderMind> spiders = new List<SpiderMind>();
+
+        // ---------- fist ----------
+
+        /// <summary>The next blow of the series begins. What it hits is decided a moment later, in StepFist.</summary>
+        internal void Punch(int i, in WeaponDef w, V2 from, V2 dir)
+        {
+            ref var p = ref players[i]; int n = p.combo; p.fireCd = w.cooldown * Spindle.FistPause[n]; p.blow = (byte)(n + 1); p.blowOf = p.weapon; p.blowT = 0; p.combo = (byte)((n + 1) % 3); p.chain = p.fireCd + Spindle.FistWindow; p.tap = 0; Emit(Ev.Punch, i, -1, from, p.aim, (byte)(n + 1 | p.weapon << 4)); if (n < 2) Lunge(ref p, dir, Spindle.FistLunge[n]);
+        }
+        /// <summary>The weight of the fist pulls him along. Up only from the ground, so nobody flies by punching the sky.</summary>
+        static void Lunge(ref PlayerState p, V2 dir, float force)
+        {
+            const float most = 15; float x = p.vel.x + dir.x * force; if (Math.Abs(x) <= most || Math.Abs(x) < Math.Abs(p.vel.x)) p.vel.x = x; else p.vel.x = Math.Abs(p.vel.x) > most ? p.vel.x : Math.Sign(x) * most;
+            if (dir.y < -0.3f && !p.grounded) p.vel.y = Math.Min(p.vel.y, dir.y * force); else if (dir.y > 0.45f && p.grounded && force > 8) { p.vel.y = Math.Max(p.vel.y, dir.y * 12); p.grounded = false; p.coyote = 0; }
+        }
+
+        internal void StepFist(int i, in PlayerState before, in PlayerInput inp, float dt)
+        {
+            ref var p = ref players[i]; p.tap = Math.Max(0, p.tap - dt); if (p.chain > 0 && (p.chain -= dt) <= 0) { p.chain = 0; p.combo = 0; }
+            if (inp.Has(Btn.Fire) && (before.prev & Btn.Fire) == 0 && p.fireCd > 0) p.tap = Spindle.FistTap;
+            if (p.blow > 0) { float was = p.blowT, hit = Spindle.FistHit[p.blow - 1]; p.blowT += dt; if (was < hit && p.blowT >= hit) { int n = p.blow; p.blow = 0; Land(i, n); if (!p.alive) return; } }
+            if (p.tap > 0 && p.fireCd <= 0 && !inp.Has(Btn.Fire) && !p.Busy) Fire(i);
+        }
+
+        void Land(int i, int blow)
+        {
+            ref var p = ref players[i]; var w = Weapons.Of(p.hero, p.blowOf); var from = p.Center + new V2(0, 0.1f); var dir = V2.FromAngle(p.aim); float hurt = w.damage * Spindle.FistHurt[blow - 1];
+            if (blow == 3) Lunge(ref p, dir, Spindle.FistLunge[2]);
+            float want = blow == 3 ? Spindle.FistFar : Spindle.FistReach, reach = terrain.Ray(from, dir, want, out bool wall); var end = from + dir * reach; bool any = false;
+            for (int k = 0; k < players.Length; k++)
+            {
+                if (!Rival(k, i)) continue; ref var e = ref players[k]; var to = e.Center - from; V2 at = default; bool hit = false;
+                if (blow == 2)
+                {   // all round him: whoever has any part of his body in the circle
+                    at = new V2(M.Clamp(from.x, e.pos.x - Tune.HalfW, e.pos.x + Tune.HalfW), M.Clamp(from.y, e.pos.y, e.pos.y + Tune.Height)); hit = (at - from).Len < Spindle.FistSpin;
+                    if (hit) { terrain.Ray(from, to.Norm, Math.Max(0, to.Len - 0.5f), out bool cover); hit = !cover; }
+                }
+                else for (float s = 0; s <= reach && !hit; s += 0.15f) if (Touches(e, from + dir * s, Spindle.FistWide)) { hit = true; at = from + dir * s; if (blow == 3) end = from + dir * Math.Min(reach, s + 0.35f); }
+                if (!hit) continue; any = true; if (blow == 3) { Emit(Ev.PunchHit, k, i, at, p.aim, 3); break; }          // the bang takes care of the rest
+                var push = blow == 1 ? dir * 6 + new V2(0, 2) : new V2(Math.Sign(to.x) * 5, 4); if (!e.Untouchable) Emit(Ev.PunchHit, k, i, at, blow == 1 ? p.aim : to.Angle, (byte)blow); Damage(k, i, hurt, push, Cause.Fist);
+            }
+            if (!p.alive) return;
+            if (blow == 3) { for (int k = 0; k < spiders.Count && !any; k++) any = spiders[k].it.team != p.team && (spiders[k].it.pos - end).Len < 1.2f; if (any || wall) Blast(end, w.blast, hurt, w.knock, i, Cause.Fist, Ev.PunchBoom, true); return; }
+            HitSpiders(blow == 2 ? from : end, blow == 2 ? Spindle.FistSpin : 1, i);
+            // The middle is free, but his body would get stuck on something: the fist clears it away, so that he fits through his own tunnel
+            for (float s = 0.15f; s < 1.2f && !wall; s += 0.15f) { var q = p.pos + dir * s; if (!Movement.Overlaps(terrain, q.x, q.y) || Math.Abs(dir.x) > 0.3f && !Movement.Overlaps(terrain, q.x, q.y + Tune.StepUp)) continue; wall = true; end = from + dir * s; }
+            if (!wall) return;
+            var m = terrain.MatAt(end.x + dir.x * 0.2f, end.y + dir.y * 0.2f); Emit(Ev.PunchWall, i, -1, end, p.aim, (byte)m); if (m != Mat.Metal) Carve(end + dir * 0.45f, m == Mat.Rock ? Spindle.FistDig * 1.35f : Spindle.FistDig, i);
+        }
 
         // ---------- mine ----------
 

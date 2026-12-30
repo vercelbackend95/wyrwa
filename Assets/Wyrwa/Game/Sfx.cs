@@ -76,6 +76,8 @@ namespace Wyrwa
             uint seed = 5381; foreach (char c in n) seed = seed * 33 + c;
             var a = new AudioClip[variants]; for (int v = 0; v < variants; v++) { var g = new Synth(Hz, len, seed + (uint)v * 977 | 1); f(g, v); a[v] = Clip(n, g.Done(peak), Hz); if (v == 0 && cave) echo[n] = Clip(n + " echo", g.Echo(1.9f, 0).Done(peak * .62f), Low); } clips[n] = a;
         }
+        /// <summary>A sound without a seam, for Hold. over: seconds in which its end melts into its beginning.</summary>
+        public void AddLoop(string n, float len, float over, float peak, Action<Synth> f) { uint seed = 5381; foreach (char c in n) seed = seed * 33 + c; var g = new Synth(Low, len, seed | 1); f(g); clips[n] = new[] { Clip(n, g.Loop(over, peak), Low) }; }
         static AudioClip Clip(string n, float[] d, int hz) { var a = AudioClip.Create(n, d.Length, 1, hz, false); a.SetData(d, 0); return a; }
 
         // ---------- playing ----------

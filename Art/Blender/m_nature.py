@@ -4,20 +4,30 @@
 # Vertex alpha is how much the wind moves a point (0 = stands still). Shown with the Foliage shader.
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
-FULL = os.environ.get('FULL') == '1'; R = random.Random(); PV, PF, PC, PN = [], [], [], []; SLOT = [0]
+FULL = os.environ.get('FULL') == '1'; R = random.Random(); PV, PF, PC, PN, PU = [], [], [], [], []; SLOT = [0]
 def nz(p, f=1, s=0): return noise.noise(Vector(p) * f + Vector((s * 7.3, s * 3.1, s)))
 def col(h, k=1): return [x * k for x in lin(h)]
 def mixc(a, b, t): t = max(0, min(1, t)); return [x + (y - x) * t for x, y in zip(a, b)]
-def add(v, f, c, n=None):
-    """v: points, f: faces, c: one rgba per point, n: optional normal per point."""
-    if n: v = [Vector(p) for p in v]; f = [q if sum(((v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(n[i]) for i in q)) >= 0 else tuple(reversed(q)) for q in f]      # front sides agree with the painted light
-    k = len(PV); PV.extend(Vector(p) for p in v); PF.extend(tuple(i + k for i in q) for q in f); PC.extend(c); PN.extend(n if n else [None] * len(v))
+# Pictures: a leaf card has its place in Leaves.png (0..1). Bark, timber and iron take a layer of the ground tiles; the layer is packed into the
+# number, u + 100 * (layer + 1), and the strip of the trim tile the same way into v. No picture at all: 0, 0. Read by Dress.hlsl.
+BARK, TRIM, TIMBER, IRON, BONE, ROPE = 7, 9, 0, 1, 2, 3
+def pic(layer, u, v, strip=None): return (u + 100 * (layer + 1), v if strip is None else v + 100 * (strip + 1))
+def add(v, f, c, n=None, uv=None):
+    """v: points, f: faces, c: one rgba per point, n: optional normal per point, uv: per face a list of corners."""
+    if n and uv:
+        v = [Vector(p) for p in v]; g, w = [], []
+        for q, t in zip(f, uv): flip = sum(((v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(n[i]) for i in q)) < 0; g.append(tuple(reversed(q)) if flip else q); w.append(list(reversed(t)) if flip else t)
+        f, uv = g, w
+    elif n: v = [Vector(p) for p in v]; f = [q if sum(((v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(n[i]) for i in q)) >= 0 else tuple(reversed(q)) for q in f]      # front sides agree with the painted light
+    k = len(PV); PV.extend(Vector(p) for p in v); PF.extend(tuple(i + k for i in q) for q in f); PU.extend(uv or [[(0, 0)] * len(q) for q in f]); PC.extend(c); PN.extend(n if n else [None] * len(v))
 def make(name):
-    me = bpy.data.meshes.new(name); me.from_pydata(PV, [], PF); me.validate(); me.update(); a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+    me = bpy.data.meshes.new(name); me.from_pydata(PV, [], PF); me.update(); ul = me.uv_layers.new(name='UV'); w = [t for q in PU for t in q]
+    for i in range(len(w)): ul.data[i].uv = w[i]
+    a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
     for i, l in enumerate(me.loops): a.data[i].color = PC[l.vertex_index]
     for p in me.polygons: p.use_smooth = True
     vn = [tuple(PN[i].normalized()) if PN[i] else tuple(me.vertices[i].normal) for i in range(len(me.vertices))]; me.normals_split_custom_set_from_vertices(vn)
-    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); o.location = (SLOT[0], 0, 0); xs = [v.x for v in PV]; SLOT[0] += max(xs) - min(xs) + .8; PV.clear(); PF.clear(); PC.clear(); PN.clear(); return o
+    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); o.location = (SLOT[0], 0, 0); xs = [v.x for v in PV]; SLOT[0] += max(xs) - min(xs) + .8; PV.clear(); PF.clear(); PC.clear(); PN.clear(); PU.clear(); return o
 def curve(p, n):
     """Smooth line through the points."""
     out = []; p = [Vector(q) for q in p]; m = len(p)
@@ -38,14 +48,30 @@ def tube(pts, r, c, sides=7, ridge=.0, sway=lambda p: 0, moss=0, twist=0, seed=0
             C.append((*cc, sway(p)))
     for i in range(n - 1):
         for k in range(sides): j = (k + 1) % sides; F.append((i * sides + k, i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k))
-    if cap: F.append(tuple(range(sides - 1, -1, -1))); F.append(tuple((n - 1) * sides + k for k in range(sides)))
-    add(V, F, C)
+    ln = [0]
+    for i in range(1, n): ln.append(ln[-1] + (pts[i] - pts[i - 1]).length)
+    rope = c in ('8A7550',); it = c in ('30353B', '3A4149', '5A3A28'); d = 1.6 if rope else .45; ci = 6.2832 * max(rf(.5), .02) * (1.25 if rope or it else .30); W = lambda i, k: pic(TRIM, ln[i] * (1 if rope else .4), k / sides * (1 if rope else ci), ROPE if rope else IRON) if rope or it else pic(BARK, k / sides * ci + seed * .37 % 1, ln[i] * .30)
+    if rope or it: g = .30 if rope else .36; C = [(*[g + (x - g) * .25 for x in q[:3]], q[3]) for q in C]
+    else: C = [neutral(q, base) for q in C]
+    U = [[W(i, k), W(i, k + 1), W(i + 1, k + 1), W(i + 1, k)] for i in range(n - 1) for k in range(sides)]
+    if cap: F.append(tuple(range(sides - 1, -1, -1))); F.append(tuple((n - 1) * sides + k for k in range(sides))); U += [[W(0, 0)] * sides, [W(n - 1, 0)] * sides]
+    add(V, F, C, None, U)
+def neutral(q, base, k=.66):
+    """The bark picture brings its own brown: keep only how light the paint was, and moss as a green cast."""
+    l = lambda x: x[0] * .3 + x[1] * .55 + x[2] * .15
+    if q[1] > q[0] * 1.02: g = min(1.4, l(q) / .20); return (.36 * g, .66 * g, .18 * g, q[3])
+    g = max(.4, min(1.7, l(q) / max(l(base), .001) * .85)); return (k * g, k * g, k * g, q[3])
+CELL = [1]                                                                       # which sprig of Leaves.png is used: 0 oak, 1 beech, 2 ivy, 3 thin twig
+def sprig(p, d, n, s, c, a, cell, light=None, droop=.18, tip=1.0):
+    """One card with a painted sprig. p: middle, d: growth, n: which way it faces, light: normal used for shading."""
+    d = d.normalized(); q = d.cross(n).normalized(); n = q.cross(d).normalized(); u0, v0 = (cell % 2) * .5, (cell // 2) * .5; V, C, NN = [], [], []; L = light or n; f = R.random() < .5
+    for j, t in enumerate((0, .5, 1)):
+        m = p + d * s * (t - .45) - n * s * droop * (t - .3) ** 2 * 1.6; k = .72 + .40 * t * tip
+        for x in (-1, 1): V.append(m + q * s * .5 * x - n * s * .06 * (1 if j == 1 else .2) * -1); C.append((*[min(1.5, y * k) for y in c], a + .06 * t)); NN.append((L + q * x * .28 + d * .25 * (t - .4)).normalized())
+    w = lambda j, x: (u0 + .5 * (.03 + .94 * ((x if not f else 1 - x))), v0 + .5 * (.02 + .96 * j / 2)); add(V, [(0, 1, 3, 2), (2, 3, 5, 4)], C, None, [[w(0, 0), w(0, 1), w(1, 1), w(1, 0)], [w(1, 0), w(1, 1), w(2, 1), w(2, 0)]]); PN[-6:] = NN
 def card(p, out, size, c, a, leaves=3, width=.50):
-    """A spray of folded, pointed leaves fanned around one stalk; lit as if it were part of the round crown."""
-    out = out.normalized(); side = out.cross(Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-1, 1)))).normalized(); fwd = side.cross(out).normalized(); fwd = (fwd + out * R.uniform(.1, .6)).normalized()
-    for k in range(leaves):
-        w = (k - (leaves - 1) / 2) * R.uniform(.7, 1.0); d = (fwd * math.cos(w) + side * math.sin(w)); q = d.cross(out).normalized(); L = size * R.uniform(.75, 1.15); W = L * width * .5; drop = out * L * .16; k2 = R.uniform(.8, 1.22); cc = [x * k2 for x in c]
-        blade(p, d, q, out, L, W, drop, cc, a)
+    """A small spray for undergrowth, seen from the front."""
+    out = out.normalized(); d = Vector((R.uniform(-1, 1), R.uniform(-.3, .1), R.uniform(-.9, .6))) if CELL[0] == 2 else out + Vector((R.uniform(-.7, .7), R.uniform(-.3, .3), R.uniform(-.2, .5))); n = (out * .5 + Vector((R.uniform(-.35, .35), -1, .15))).normalized(); sprig(p, d, n, size * 1.9, [x * (1.15 if CELL[0] == 2 else 1.45) for x in c], a, CELL[0], (out + n).normalized())
 def blade(p, d, q, o, L, W, drop, c, a, dark=.6):
     """One leaf with a round belly and a fine tip, bent along its length: 8 points, 7 triangles. d: along it, q: across, o: outwards."""
     V, C, NN = [p], [(*[x * dark for x in c], a)], [o + q * .1]
@@ -88,28 +114,30 @@ REC = []                                                                        
 def thin(pts, n):
     """The same line with n points."""
     m = len(pts) - 1; return [pts[min(int(t), m - 1)].lerp(pts[min(int(t), m - 1) + 1], t - min(int(t), m - 1)) for t in (m * i / (n - 1) for i in range(n))]
-def foliage(p, r, pal, budget, a, size=.36, flat=.62):
-    """Light leaf mass, about `budget` triangles: a mid-tone body, big shaded leaves lying close to it, then sprays on the shell. No dark ball can show through."""
-    seed = p.x + p.z; shade = lambda o, k=0: max(0, min(1, .46 + o.z * .46 - o.x * .20 - o.y * .10 + k)); tone = lambda l: mixc(mixc(pal[0], pal[1], l * 1.7), pal[2], (l - .55) * 2)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2); b = act(); dirs = [v.co.normalized() for v in b.data.vertices]; F = [tuple(q.vertices) for q in b.data.polygons]; bpy.data.objects.remove(b)
-    add([p + Vector((o.x * r * .56, o.y * r * .46, o.z * r * flat * .60)) * (1 + .5 * nz(o, 1.7, seed)) for o in dirs], F, [(*[x * (.42 + .40 * shade(o)) for x in tone(shade(o) * .8)], a) for o in dirs], dirs)
-    inner = max(8, int(budget * .22 / 18)); outer = max(8, int((budget - 80 - inner * 18) / 18))
-    for i in range(inner):                                                       # one triangle per leaf, laid flat over the body
-        z = 1 - 2 * (i + .5) / inner; w = i * 2.39996 + R.uniform(-.3, .3); q = math.sqrt(1 - z * z); o = Vector((math.cos(w) * q, math.sin(w) * q, z)); c = p + Vector((o.x * r * .70, o.y * r * .58, o.z * r * flat * .74)) * (1 + .4 * nz(o, 1.5, seed)); u = o.cross(Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-1, 1)))).normalized(); v = o.cross(u); l = shade(o, R.uniform(-.15, .1)); k = [x * (.50 + .45 * l) for x in tone(l * .9)]; s = size * R.uniform(1.15, 1.6)
-        for j in range(3): t = j * 2.0944 + R.uniform(-.35, .35); d = u * math.cos(t) + v * math.sin(t); e = u * -math.sin(t) + v * math.cos(t); m = R.uniform(.85, 1.15); blade(c, d, e, o, s, s * .30, o * s * .22, [x * m for x in k], a, .75)
-    for i in range(outer):
-        z = 1 - 2 * (i + .5) / outer; w = i * 2.39996 + 1 + R.uniform(-.3, .3); q = math.sqrt(1 - z * z); o = Vector((math.cos(w) * q, math.sin(w) * q, z)); rr = r * min(1.14, R.uniform(.70, 1.10) + .5 * nz(o, 1.4, p.x * 3 + p.z)); l = shade(o, R.uniform(-.2, .2)); card(p + Vector((o.x * rr, o.y * rr * .8, o.z * rr * flat)), o + Vector((0, -.15, .35)), size * R.uniform(.8, 1.2), [x * (.58 + .58 * l) for x in tone(l)], a, 3, .56)
-def lighten(budget):
+def foliage(p, r, pal, budget, a, size=.36, flat=.62, cell=1):
+    """A crown of painted sprigs: one big and several small clouds grown together, dark inside, warm and light towards the sun (upper left, in front)."""
+    blobs = [(p, r * .86)]; k = 5 if r > .6 else 3
+    for i in range(k): w = i * 6.283 / k + R.uniform(-.4, .4); q = r * R.uniform(.55, .82); blobs.append((p + Vector((math.cos(w) * q, math.sin(w) * q * .55, r * flat * R.uniform(-.35, .55))), r * R.uniform(.42, .60)))
+    area = sum(b[1] ** 2 for b in blobs); s0 = size * (2.05 if r > .6 else 1.7); n = max(10, budget // 4)
+    for shell, share, k0 in ((.40, .16, .30), (.74, .32, .62), (1.0, .52, 1.0)):
+        for c, br in blobs:
+            m = max(3, int(n * share * br * br / area))
+            for i in range(m):
+                z = 1 - 2 * (i + .5) / m; w = i * 2.39996 + R.uniform(-.4, .4); q = math.sqrt(1 - z * z); o = Vector((math.cos(w) * q, math.sin(w) * q, z)); e = c + Vector((o.x, o.y * .8, o.z * (flat + .18))) * br * shell * R.uniform(.88, 1.10)
+                if shell > .5 and any((e - c2).length < b2 * .62 for c2, b2 in blobs if c2 is not c): continue
+                out = ((e - p).normalized() + o).normalized(); l = max(0, min(1, .44 + out.z * .42 - out.x * .24 - out.y * .10 + R.uniform(-.16, .16))) * (.55 + .45 * k0); t = mixc(mixc(pal[0], pal[1], l * 1.8), pal[2], (l - .52) * 2.2); hue = R.uniform(-.10, .10); t = [t[0] * (1 + hue), t[1] * (1 - hue * .3), t[2]]
+                face = (o * .55 + Vector((R.uniform(-.45, .45), -.95, R.uniform(-.2, .5)))).normalized(); grow = o + Vector((R.uniform(-.6, .6), 0, R.uniform(-.75, .15))); far = shell > .9 and R.random() < .16; sprig(e, grow, face, s0 * R.uniform(.78, 1.18), [x * (.55 + .95 * l) * (.45 + .75 * k0) * 1.12 for x in t], a, 3 if far else cell, (out * .85 + face * .35).normalized())
+def lighten(budget, cell=1):
     """Replaces the dense tree just built with a light one on the same skeleton."""
-    rec = list(REC); PV.clear(); PF.clear(); PC.clear(); PN.clear()
+    rec = list(REC); PV.clear(); PF.clear(); PC.clear(); PN.clear(); PU.clear()
     for k in rec:
         if k[0] != 'tube': continue
-        _, pts, r, c, sides, ridge, sw, moss, twist, seed, cap = k; n = len(pts); m, q = (44, 20) if sides > 8 else (14, 10) if n > 9 else (12, 9) if n > 3 else (6, 7 if ridge else 5); tube(thin(curve(pts, 4), m) if n > 3 else thin(pts, m), r, c, q, ridge * .85, sw, moss, twist, seed, sides > 8 or (n == 3 and ridge > 0))
+        _, pts, r, c, sides, ridge, sw, moss, twist, seed, cap = k; n = len(pts); m, q = (54, 24) if sides > 8 else (16, 11) if n > 9 else (12, 9) if n > 3 else (6, 7 if ridge else 5); tube(thin(curve(pts, 4), m) if n > 3 else thin(pts, m), r, c, q, ridge * .85, sw, moss, twist, seed, sides > 8 or (n == 3 and ridge > 0))
     crowns = [k for k in rec if k[0] == 'clump']
     if crowns:
-        left = budget - sum(len(f) - 2 for f in PF); area = sum(k[2] ** 1.6 for k in crowns)
-        for _, p, r, pal, a, size, flat in crowns: foliage(p, r, pal, left * r ** 1.6 / area, a, size * (.84 + .16 * r), flat)
-def tree(name, seed, h, lean, pal, r0, spread, n=46, bark='5A4636', leaf=.27, crowns=7, knots=True):
+        area = sum(k[2] ** 1.6 for k in crowns)
+        for _, p, r, pal, a, size, flat in crowns: foliage(p, r, pal, int(budget * r ** 1.6 / area), a, size * (.84 + .16 * r), flat, cell)
+def tree(name, seed, h, lean, pal, r0, spread, n=46, bark='5A4636', leaf=.27, crowns=7, knots=True, cell=1):
     R.seed(seed); REC.clear(); sw = lambda p: min(.62, (max(0, p.z) / h) ** 1.6 * .58); x = z = 0; pts = [(0, 0, -.35)]; a = lean
     for i in range(6): a += (.62 if i % 2 else -.62) * R.uniform(.5, 1.15) - (a - lean) * .45; x += math.sin(a) * h * .115; z += math.cos(a) * h * .125; pts.append((x, R.uniform(-.12, .12), z))
     P = curve(pts, 4); tube(P, lambda t: r0 * (1.2 - .85 * t) * (1 + .7 * max(0, .22 - t) * 4), bark, 14, .55, sw, .42, 3.4, seed)
@@ -123,12 +151,12 @@ def tree(name, seed, h, lean, pal, r0, spread, n=46, bark='5A4636', leaf=.27, cr
         for j in range(2): f = C[5] + Vector((R.uniform(-.5, .5), R.uniform(-.4, .4), R.uniform(.15, .55))) * l * .7; tube([C[5], (C[5] + f) / 2 + Vector((0, 0, -.05)), f], lambda u: r0 * (.17 - .12 * u), bark, 4, 0, sw, 0, 0, j, False)
     if pal:
         for k, e in enumerate(tips): clump(e + Vector((0, 0, .1)), spread * R.uniform(.40, .74), pal, int(n * R.uniform(.8, 1.2)), sw(e), leaf, True, R.uniform(.5, .85))
-    if not FULL: lighten(14000)
+    lighten(3600, cell)
     return make(name)
 GREEN = [col('2E4420'), col('6F8F3A'), col('B7B552')]; AMBER = [col('6B3A16'), col('C2752A'), col('E3A640')]; CRIM = [col('4A2014'), col('984322'), col('CC7A34')]; OLIVE = [col('26381F'), col('56752F'), col('A39A3E')]
 
 def nature():
-    tree('TreeA', 3, 4.6, .16, GREEN, .30, 1.75, 135); tree('TreeB', 11, 3.9, -.30, AMBER, .25, 1.6, 125); tree('TreeC', 23, 5.4, -.08, CRIM, .28, 1.65, 118, crowns=8); tree('TreeD', 31, 3.1, .45, OLIVE, .23, 1.45, 118, crowns=6); tree('TreeDead', 41, 4.0, .34, None, .24, 1.5, bark='4E443C')
+    tree('TreeA', 3, 4.6, .16, GREEN, .30, 1.75, 135); tree('TreeB', 11, 3.9, -.30, AMBER, .25, 1.6, 125, cell=0); tree('TreeC', 23, 5.4, -.08, CRIM, .28, 1.65, 118, crowns=8, cell=0); tree('TreeD', 31, 3.1, .45, OLIVE, .23, 1.45, 118, crowns=6); tree('TreeDead', 41, 4.0, .34, None, .24, 1.5, bark='4E443C')
     # undergrowth
     R.seed(5)
     for k in range(8):                                                           # fern: arching fronds on real stalks, paired leaflets that shorten towards the tip
@@ -138,7 +166,7 @@ def nature():
             t = (j + 1.8) / 16; f = t * m; i = min(m - 1, int(f)); p = C[i].lerp(C[i + 1], f - i); dr = (C[i + 1] - C[i]).normalized(); r = l * .31 * math.sin(math.pi * min(1, .16 + t * .84)) ** .8 + .02; c = [x * (.72 + .55 * t) for x in g]
             for sd in (-1, 1): e = (q * sd + dr * .55 - UP * .15).normalized(); blade(p, e, dr, nn, r, r * .16, UP * r * .22, c, .05 + .42 * t, .55)
     make('Fern')
-    for k in range(6): (clump if FULL else foliage)(Vector((R.uniform(-.55, .55), R.uniform(-.1, .3), .26 + .22 * R.random())), R.uniform(.30, .44), OLIVE if k % 2 else GREEN, 26 if FULL else 620, .16, .22 if FULL else .24, **(dict(core=True, flat=.85) if FULL else dict(flat=.85)))
+    for k in range(6): foliage(Vector((R.uniform(-.55, .55), R.uniform(-.1, .3), .26 + .22 * R.random())), R.uniform(.30, .44), OLIVE if k % 2 else GREEN, 150, .16, .20, .85)
     make('Shrub')
     for k in range(8):                                                           # bramble canes with thorns and a few red leaves
         w = R.uniform(0, 6.28); l = R.uniform(.7, 1.5); d = Vector((math.cos(w), math.sin(w) * .5, 0)); C = curve([Vector((R.uniform(-.2, .2), 0, -.05)), d * l * .3 + Vector((0, 0, l * .55)), d * l * .75 + Vector((0, 0, l * .5)), d * l + Vector((0, 0, .02))], 4); tube(C, lambda t: .026 - .015 * t, '4A2E2A', 4, 0, lambda p: min(.3, p.z * .3), 0, 0, k, False)
@@ -175,7 +203,7 @@ def nature():
         x = -1 + k * .26 + R.uniform(-.1, .1); l = R.uniform(.7, 2.3); y = R.uniform(-.2, .3); tube(curve([(x, y, .3), (x + R.uniform(-.15, .15), y, -l * .3), (x + R.uniform(-.3, .3), y, -l * .7), (x + R.uniform(-.4, .4), y, -l)], 3), lambda t: R.uniform(.05, .10) * (1.05 - t), '46352A', 5, .25, lambda p: max(0, min(.4, -p.z * .18)), 0, 0, k, False)
     make('RootBeard')
     # ivy that hangs over masonry: one plant. A runner grips the edge, every strand grows out of it, side shoots tie neighbours together, leaves overlap like tiles
-    RED = col('8A4A28'); IV = [col('2B4520'), col('55752F'), col('93A848')]; run = curve([(-.86, .02, .02), (-.45, -.05, .10), (0, -.04, .05), (.42, -.06, .11), (.84, .02, .03)], 3); blow = lambda p: max(0, min(.4, -p.z * .17)); tube(run, lambda t: .034 - .012 * abs(t - .5), '3A3020', 4, .2, lambda p: 0, cap=False)
+    CELL[0] = 2; RED = col('8A4A28'); IV = [col('2B4520'), col('55752F'), col('93A848')]; run = curve([(-.86, .02, .02), (-.45, -.05, .10), (0, -.04, .05), (.42, -.06, .11), (.84, .02, .03)], 3); blow = lambda p: max(0, min(.4, -p.z * .17)); tube(run, lambda t: .034 - .012 * abs(t - .5), '3A3020', 4, .2, lambda p: 0, cap=False)
     def leafy(q, z, k, s): t = max(0, min(1, .62 + z * .30 + R.uniform(-.28, .28))); c = mixc(mixc(IV[0], IV[1], t * 1.8), IV[2], (t - .55) * 2) if R.random() > .035 else RED; card(q + Vector((0, -.03, 0)), Vector((R.uniform(-.35, .35), -1, .30)), s * (1 if c is not RED else .8), c, blow(q), k, .72)
     for i in range(17): t = i / 16 * (len(run) - 1); q = run[min(int(t), len(run) - 2)].lerp(run[min(int(t), len(run) - 2) + 1], t - min(int(t), len(run) - 2)); leafy(q + Vector((R.uniform(-.04, .04), 0, R.uniform(-.07, .06))), .5, 3, .23)
     hang = []
@@ -183,7 +211,7 @@ def nature():
         x = -.72 + i * .205; q = min(run, key=lambda v: abs(v.x - x)); C = curve([q, (x + R.uniform(-.05, .05), -.05, -l * .35), (x + R.uniform(-.12, .12), -.03, -l * .7), (x + R.uniform(-.16, .16), 0, -l)], 3); hang.append(C); tube(C, lambda t: .016 - .009 * t, '3A3020', 3, 0, blow, 0, 0, 0, False); m = int(l / .15)
         for j in range(1, m + 1): t = j / m * (len(C) - 1); v = C[min(int(t), len(C) - 2)].lerp(C[min(int(t), len(C) - 2) + 1], t - min(int(t), len(C) - 2)); leafy(v + Vector((R.uniform(-.07, .07) * (1 - .6 * j / m), 0, 0)), -j / m, 3 if j < m * .6 else 2, .25 - .09 * j / m)
     for A, B, i, j in ((0, 1, 4, 6), (1, 2, 3, 5), (2, 3, 6, 4), (3, 4, 4, 5), (4, 5, 6, 5), (5, 6, 3, 5), (6, 7, 4, 6)): a, b = hang[A][i], hang[B][j]; C = [a, (a + b) / 2 + Vector((0, -.03, -.09)), b]; tube(C, .010, '3A3020', 3, 0, blow, 0, 0, 0, False); leafy(C[1], C[1].z * .5, 3, .20)
-    make('Ivy')
+    make('Ivy'); CELL[0] = 1
     relics(); creatures()
 
 def iron(v): return [(*col(R.choice(('2A2F35', '343A41', '5A3524')), R.uniform(.8, 1.15)), 0) for _ in v]
@@ -195,7 +223,14 @@ def bar(a, b, w, c='6B4A2E', d=None, wear=.2, sway=lambda p: 0):
         for k, (x, y) in enumerate(((-1, -.7), (-.7, -1), (.7, -1), (1, -.7), (1, .7), (.7, 1), (-.7, 1), (-1, .7))): q = p + (u * x * w + s * y * d) * .5 * (1 + wear * nz(p * 2 + Vector((x, y, 0)), 1.7)); V.append(q); C.append((*col(c, R.uniform(.72, 1.1) * (1.15 if k % 2 else .9)), sway(q)))
     F = [(i * 8 + k, i * 8 + (k + 1) % 8, i * 8 + 8 + (k + 1) % 8, i * 8 + 8 + k) for i in range(n) for k in range(8)] + [tuple(range(7, -1, -1)), tuple(n * 8 + k for k in range(8))]; F = [tuple(reversed(f)) for f in F] if (u.cross(s)).dot(t) < 0 else F; nn = []
     for i, q in enumerate(V): k = i % 8; x, y = ((-1, -.4), (-.4, -1), (.4, -1), (1, -.4), (1, .4), (.4, 1), (-.4, 1), (-1, .4))[k]; nn.append(u * x + s * y)
-    add(V, F, C, nn)
+    ir = c in ('30353B', '3A4149', '3A332C') and c != '3A332C'; L = (b - a).length; pr = [0]
+    for k in range(8): e = lambda j: Vector(((-1, -.7, .7, 1, 1, .7, -.7, -1)[j % 8] * w, (-.7, -1, -1, -.7, .7, 1, 1, .7)[j % 8] * d)) * .5; pr.append(pr[-1] + (e(k + 1) - e(k)).length)
+    o1, o2 = R.random() * 3, R.random(); W = lambda i, k: pic(TRIM, i / n * L * .36 + o1, pr[k] * 1.5 + o2, IRON if ir else TIMBER); back = F and F[0][0] > F[0][-1]; UV = []
+    for f in F:
+        if len(f) == 8: UV.append([pic(TRIM, V[i].x * .3, .5 + V[i].z * .3, IRON if ir else TIMBER) for i in f]); continue
+        ks = [i % 8 for i in f]; UV.append([W(i // 8, 8 if (i % 8 == 0 and 7 in ks) else i % 8) for i in f])
+    g = .46 if ir else .52; l0 = sum(col(c)) / 3; C = [(*[g * m * (y / max(l0, .001)) ** .8 * (.62 + .38 * (sum(q[:3]) / 3 / max(y, .001)) ** 0) for y in [sum(q[:3]) / 3] for m in ((1, 1, 1) if ir else (1.10, .98, .84))], q[3]) for q in C]
+    add(V, F, C, nn, UV)
 def wheel(p, r, c='3A332C', rim='30353B', spokes=6, tilt=0):
     p = Vector(p); ax = Vector((math.sin(tilt), -math.cos(tilt), 0)); a = Vector((0, 0, 1)); b = ax.cross(a); pts = [p + (a * math.cos(k * 6.2832 / 14) + b * math.sin(k * 6.2832 / 14)) * r for k in range(15)]; tube(pts, .05, rim, 5, .1, cap=False)
     for k in range(spokes): w = k * 6.2832 / spokes + .3; bar(p, p + (a * math.cos(w) + b * math.sin(w)) * r, .055, c)
@@ -208,7 +243,7 @@ def relics():
     for sx in (-1, 1):
         for i in range(5): z = .30 + i * .17; s = (.58 + i * .055) * sx; bar((s, -.44, z), (s, .44, z), .15, '5F4530', .07)
         for sy in (-.49, .49): bar((sx * .56, sy, .22), (sx * .84, sy, 1.10), .09, '30353B', .05)
-    bar((-.9, -.5, 1.10), (.9, -.5, 1.13), .09, '3A4149', .10); bar((-.7, 0, .22), (.7, 0, .22), .12, '30353B'); wheel((-.45, -.5, .20), .25); wheel((.52, -.62, .12), .25, tilt=.5); foliage(Vector((.1, 0, 1.08)), .5, OLIVE, 700, .1, .26, .5)
+    bar((-.9, -.5, 1.10), (.9, -.5, 1.13), .09, '3A4149', .10); bar((-.7, 0, .22), (.7, 0, .22), .12, '30353B'); wheel((-.45, -.5, .20), .25); wheel((.52, -.62, .12), .25, tilt=.5); foliage(Vector((.1, 0, 1.08)), .5, OLIVE, 200, .1, .24, .5)
     for k in range(3): card(Vector((-.5 + k * .4, -.5, 1.1)), Vector((0, -1, .2)), .3, col('6F8F3A'), .1, 4)
     make('Cart')
     # crane arm of the old head frame, leaning, with a cut rope

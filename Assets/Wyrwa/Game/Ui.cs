@@ -154,7 +154,7 @@ namespace Wyrwa
             if (!first) Focus(mine);
             var fu = El(p, "fuse"); fuse = Add(fu, new Fuse(), "fill"); selT = Txt(fu, Mathf.CeilToInt(Mathf.Max(0, s.timer)).ToString(), "count hit"); var c = M(El(p, "sheet"), "from-right", 120); var h = El(c, "head"); Txt(h, hero.name, "h1"); Txt(h, hero.title, "title");
             void Row(string icon, string n, string t) { var r = El(c, "skill-row"); Sign(El(r, "niche"), icon); Txt(r, n, "n"); Txt(r, t, "t"); }
-            Row(hero.weaponIcon ?? "bazooka", hero.weapons != null ? hero.weapons[0].name : "Bazooka", ""); foreach (var k in hero.skills) Row(k.icon, k.name, k.cooldown > 0 ? $"{k.cooldown:0.#} s" : "bez czekania");
+            Row(hero.weaponIcon, hero.weapons[0].name, ""); foreach (var k in hero.skills) Row(k.icon, k.name, k.cooldown > 0 ? $"{k.cooldown:0.#} s" : "bez czekania");
             if (canSkip) { var go = M(Btn(p, "Graj od razu", () => app.SkipSelect(), "main pick go"), "from-right", 200); if (first) Focus(go); }
         }
         static string SelKey(Session s) { string k = ""; for (int i = 0; i < s.players.Length; i++) if (s.players[i].used) k += s.names[i] + s.players[i].team + "." + s.players[i].hero + (i == s.me ? "!" : "|"); return k; }
@@ -166,18 +166,18 @@ namespace Wyrwa
             {
                 case Ev.Kill:
                     {
-                        var k = In(El(feed, "kill"), "from-right", 0); if (e.a >= 0 && e.a != e.b) Txt(k, game.names[e.a], Ink(game.Side(game.players[e.a].team))); Sign(k, e.kind == (byte)Cause.Rocket ? "bazooka" : Heroes.KillIcon((Cause)e.kind) ?? "czaszka", Bone); Txt(k, game.names[e.b], Ink(game.Side(game.players[e.b].team))); kills.Add((k, 5)); if (kills.Count > 3) { kills[0].e.RemoveFromHierarchy(); kills.RemoveAt(0); }
+                        var k = In(El(feed, "kill"), "from-right", 0); if (e.a >= 0 && e.a != e.b) Txt(k, game.names[e.a], Ink(game.Side(game.players[e.a].team))); Sign(k, Heroes.KillIcon((Cause)e.kind) ?? "czaszka", Bone); Txt(k, game.names[e.b], Ink(game.Side(game.players[e.b].team))); kills.Add((k, 5)); if (kills.Count > 3) { kills[0].e.RemoveFromHierarchy(); kills.RemoveAt(0); }
                         if (game.second < 0 && e.a == game.me && e.b != game.me) Toast(Art.Icon("skull"), "Pokonany: " + game.names[e.b], Bone, true); break;
                     }
                 case Ev.Hurt: if (e.b == game.me || e.a == game.me || game.Local(e.b) || game.Local(e.a)) { var l = Txt(layer, Mathf.Max(1, Mathf.RoundToInt(e.value)).ToString(), "dmg"); l.style.color = game.Local(e.a) && !game.Local(e.b) ? Lamp : Color.white; l.style.fontSize = Mathf.Lerp(18, 28, e.value / 60); nums.Add(new Num { l = l, at = new Vector3(e.pos.x + UnityEngine.Random.Range(-.5f, .5f), e.pos.y + 1, 0) }); } break;
                 case Ev.Pickup:
                     if (!game.Local(e.a)) break; int r = Mathf.Min(e.kind, (byte)3);
-                    if (e.b == (sbyte)CrateContent.Weapon) { var own = Heroes.All[game.players[e.a].hero]; string gun = own.weapons != null ? own.weapons[r].name : $"{char.ToUpper(Art.RarityName[r][0])}{Art.RarityName[r].Substring(1)} bazooka"; Toast(Art.Icon((own.weaponIcon ?? "bazooka") + r), $"{gun}, strzały: {(own.weapons ?? Weapons.All)[r].shots}", Color.Lerp(Art.Rarity[r], Color.white, .5f)); } else if (e.b == (sbyte)CrateContent.Medkit) Toast(Art.Icon("medkit"), $"Apteczka, +{Tune.MedkitHeal + 15 * r:0} zdrowia", Bone); else Toast(Art.Icon("bomb"), "To była bomba!", Lamp); break;
+                    if (e.b == (sbyte)CrateContent.Weapon) { var own = Heroes.All[game.players[e.a].hero]; Toast(Art.Icon(own.weaponIcon + r), $"{own.weapons[r].name}, strzały: {own.weapons[r].shots}", Color.Lerp(Art.Rarity[r], Color.white, .5f)); } else if (e.b == (sbyte)CrateContent.Medkit) Toast(Art.Icon("medkit"), $"Apteczka, +{Tune.MedkitHeal + 15 * r:0} zdrowia", Bone); else Toast(Art.Icon("bomb"), "To była bomba!", Lamp); break;
                 case Ev.PhaseChange: if (e.kind == (byte)Phase.Playing) { goT = 1.1f; Sfx.I.Play("go", .8f, .3f); } if (e.kind == (byte)Phase.Ended) { Sfx.I.Play(game.winner == game.players[game.me].team || Versus && game.winner < 2 ? "win" : "lose", .9f); } break;
             }
         }
         void Toast(Texture2D icon, string t, Color c, bool great = false) { toast.Clear(); toastRow = El(toast, "row slamin pre" + (great ? " great g" : "")); Pic(toastRow, icon); Txt(toastRow, t).style.color = c; var r = toastRow; r.schedule.Execute(() => r.RemoveFromClassList("pre")).StartingIn(30); toastT = great ? 1.8f : 2.2f; }
-        /// <summary>True when the pointer is over a button, so pressing it does not also fire a rocket.</summary>
+        /// <summary>True when the pointer is over a button, so pressing it does not also fire.</summary>
         public bool OverButton { get { var m = UnityEngine.InputSystem.Mouse.current; if (m == null || root?.panel == null) return false; var p = m.position.ReadValue(); p.y = UnityEngine.Screen.height - p.y; return root.panel.Pick(RuntimePanelUtils.ScreenToPanel(root.panel, p)) is Button; } }
 
         public void Tick(float dt)

@@ -6,6 +6,25 @@ from kit import *
 import kit
 IRON, RUST, WOOD, WOODD, BONE, BONED, ROOT, STONE = '3A3633', '6B3B22', '5B3F2A', '3E2B1E', 'B7A585', '8C7A5E', '3D2C22', '46444A'
 R = random.uniform
+# Pictures of the surfaces: every part is unwrapped along its own length and takes timber, iron, bone, slate or bark (see m_nature.py and Dress.hlsl)
+KIND = {IRON: ((9, 1), 'B2B4B6'), RUST: ((9, 1), 'B68C70'), '2A211B': ((9, 3), '6A5C50'), WOOD: ((9, 0), 'BEAC98'), WOODD: ((9, 0), '9A8878'), 'A07A50': ((9, 0), 'E0C8A4'), BONE: ((9, 2), 'C6BCA4'), BONED: ((9, 2), 'A4977E'), 'C9BB97': ((9, 2), 'D4CAB0'), 'C2B28C': ((9, 2), 'D0C4A4'), '6A5A45': ((9, 2), '8C7C64'), STONE: ((1, None), 'B4B4BC'), ROOT: ((7, None), 'B4A494'), '4A3629': ((7, None), 'C4B09C')}
+plain = kit.done
+def done(o, col, team=False, shade=.22, smooth=True):
+    k = None if team else KIND.get(col); d = plain(o, k[1] if k else col, team, shade, smooth); me = d.data; ul = me.uv_layers.get('UV') or me.uv_layers.new(name='UV')
+    for l in list(me.uv_layers):
+        if l.name != 'UV': me.uv_layers.remove(l)
+    ul = me.uv_layers['UV']
+    if not k or len(me.vertices) < 3:
+        for q in ul.data: q.uv = (0, 0)
+        return d
+    import numpy as np
+    (layer, strip), _ = k; P = np.array([v.co for v in me.vertices]); m = P.mean(0); w, E = np.linalg.eigh(np.cov((P - m).T) + np.eye(3) * 1e-9); ax = Vector(E[:, 2]); a2 = Vector(E[:, 1]); o1, o2 = R(0, 3), R(0, 1); du, dv = (.36, 1.4) if strip is not None else (.30, .30)
+    if strip == 2: du, dv = .22, .85
+    for p in me.polygons:
+        n = p.normal; t = ax if abs(n.dot(ax)) < .8 else a2; u = (t - n * t.dot(n)).normalized(); s = n.cross(u)
+        for i in p.loop_indices: q = me.vertices[me.loops[i].vertex_index].co - Vector(m); x, y = q.dot(u) * du + o1, q.dot(s) * dv + o2; x, y = (y, x) if layer == 7 else (x, y); ul.data[i].uv = (x + 100 * (layer + 1), y if strip is None else y + 100 * (strip + 1))
+    return d
+kit.done = done
 def ring(p, R0, r, col, team=False, rot=(0, 0, 0), **k):   # lighter than the one in kit: chains need hundreds
     n = 12 if R0 < .1 else 24; bpy.ops.mesh.primitive_torus_add(major_radius=R0, minor_radius=r, major_segments=n, minor_segments=6 if R0 < .1 else 8, location=p, rotation=rot); return done(act(), col, team, **k)
 def sculpt(first, col, voxel, tris, cuts=(), amp=.05, freq=2.5):
@@ -41,7 +60,7 @@ def end(name, loc, wear=.55, dirt=.45, freq=3.0, stain=None):
         a, b = e.vertices; d = (me.vertices[b].co - me.vertices[a].co)
         if d.length < 1e-6: continue
         d.normalize(); cur[a] -= me.vertices[a].normal.dot(d); cur[b] += me.vertices[b].normal.dot(d); cnt[a] += 1; cnt[b] += 1
-    col = me.color_attributes['Col'].data; st = lin(stain) if stain else None
+    col = me.color_attributes['Col'].data; st = [min(1, x * 5 + .04) for x in lin(stain)] if stain else None
     for l in me.loops:
         i = l.vertex_index; c = cur[i] / max(cnt[i], 1); p = me.vertices[i].co; q = noise.noise(p * freq) * .5 + noise.noise(p * freq * 2.7) * .3
         k = 1 + wear * max(0, min(1, c * 1.6)) - .5 * max(0, min(1, -c * 1.8)) + dirt * q; r, g, b, a = col[l.index].color

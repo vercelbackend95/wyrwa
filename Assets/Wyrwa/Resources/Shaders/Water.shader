@@ -1,9 +1,9 @@
 Shader "Wyrwa/Water"
 {
-    // Aqua's water, painted by formula: the big breaking wave, the swell he rides on, and the wall of water around his board.
+    // Aqua's water, painted by formula: the big breaking wave, the swell he rides on, the wall of water around his board, and the jet from his hands.
     // The sheets hug the ground (WaterSheet in AquaStage.cs builds them); every wave is drawn as several sheets one behind the other, so it has depth from this side view.
     // It lies in a Resources folder, so it is part of every build without touching the project settings.
-    Properties { _Kind ("0 breaker, 1 swell, 2 shield", Float) = 0 _Grow ("Height 0..1", Float) = 1 _Tear ("Falling apart 0..1", Float) = 0 _Flow ("Its own clock", Float) = 0 _Hit ("Last blow: direction xy, age", Vector) = (1,0,9,0) }
+    Properties { _Kind ("0 breaker, 1 swell, 2 shield, 3 jet", Float) = 0 _Grow ("Height 0..1", Float) = 1 _Tear ("Falling apart 0..1", Float) = 0 _Flow ("Its own clock", Float) = 0 _Hit ("Last blow: direction xy, age", Vector) = (1,0,9,0) }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" } ZWrite Off Cull Off Blend One OneMinusSrcAlpha
@@ -35,6 +35,18 @@ Shader "Wyrwa/Water"
             half4 f(O i) : SV_Target
             {
                 float2 p = i.uv.xy; float lay = i.uv.z, t = _Flow; half3 light = i.amb * .72 + lerp(i.sun, dot(i.sun, half3(.3, .5, .2)), .6) * .20 + i.fire * .5; light = clamp(light, half3(.36, .42, .46), 1.5);      // water keeps a gleam of its own, so it reads in the deepest tunnel
+                if (_Kind > 2.5)
+                {   // the jet. p.x: how far from his hands, in units; p.y: across, -1 to 1; lay: 0 at the hands .. 1 at the end. Water pressed so hard that it stays together, with threads winding around it as they race along, torn by the air more and more, white where it strikes
+                    float u = lay, run = p.x - t * 21; half4 a = N(float2(run * .060, p.y * .13 + t * .12)), b = N(float2(run * .150 + .37, p.y * .30 - t * .17) + (a.ba - .5) * .16), c = N(float2(run * .37, p.y * .62 + .21) + (b.ba - .5) * .22);
+                    half torn = b.r * .48 + c.r * .40 + (a.r - .5) * .35, fresh = smoothstep(0, .30, u); float y = p.y + (a.r - .5) * .34 * fresh + (b.r - .5) * .12, wide = lerp(.40, .50, u) + (torn - .45) * lerp(.12, .62, u), d = abs(y), r = d / max(wide, .05), ny = clamp(y / max(wide, .05), -1, 1);
+                    // the body: dark water between bright threads that wind around it, thin and lit through at its edges
+                    half body = smoothstep(1, .86 - fwidth(r), r), wind = N(float2(run * .11 + ny * .16, ny * .20 + t * .55 + p.x * .10)).r, thread = smoothstep(.44, .70, wind * .60 + b.r * .42), vein = smoothstep(.085, .0, abs(c.r * .55 + wind * .45 - .47)), rimW = smoothstep(.50, 1, r);
+                    half3 col = lerp(Deep, Mid, saturate(thread * .9 + b.r * .45)); col = lerp(col, Thin, saturate(rimW * .55 + thread * thread * .45)); col = col * light * 1.55 + Thin * light * vein * .55; half high = smoothstep(.20, .0, abs(ny - .38 - (b.r - .5) * .55)) * smoothstep(.40, .62, b.r * .6 + c.r * .4); col += White * light * high * .8;
+                    half fo = smoothstep(.50, .80, torn * .62 + rimW * .30 + u * u * .42 + (c.g - .5) * .22), fold = saturate(.62 + (c.b - .5) * 1.4 + (c.a - .5) * -1.5 + (b.a - .5) * -.8 - ny * -.18); col = lerp(col, lerp(half3(.12, .42, .58), White, fold) * light, fo * .94);
+                    half al = body * lerp(.93, .97, fo);          // around it: spray that the air tears off, more and more towards the end
+                    half fringe = smoothstep(1, .35, d) * smoothstep(.40, .62, c.r * .55 + b.r * .35 + (1 - d) * .16 + u * .08) * fresh * (.30 + .70 * u), veil = smoothstep(1, .25, d) * (.06 + .20 * u) * a.r * fresh, off = saturate(fringe * .80 + veil) * (1 - al);
+                    half3 mist = lerp(Thin, White, saturate(fringe + .35)) * light * .95; al *= i.uv.w; off *= i.uv.w; return half4(col * al + mist * off, al + off * .8);
+                }
                 if (_Kind > 1.5)
                 {   // the shield: p from -1 to 1. A film of water thrown around him, thick at the rim, running round and round; blows send rings through it
                     float d = length(p), an = atan2(p.y, p.x); half4 a = N0(float2(an * .47746 + t * .55, d * .55 - t * .10)), b = N0(float2(an * .95493 - t * .32, d * 1.3 + .4) + (a.ba - .5) * .22), c = N(p * .9 + (b.ba - .5) * .35 + float2(t * .1, -t * .35));

@@ -13,6 +13,9 @@ namespace Wyrwa
         HookThrow = 40, HookHit = 41, HookWall = 42, HookDrop = 43, HookBack = 44, RotOn = 45, BiteGrab = 46, Bite = 47, BiteMiss = 48,
         Spear = 50, SpearHit = 51, SpearBreak = 52, IceUp = 53, IceGone = 54, FrostAway = 55, FrostIn = 56, IcicleMark = 57, IcicleHit = 58,
         Scrap = 60, ScrapHit = 61, ScrapWall = 62,
+        Punch = 70, PunchHit = 71, PunchWall = 72, PunchBoom = 73,
+        Jet = 80,
+        TridentThrow = 90, TridentHit = 91, TridentLand = 92, TridentBlast = 93, TridentEnd = 94,
         // heroes: events
     }
     public enum Cause : byte
@@ -23,6 +26,9 @@ namespace Wyrwa
         Hook = 14, Rot = 15, Bite = 16,
         Spear = 18, Icicle = 19,
         Scrap = 20,
+        Fist = 24,
+        Jet = 30,
+        Trident = 40,
         // heroes: causes
     }
 
@@ -196,15 +202,7 @@ namespace Wyrwa
         {
             ref var p = ref players[i]; var w = Weapons.Of(p);
             var dir = V2.FromAngle(p.aim); var from = p.Center + new V2(0, 0.1f);
-            // Never spawn the rocket inside a wall: start it at the last free point.
-            float reach = terrain.Ray(from, dir, 0.95f, out _);
-            p.fireCd = w.cooldown; p.shield = 0;
-            if (!(Heroes.Rules(p.hero)?.Shoot(this, i, w, from, dir) ?? false))
-            {
-                rockets.Add(new Rocket { id = nextId++, owner = (sbyte)i, weapon = p.weapon, life = 3, pos = from + dir * Math.Max(0, reach - 0.2f), vel = dir * w.speed + p.vel * 0.15f });
-                p.vel = p.vel - dir * 2.2f;
-                events.Add(new GameEvent { type = Ev.Shot, a = (sbyte)i, pos = from + dir * 0.9f, value = p.aim, kind = p.weapon });
-            }
+            p.fireCd = w.cooldown; p.shield = 0; Heroes.Rules(p.hero)?.Shoot(this, i, w, from, dir);
             if (w.shots > 0 && --p.shots == 0) p.weapon = 0;
         }
 
@@ -342,11 +340,12 @@ namespace Wyrwa
             foreach (var h in Heroes.All) h.rules?.Blasted(this, at, reach, by, cause);
         }
 
+        /// <summary>Only the devil's doom bolt flies as a Rocket; every hero's own attack lives in his own file.</summary>
         void StepRockets(float dt)
         {
             for (int i = rockets.Count - 1; i >= 0; i--)
             {
-                var r = rockets[i]; bool doom = r.weapon == Weapons.Doom; var w = doom ? default : Weapons.All[r.weapon]; int hit = -1; r.life -= dt; r.vel.y -= w.gravity * dt;
+                var r = rockets[i]; int hit = -1; r.life -= dt;
                 bool boom = r.life <= 0; var step = r.vel * dt; int n = Math.Max(1, (int)Math.Ceiling(step.Len / 0.15f));
                 for (int s = 0; s < n && !boom; s++)
                 {
@@ -361,12 +360,11 @@ namespace Wyrwa
                 }
                 if (r.pos.x < 0 || r.pos.x > Terrain.Width || r.pos.y < 0) { rockets.RemoveAt(i); continue; }
                 rockets[i] = r;
-                if (boom && doom)
+                if (boom)
                 {
                     rockets.RemoveAt(i); bool took = hit >= 0 && !players[hit].Untouchable; if (took) { players[hit].silence = Tune.DoomSilence; players[hit].fire = 0; }
                     events.Add(new GameEvent { type = took ? Ev.Doomed : Ev.DoomEnd, a = (sbyte)hit, b = r.owner, pos = r.pos, value = Tune.DoomSilence });
                 }
-                else if (boom) { rockets.RemoveAt(i); Explode(r.pos, w.blast, w.damage, w.knock, r.owner, Cause.Rocket); }
             }
         }
 
@@ -394,7 +392,7 @@ namespace Wyrwa
         Rarity RollRarity(CrateContent c, bool vault)
         {
             float v = rng.Value, best, good;
-            if (c == CrateContent.Weapon) { best = vault ? .38f : .15f; good = 1; }        // never common: a common bazooka is what everyone has
+            if (c == CrateContent.Weapon) { best = vault ? .38f : .15f; good = 1; }        // never common: that one everybody has already
             else { best = vault ? .20f : .02f; good = vault ? .55f : .05f; }
             return v < best ? Rarity.Legendary : v < good ? Rarity.Rare : Rarity.Common;
         }

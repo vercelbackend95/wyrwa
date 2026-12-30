@@ -35,19 +35,19 @@ namespace Wyrwa
     /// <summary>What only good bots do. It uses things in plain view, never anything behind a wall.</summary>
     public static class BotTricks
     {
-        /// <summary>-1 or 1: which way to step because a visible enemy rocket is about to land here. 0 when safe.</summary>
+        /// <summary>-1 or 1: which way to step because a visible doom bolt is about to land here. 0 when safe.</summary>
         public static int Danger(World w, int me, in PlayerState p, float age, out bool low)
         {
             low = false; const float dt = 1f / 30;
             foreach (var r in w.rockets)
             {
-                bool doom = r.weapon == Weapons.Doom; if (w.players[r.owner].team == p.team || (doom ? Tune.DoomLife : 3) - r.life < age) continue;
+                if (w.players[r.owner].team == p.team || Tune.DoomLife - r.life < age) continue;
                 var d = r.pos - p.Center; if (d.LenSq > 400) continue; w.terrain.Ray(p.Center, d.Norm, d.Len, out bool wall); if (wall) continue;
-                var at = r.pos; var v = r.vel; float g = doom ? 0 : Weapons.All[r.weapon].gravity, reach = doom ? 1.4f : Weapons.All[r.weapon].blast + 0.9f;
+                var at = r.pos;
                 for (float t = 0; t < 0.6f; t += dt)
                 {
-                    v.y -= g * dt; at = at + v * dt; bool end = w.terrain.Solid(at); var o = p.Center + p.vel * Math.Min(t, 0.15f) - at;
-                    if (o.Len < reach) { low = at.y < p.Center.y + 0.3f; return o.x >= 0 ? 1 : -1; }
+                    at = at + r.vel * dt; bool end = w.terrain.Solid(at); var o = p.Center + p.vel * Math.Min(t, 0.15f) - at;
+                    if (o.Len < 1.4f) { low = at.y < p.Center.y + 0.3f; return o.x >= 0 ? 1 : -1; }
                     if (end) break;
                 }
             }

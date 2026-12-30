@@ -4,31 +4,41 @@ using UnityEngine;
 namespace Wyrwa
 {
     /// <summary>Spindle, animated in code like the devil (HeroView): one skinned mesh, poses worked out facing right with the near arm towards the camera, a mirrored mesh for the other side.
+    /// The near arm is the machine: it telescopes and carries the fist; the far hand always holds the detonator.
     /// As the drill bomb he is drawn by three other meshes: cutting head, bomb, and nothing else.</summary>
     public sealed class SpindleView : HeroBody
     {
-        // Bones. Pairs: near (camera side) first, far second. The last three hang down his back: the loose end of the scarf
-        const int Pelvis = 0, Chest = 1, Waist = 2, Head = 3, Hair = 4, Pack = 5, Whip = 6, Arm = 7, Fore = 9, Hand = 11, Thigh = 13, Shin = 15, Boot = 17, Remote = 19, Tail = 20, Links = 3, Bones = Tail + Links;
-        const float L1 = .255f, L2 = .27f, A1 = .215f, A2 = .225f, Ankle = .115f, Seg = .10f, GunSize = .60f;
-        static readonly Mesh[] bodies = new Mesh[2]; static readonly Dictionary<Mesh, Mesh> mirrored = new Dictionary<Mesh, Mesh>();
+        // Bones. The far arm, then the machine arm on the camera side: shoulder plate, upper arm, forearm, the ring that spins round it, two pistons and the fist. Pairs of the legs: near first. The last three hang down his back: the loose end of the scarf
+        const int Pelvis = 0, Chest = 1, Waist = 2, Head = 3, Hair = 4, Pack = 5, Whip = 6, Arm = 7, Fore = 8, Hand = 9, Pad = 10, Upper = 11, Lower = 12, Rotor = 13, Sleeve = 14, Rod = 15, Fist = 16, Thigh = 17, Shin = 19, Boot = 21, Remote = 23, Tail = 24, Links = 3, Bones = Tail + Links;
+        const float L1 = .300f, L2 = .285f, A1 = .225f, A2 = .220f, M1 = .235f, M2 = .262f, Wrist = .262f, Ankle = .111f, Seg = .145f;
+        static readonly Mesh[] bodies = new Mesh[2];
         static readonly int FlashId = Shader.PropertyToID("_Flash"), HeatId = Shader.PropertyToID("_Heat"), RimId = Shader.PropertyToID("_Rim"), HexId = Shader.PropertyToID("_Hex");
         static readonly Color[] Paint = { new Color(.20f, .60f, .95f), new Color(.95f, .17f, .15f) };          // the plates in the colour of his team, as on the devil's cloth
 
-        Transform body, gun, drill, tip; Transform[] bone; SkinnedMeshRenderer skin; MeshFilter gunMesh; Material mat, gunMat, steel; GameObject ring; int shownWeapon = -1; bool flipped, wasGround, fresh = true;
-        float phase, yaw = 1, idle, flash, recoil, look, lean, run, air, fall, dip, dipV, flinch, flinchV, sway, swayV, whip, whipV, hair, hairV, call, plant, cheer, hush, held, bored, spin, roll, heat = 1, lastVy, faceTurn; Vector2 lastPos, lastVel; Vector3 drillWas;
+        Transform body, drill, tip; Transform[] bone; SkinnedMeshRenderer skin; Material mat, steel; GameObject ring; bool flipped, wasGround, fresh = true;
+        float phase, yaw = 1, idle, flash, recoil, look, lean, run, air, fall, dip, dipV, flinch, flinchV, sway, swayV, whip, whipV, hair, hairV, call, plant, cheer, hush, held, bored, spin, roll, heat = 1, lastVy, faceTurn, blowT = 9, most = 9, rotor, rotorV; int blow; Vector3 fistWas; Vector2 lastPos, lastVel;
         readonly Vector3[] at = new Vector3[Links + 1], old = new Vector3[Links + 1];
 
-        public override Vector3 Muzzle => gun.TransformPoint(new Vector3(1.0f, .1f, 0));
-        public override Vector3 MouthPos => bone[Head].TransformPoint(new Vector3(.26f, .10f, 0));
+        /// <summary>The knuckles.</summary>
+        public override Vector3 Muzzle => bone[Fist].TransformPoint(new Vector3(.02f, -.20f, 0));
+        /// <summary>Which blow the picture shows (0 none) and how fast the fist is under way, 0 to 1: for the trail.</summary>
+        public int Blow => blowT < Length[blow] ? blow : 0; public float Swing { get; private set; }
+        static readonly float[] Length = { 0, .34f, .46f, .72f };
+        public override Vector3 MouthPos => bone[Head].TransformPoint(new Vector3(.17f, .02f, 0));
         /// <summary>His goggles; as a drill the same two lenses on the bomb.</summary>
-        public override Vector3 LampPos => drill.gameObject.activeSelf ? drill.TransformPoint(new Vector3(.1f, .3f, -.3f)) : bone[Head].TransformPoint(new Vector3(.27f, .24f, 0));
-        public override Color LampColor => new Color32(0x6C, 0xE8, 0xE4, 255);
-        public override float LampPower => .85f;
+        public override Vector3 LampPos => drill.gameObject.activeSelf ? drill.TransformPoint(new Vector3(.1f, .3f, -.3f)) : bone[Head].TransformPoint(new Vector3(.20f, .20f, -.03f));
+/// <summary>Warm, though his goggles are cyan: cyan light made his skin green.</summary>
+        public override Color LampColor => new Color32(0xFF, 0xDC, 0xB6, 255);
+        public override float LampPower => .6f;
         /// <summary>The glowing end of the detonator, for effects.</summary>
-        public Vector3 RemotePos => bone[Remote].TransformPoint(new Vector3(0, .235f, 0));
+        public Vector3 RemotePos => bone[Remote].TransformPoint(new Vector3(0, .185f, 0));
 
         public override void Hurt() { flash = 1; flinchV += 9; whipV += 260; }
-        public override void Shoot() { recoil = 1; swayV -= 1.4f; whipV += 190; hairV -= 90; }
+        public override void Shoot() => Punch(1);
+        /// <summary>A blow begins: 1 punch, 2 turn of the whole arm, 3 the fist shot out on its pistons.</summary>
+        public void Punch(int n) { blow = Mathf.Clamp(n, 1, 3); blowT = 0; most = 9; swayV += n == 2 ? -1.6f : .8f; whipV += n == 3 ? 260 : 150; hairV += n == 3 ? 120 : 70; }
+        /// <summary>The fist has met something: it bounces and shakes.</summary>
+        public void Hit(int n, Vector2 at) { most = Mathf.Max(.45f, Vector2.Distance(at, bone[Upper].position) - M1 - M2 - .10f); recoil = n == 3 ? 1 : .6f; flinchV -= n == 3 ? 3 : 1; whipV -= 120; }
         public override void Cast() => Call();
         /// <summary>Holds up the detonator and presses.</summary>
         public void Call() { call = 1; swayV += 1.2f; whipV -= 120; }
@@ -40,24 +50,20 @@ namespace Wyrwa
         {
             ref var done = ref bodies[mirror ? 1 : 0]; if (done) return done; var b = new SkinBuilder(mirror);
             b.Add("SPelvis", false, Pelvis); b.Add("SChest", false, p => SkinBuilder.Two(Waist, Chest, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.03f, .13f, p.y)))); b.Add("SScarf", false, Chest); b.Add("SHead", false, Head); b.Add("SHair", false, p => SkinBuilder.Two(Head, Hair, Mathf.InverseLerp(.30f, .52f, p.y + Mathf.Abs(p.x) * .4f)));
-            b.Add("SPack", false, Pack); b.Add("SAnt", false, Whip); b.Add("SRemote", false, Remote); b.Add("SScarfT", false, p => { float f = Mathf.Clamp(-p.y / Seg - .5f, 0, Links - 1); int i = Mathf.Min((int)f, Links - 2); return SkinBuilder.Two(Tail + i, Tail + i + 1, f - i); });
-            foreach (var (mesh, k) in new[] { ("SArm", Arm), ("SFore", Fore), ("SHand", Hand), ("SThigh", Thigh), ("SShin", Shin), ("SBoot", Boot) }) { b.Add(mesh, false, k); b.Add(mesh, true, k + 1); }
+            b.Add("SPack", false, Pack); b.Add("SAnt", false, Whip); b.Add("SRemote", true, Remote); b.Add("SScarfT", false, p => { float f = Mathf.Clamp(-p.y / Seg - .5f, 0, Links - 1); int i = Mathf.Min((int)f, Links - 2); return SkinBuilder.Two(Tail + i, Tail + i + 1, f - i); });
+            foreach (var (mesh, k) in new[] { ("SThigh", Thigh), ("SShin", Shin), ("SBoot", Boot) }) { b.Add(mesh, false, k); b.Add(mesh, true, k + 1); } foreach (var (mesh, k) in new[] { ("SArm", Arm), ("SFore", Fore), ("SHand", Hand) }) b.Add(mesh, true, k);
+            foreach (var (mesh, k) in new[] { ("MPad", Pad), ("MArm", Upper), ("MFore", Lower), ("MRotor", Rotor), ("MSleeve", Sleeve), ("MRod", Rod), ("MFist", Fist) }) b.Add(mesh, false, k);
             var bind = new Matrix4x4[Bones]; for (int i = 0; i < Bones; i++) bind[i] = i > Tail ? Matrix4x4.Translate(new Vector3(0, Seg * (i - Tail), 0)) : Matrix4x4.identity; return done = b.Done("Spindle", bind);
-        }
-        static Mesh Mirror(Mesh m)
-        {
-            if (mirrored.TryGetValue(m, out var r) && r) return r; r = Instantiate(m); var v = r.vertices; var n = r.normals; var t = r.triangles; for (int i = 0; i < v.Length; i++) { v[i].z = -v[i].z; n[i].z = -n[i].z; } for (int i = 0; i < t.Length; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]); r.vertices = v; r.normals = n; r.triangles = t; return mirrored[m] = r;
         }
         protected override void Build(int team)
         {
-            mat = new Material(Art.Toon("spindle" + team, .024f, 0, 0, Paint[team])); mat.SetColor("_LineColor", new Color(.022f, .024f, .032f)); mat.SetFloat("_Lift", .13f); mat.SetFloat(RimId, 1.0f); idle = Random.value * 9;
+            mat = new Material(Art.Toon("spindle" + team, .024f, 0, 0, Paint[team])); mat.SetColor("_LineColor", new Color(.022f, .024f, .032f)); mat.SetFloat("_Lift", .12f); mat.SetFloat(RimId, .75f); idle = Random.value * 9;
             body = new GameObject("body").transform; body.SetParent(transform, false); bone = new Transform[Bones]; for (int i = 0; i < Bones; i++) { bone[i] = new GameObject("b" + i).transform; bone[i].SetParent(body, false); }
             var s = new GameObject("skin"); s.transform.SetParent(transform, false); skin = s.AddComponent<SkinnedMeshRenderer>(); skin.sharedMesh = BodyMesh(false); skin.bones = bone; skin.rootBone = transform; skin.localBounds = new Bounds(new Vector3(0, .9f, 0), Vector3.one * 4); skin.sharedMaterial = mat; skin.quality = SkinQuality.Bone2; skin.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; skin.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-            gun = new GameObject("gun").transform; gun.SetParent(body, false); gun.localScale = Vector3.one * GunSize; gunMat = new Material(mat); gunMat.SetFloat("_Lift", .10f); gunMat.SetFloat(RimId, .8f); gunMesh = Art.Make("Bazooka", gunMat, gun).GetComponent<MeshFilter>();
             drill = new GameObject("drill").transform; drill.SetParent(transform, false); steel = new Material(mat); steel.SetFloat("_Line", .03f); Art.Make("SDrillBody", steel, drill); tip = new GameObject("tip").transform; tip.SetParent(drill, false); Art.Make("SDrillTip", steel, tip); drill.gameObject.SetActive(false);
             ring = GameObject.CreatePrimitive(PrimitiveType.Quad); Destroy(ring.GetComponent<Collider>()); ring.transform.SetParent(transform, false); ring.transform.localPosition = new Vector3(0, .95f, .5f); ring.GetComponent<Renderer>().sharedMaterial = Art.Fx(1, 2); var m = ring.GetComponent<MeshFilter>().mesh; var col = new Color[m.vertexCount]; for (int i = 0; i < col.Length; i++) { col[i] = Color.Lerp(Art.Team[team], Color.white, .25f); col[i].a = .35f; } m.colors = col;
         }
-        void OnDestroy() { foreach (var m in new[] { mat, gunMat, steel }) if (m) Destroy(m); }
+        void OnDestroy() { foreach (var m in new[] { mat, steel }) if (m) Destroy(m); }
 
         // ---- small tools
         static float Damp(float a, float b, float rate, float dt) => Mathf.Lerp(a, b, 1 - Mathf.Exp(-rate * dt));
@@ -68,7 +74,7 @@ namespace Wyrwa
         static Quaternion Tilt(float deg) => Quaternion.Euler(0, 0, -deg);                                                  // positive leans forward
         /// <summary>Turns a part so that it hangs along d and its front looks towards x.</summary>
         public static Quaternion Hang(Vector3 d, Vector3 x) { var y = -d.normalized; x -= y * Vector3.Dot(x, y); if (x.sqrMagnitude < 1e-5f) x = Vector3.right; x.Normalize(); return Quaternion.LookRotation(Vector3.Cross(x, y), y); }
-        void Set(int b, Vector3 p, Quaternion q) { if (flipped) { p.z = -p.z; q = new Quaternion(-q.x, -q.y, q.z, q.w); } bone[b].localPosition = p; bone[b].localRotation = q; }
+        void Set(int b, Vector3 p, Quaternion q, float stretch = 1, float thick = 1) { bone[b].localScale = new Vector3(thick, stretch, thick); if (flipped) { p.z = -p.z; q = new Quaternion(-q.x, -q.y, q.z, q.w); } bone[b].localPosition = p; bone[b].localRotation = q; }
         /// <summary>Middle joint of a limb with two bones, bent towards the pole. Moves the end when it is out of reach.</summary>
         public static Vector3 Bend(Vector3 a, ref Vector3 c, float l1, float l2, Vector3 pole)
         {
@@ -86,56 +92,70 @@ namespace Wyrwa
             void Toward(ref float w, bool on, float up, float down) => w = Damp(w, on ? 1 : 0, on ? up : down, dt);
             if (ground && !wasGround) { dipV -= Mathf.Clamp(-lastVy * .15f, .6f, 3.2f); flinchV += Mathf.Clamp(-lastVy * .10f, 0, 2.2f); whipV -= Mathf.Clamp(-lastVy * 16, 40, 300); hairV -= Mathf.Clamp(-lastVy * 9, 20, 150); } if (!ground && wasGround && vel.y > 5) { dipV += 1.6f; whipV += 90; } wasGround = ground; lastVy = vel.y;
             Toward(ref hush, p.silence > 0, 9, 5); Toward(ref cheer, celebrate, 7, 9); Toward(ref air, !ground && !p.Held, 18, 20); Toward(ref held, p.Held, 22, 10); fall = Damp(fall, ground ? 0 : Mathf.Clamp(-vel.y / 14, -1, 1), 12, dt); run = Damp(run, ground ? Mathf.Clamp01(speed / 8) : 0, 14, dt);
-            flash = Mathf.MoveTowards(flash, 0, dt * 6); recoil = Mathf.MoveTowards(recoil, 0, dt * 4.2f); call = Mathf.MoveTowards(call, 0, dt * 1.35f); plant = Mathf.MoveTowards(plant, 0, dt * 2.4f); float press = Bump(call), low = Bump(plant); if (celebrate && call <= 0) call = 1;
+            blowT += dt; if (blowT > Length[blow]) blow = 0; flash = Mathf.MoveTowards(flash, 0, dt * 6); recoil = Mathf.MoveTowards(recoil, 0, dt * 6); call = Mathf.MoveTowards(call, 0, dt * 1.35f); plant = Mathf.MoveTowards(plant, 0, dt * 2.4f); float press = Bump(call), low = Bump(plant); if (celebrate && call <= 0) call = 1;
             for (int i = 0; i < 2; i++) { float h = dt * .5f; Spring(ref dip, ref dipV, 0, 210, 19, h); Spring(ref flinch, ref flinchV, 0, 190, 15, h); Spring(ref sway, ref swayV, 0, 120, 12, h); Spring(ref whip, ref whipV, 0, 260, 5.5f, h); Spring(ref hair, ref hairV, 0, 240, 13, h); }
             dip = Mathf.Clamp(dip, -.24f, .08f); float push = Mathf.Clamp((vel.x - lastVel.x) * dir, -4, 4); swayV -= push * .18f; whipV += push * 22 + Mathf.Clamp(vel.y - lastVel.y, -3, 3) * 6; hairV += push * 12; whip = Mathf.Clamp(whip, -48, 48); hair = Mathf.Clamp(hair, -13, 13); lastVel = vel;
 
-            yaw = Mathf.MoveTowards(yaw, dir, dt * 13); bool f = yaw < 0; if (f != flipped) { flipped = f; skin.sharedMesh = BodyMesh(f); shownWeapon = -1; }
+            yaw = Mathf.MoveTowards(yaw, dir, dt * 13); bool f = yaw < 0; if (f != flipped) { flipped = f; skin.sharedMesh = BodyMesh(f); }
             faceTurn = Mathf.Lerp(90, 30, Mathf.Abs(yaw)); var toWorld = Quaternion.Euler(0, faceTurn, 0); body.localRotation = Quaternion.Euler(0, f ? 180 - faceTurn : faceTurn, 0);
             float up = Mathf.Sin(p.aim), aim = Mathf.Atan2(up, Mathf.Abs(Mathf.Cos(p.aim))) * Mathf.Rad2Deg; look = Damp(look, aim, 18, dt); var flat = Quaternion.Inverse(toWorld);          // flat: the plane of the game, seen from the turned body
 
+            // ---- the blow under way: pull (gathers strength), hit (the fist is out), turn (degrees the arm has gone round), out (how far the pistons are out). Works on the legs and chest too
+            float pull = 0, hit = 0, turn = 0, round = 0, out_ = 0, bt = blowT; float S(float a, float b) => Ease((bt - a) / (b - a));
+            if (blow == 1) { hit = S(.030f, .072f) * (1 - S(.15f, .34f)); pull = S(0, .03f) * (1 - S(.03f, .07f)); out_ = .72f * S(.035f, .078f) * (1 - S(.13f, .27f)); }
+            else if (blow == 2) { round = S(0, .05f) * (1 - S(.34f, .46f)); turn = 360 * Mathf.Clamp01(bt / .34f * (1.25f - .25f * bt / .34f)); out_ = .40f * round; }
+            else if (blow == 3) { float go = S(.140f, .180f), home = S(.36f, .70f); pull = S(0, .10f) * (1 - go); hit = go * (1 - home); out_ = (1.40f + .16f * Mathf.Sin(Mathf.Clamp01((bt - .15f) / .14f) * Mathf.PI)) * go * (1 - S(.34f, .60f)); }
+            float big = blow == 3 ? 1 : .55f; rotorV = Damp(rotorV, blow == 0 ? 25 : blow == 3 ? 2600 * pull + 500 : 1500, blow == 0 ? 4 : 30, dt); rotor = Mathf.Repeat(rotor + rotorV * dt, 360);
+
             // ---- hips and legs: a grounded foot moves back exactly as fast as the ground. Short legs, so quick steps
             const float Duty = .30f; float cycle = Mathf.Lerp(.95f, 1.9f, run); if (ground) { float was = phase; phase += rel * dt / cycle; if (speed > 2 && Mathf.Floor(was * 2) != Mathf.Floor(phase * 2)) stepped = true; } float reach = Duty * cycle * .5f, a2 = phase * Mathf.PI * 4;
-            float breathe = Mathf.Sin(idle * 2.1f), struggle = Mathf.Sin(idle * 31) * held, hipY = .585f + dip - hush * .03f - low * .17f + breathe * .005f * (1 - run) + (Mathf.Cos(a2 + .9f) * .032f - .02f) * run + cheer * Mathf.Abs(Mathf.Sin(idle * 7)) * .05f; hipY = Mathf.Max(hipY, .33f);
-            float hunch = 15 + hush * 14 + run * Mathf.Clamp(rel * 1.1f, -13, 15) - air * 3 + fall * air * 8 + (p.wall != 0 && !ground ? -8 : 0); lean = Damp(lean, hunch, 13, dt); float chestLean = lean + dip * -70 - flinch * 16 + sway * 7 - look * .16f - recoil * recoil * 10 + low * 30 - press * 9 - cheer * 14 + struggle * 6;
-            var hips = new Vector3(-.02f - low * .05f + struggle * .02f, hipY, 0); float sw = Mathf.Sin(phase * Mathf.PI * 2) * run; var pelvis = Quaternion.Euler(sw * 5, sw * 9, -(chestLean * .28f + fall * air * 4)); Set(Pelvis, hips, pelvis);
+            float breathe = Mathf.Sin(idle * 2.1f), struggle = Mathf.Sin(idle * 31) * held, hipY = .622f + dip - hush * .03f - low * .19f - pull * big * .10f - hit * big * .05f - round * .04f + breathe * .005f * (1 - run) + (Mathf.Cos(a2 + .9f) * .032f - .02f) * run + cheer * Mathf.Abs(Mathf.Sin(idle * 7)) * .05f; hipY = Mathf.Max(hipY, .35f);
+            float hunch = 11 + hush * 14 + run * Mathf.Clamp(rel * 1.1f, -13, 15) - air * 3 + fall * air * 8 + (p.wall != 0 && !ground ? -8 : 0); lean = Damp(lean, hunch, 13, dt); float chestLean = lean + dip * -70 - flinch * 16 + sway * 7 - look * .16f + hit * big * 16 - pull * big * 20 + round * 10 * Mathf.Sin(turn * Mathf.Deg2Rad) - recoil * 5 + low * 30 - press * 9 - cheer * 14 + struggle * 6;
+            var hips = new Vector3(-.02f - low * .05f - pull * big * .07f + hit * big * .09f + struggle * .02f, hipY, 0); float sw = Mathf.Sin(phase * Mathf.PI * 2) * run; var pelvis = Quaternion.Euler(sw * 5, sw * 9, -(chestLean * .28f + fall * air * 4)); Set(Pelvis, hips, pelvis);
             for (int s = 0; s < 2; s++)
             {
-                float side = s == 0 ? -1 : 1, z = s == 0 ? -.185f : .175f, c = Mathf.Repeat(phase + s * .5f, 1), x, y, tp; if (c < Duty) { x = Mathf.Lerp(reach, -reach, c / Duty); y = 0; tp = Mathf.Max(0, c / Duty - .72f) * 95; } else { float t = (c - Duty) / (1 - Duty); x = Mathf.Lerp(-reach, reach, Ease(t * 1.08f)); y = Mathf.Sin(Mathf.Pow(t, .8f) * Mathf.PI) * .24f; tp = Mathf.Lerp(55, -20, Ease(t)); }
-                float going = Ease(run * 1.6f); var go = new Vector3(x - .02f, Ankle + y + Mathf.Max(0, tp) * .0016f, z * .72f); var still = new Vector3(s == 0 ? -.15f : .19f, Ankle, z); var o = Vector3.Lerp(still, go, going); tp *= going;
+                float side = s == 0 ? -1 : 1, z = s == 0 ? -.165f : .165f, c = Mathf.Repeat(phase + s * .5f, 1), x, y, tp; if (c < Duty) { x = Mathf.Lerp(reach, -reach, c / Duty); y = 0; tp = Mathf.Max(0, c / Duty - .72f) * 95; } else { float t = (c - Duty) / (1 - Duty); x = Mathf.Lerp(-reach, reach, Ease(t * 1.08f)); y = Mathf.Sin(Mathf.Pow(t, .8f) * Mathf.PI) * .24f; tp = Mathf.Lerp(55, -20, Ease(t)); }
+                float going = Ease(run * 1.6f); var go = new Vector3(x - .02f, Ankle + y + Mathf.Max(0, tp) * .0016f, z * .72f); var still = new Vector3(s == 0 ? -.17f - hit * big * .10f : .20f + hit * big * .06f, Ankle, z); var o = Vector3.Lerp(still, go, going); tp *= going;
                 var rise = s == 1 ? new Vector3(.20f, .33f, z) : new Vector3(-.20f, .17f, z); var drop = s == 1 ? new Vector3(.18f, .17f, z) : new Vector3(-.16f, .09f, z); float k = fall * .5f + .5f; o = Vector3.Lerp(o, Vector3.Lerp(rise, drop, Ease(k)), air); tp = Mathf.Lerp(tp, Mathf.Lerp(38, 10, k), air);
                 o = Vector3.Lerp(o, new Vector3(side * -.03f, Ankle, z * .45f), held); tp *= 1 - held; o = Vector3.Lerp(o, s == 1 ? new Vector3(.25f, Ankle, z) : new Vector3(-.25f, Ankle + .03f, z), low * (1 - air)); if (s == 0) tp += low * 28 * (1 - air);
-                var q = Tilt(tp) * Quaternion.Euler(0, s == 0 ? 10 : -16, 0); var hip = hips + pelvis * new Vector3(0, -.04f, .085f * side); var knee = Bend(hip, ref o, L1, L2, new Vector3(1, .1f, .30f * side)); var fwd = new Vector3(1, 0, .22f * side); Set(Thigh + s, hip, Hang(knee - hip, fwd)); Set(Shin + s, knee, Hang(o - knee, fwd)); Set(Boot + s, o, q);
+                var q = Tilt(tp) * Quaternion.Euler(0, s == 0 ? 10 : -16, 0); var hip = hips + pelvis * new Vector3(0, -.035f, .066f * side); var knee = Bend(hip, ref o, L1, L2, new Vector3(1, .1f, .30f * side)); var fwd = new Vector3(1, 0, .22f * side); Set(Thigh + s, hip, Hang(knee - hip, fwd)); Set(Shin + s, knee, Hang(o - knee, fwd)); Set(Boot + s, o, q);
             }
 
             // ---- chest, pack with its whip, head with its hair
-            float twist = 18 - sw * 8 - press * 16 + low * 14; var chest = Quaternion.Euler(-sw * 4, -twist, 0) * Tilt(chestLean); var spine = hips + pelvis * new Vector3(0, .055f, 0); Set(Chest, spine, chest); Set(Waist, spine, pelvis * Tilt(8)); Vector3 On(float x, float y, float z) => spine + chest * new Vector3(x, y, z);
-            var packQ = chest * Quaternion.Euler(sw * 3, 0, dip * 26 + sway * 4 + Mathf.Sin(a2) * 1.6f * run); var packAt = On(-.125f, .215f, 0); Set(Pack, packAt, packQ); Set(Whip, packAt + packQ * new Vector3(-.174f, .284f, .145f), packQ * Quaternion.Euler(whip * .35f, 0, 13 + whip + Mathf.Sin(idle * 2.7f) * 2.5f));
-            var neck = On(.03f, .40f, 0); float nod = -look * .55f + 3 + hush * 20 - flinch * 24 + breathe * 1.3f - run * 3 + low * 20 - cheer * 16 - press * 6 + recoil * 5 + struggle * 9, glance = Mathf.Clamp01(Mathf.PerlinNoise(idle * .35f, 2.2f) * 4 - 2.5f) * (1 - run) * (1 - air) * (1 - recoil);
-            var headQ = Quaternion.Euler(sw * -3 + hush * 7 - press * 6 + glance * 7, Mathf.Lerp(17, 30, glance) - press * 6, 0) * Tilt(nod); Set(Head, neck, headQ); Set(Hair, neck, headQ * Quaternion.Euler(0, 0, hair + Mathf.Sin(idle * 1.7f) * .8f));
+            float twist = 10 - sw * 8 - press * 10 + low * 14 + hit * (24 + 14 * big) - pull * big * 46 - round * 14 * Mathf.Cos(turn * Mathf.Deg2Rad); var chest = Quaternion.Euler(-sw * 4, -twist, 0) * Tilt(chestLean); var spine = hips + pelvis * new Vector3(0, .055f, 0); Set(Chest, spine, chest); Set(Waist, spine, pelvis * Tilt(8)); Vector3 On(float x, float y, float z) => spine + chest * new Vector3(x, y, z);
+            var packQ = chest * Quaternion.Euler(sw * 3, 0, dip * 26 + sway * 4 + Mathf.Sin(a2) * 1.6f * run); var packAt = On(-.100f, .215f, 0); Set(Pack, packAt, packQ); Set(Whip, packAt + packQ * new Vector3(-.130f, .180f, .085f), packQ * Quaternion.Euler(whip * .35f, 0, 13 + whip + Mathf.Sin(idle * 2.7f) * 2.5f));
+            var neck = On(.018f, .425f, 0); float nod = -look * .55f + 3 + hush * 20 - flinch * 24 + breathe * 1.3f - run * 3 + low * 20 - cheer * 16 - press * 6 - pull * big * 6 + hit * big * 5 + struggle * 9, glance = Mathf.Clamp01(Mathf.PerlinNoise(idle * .35f, 2.2f) * 4 - 2.5f) * (1 - run) * (1 - air) * (blow == 0 ? 1 : 0);
+            var headQ = Quaternion.Euler(sw * -3 + hush * 7 - press * 6 + glance * 7, Mathf.Lerp(12, 28, glance) - press * 6, 0) * Tilt(nod); Set(Head, neck, headQ); Set(Hair, neck, headQ * Quaternion.Euler(0, 0, hair + Mathf.Sin(idle * 1.7f) * .8f));
 
-            // ---- bazooka and arms. The free hand lets go of the barrel to plant something, or to hold up the detonator
-            float kick = recoil * recoil; var aimQ = flat * Quaternion.Euler(0, 0, look + kick * 15); var hold = new Vector3(.10f, hipY + .02f, -.29f); var grip = hold + (chest * Vector3.up - Vector3.up) * .15f + aimQ * new Vector3(.05f - kick * .20f + sway * .02f, sway * .03f, 0) + new Vector3(0, Mathf.Sin(a2 + .3f) * .016f * run, 0);
-            void To(float k, Vector3 g, Quaternion q) { grip = Vector3.Lerp(grip, g, k); aimQ = Quaternion.Slerp(aimQ, q, k); }
-            To(hush * .5f * (1 - recoil), hold + new Vector3(-.02f, -.05f, 0), aimQ); To(press * (1 - recoil), hold + new Vector3(-.09f, -.02f, -.02f), flat * Quaternion.Euler(0, 0, -24 + look * .4f)); To(low * (1 - recoil), hold + new Vector3(-.12f, .02f, -.03f), flat * Quaternion.Euler(0, 0, 12 + look * .3f)); To(held, On(.06f, .02f, -.16f), chest * Quaternion.Euler(0, 0, -78));
-            if (flipped) { gun.localPosition = new Vector3(grip.x, grip.y, -grip.z); gun.localRotation = new Quaternion(-aimQ.x, -aimQ.y, aimQ.z, aimQ.w); } else { gun.localPosition = grip; gun.localRotation = aimQ; }
-            var near = grip + aimQ * new Vector3(-.085f, -.13f, -.05f) * GunSize; var nearQ = aimQ * Quaternion.Euler(0, 0, -8); var far = grip + aimQ * new Vector3(.27f, -.06f, .12f) * GunSize; var farQ = aimQ * Quaternion.Euler(-70, 0, 10); void Free(float k, Vector3 g, Quaternion q) { far = Vector3.Lerp(far, g, k); farQ = Quaternion.Slerp(farQ, q, k); }
-            Free(press, On(.24f, .37f, .30f) + Vector3.up * (.02f + cheer * .10f), Tilt(-14) * Quaternion.Euler(8, 18, 0)); Free(low, new Vector3(.30f, .12f, .10f), Tilt(58)); Free(held, On(.10f, .06f, .14f), chest * Tilt(60));
-            for (int s = 0; s < 2; s++) { float side = s == 0 ? -1 : 1; var sh = On(-.005f, .325f, .205f * side); var wr = s == 0 ? near : far; var el = Bend(sh, ref wr, A1, A2, new Vector3(-.55f, -.45f, .62f * side)); Set(Arm + s, sh, Hang(el - sh, Vector3.right)); Set(Fore + s, el, Hang(wr - el, Vector3.up + Vector3.right * .4f)); Set(Hand + s, wr, s == 0 ? nearQ : farQ); if (s == 1) far = wr; }
-            float shown = Ease(press * 1.6f); Set(Remote, far + farQ * new Vector3(.148f, -.012f, .040f), farQ * Quaternion.Euler(0, 0, 10)); bone[Remote].localScale = Vector3.one * Mathf.Max(.001f, shown);
+            // ---- the far hand with the detonator: held up in front, higher to press it, down to plant something
+            var bent = Quaternion.Slerp(chest, Quaternion.Euler(0, -twist * .6f, 0), .75f); var farAt = spine + bent * new Vector3(.35f, .33f, .27f) + new Vector3(-.04f, -.17f, .02f) * (Mathf.Clamp01(chestLean / 45) + Mathf.Clamp01(-look / 50) * hit) + new Vector3(sw * -.03f, Mathf.Sin(a2 + 1.2f) * .014f * run + breathe * .006f - hush * .05f, 0) + new Vector3(-.14f, .02f, .05f) * hit * big + new Vector3(.03f, .05f, 0) * pull; var farQ = Quaternion.Euler(0, 20, 0) * Tilt(-10 + sway * 5 - lean * .3f); void Free(float k, Vector3 g, Quaternion q) { farAt = Vector3.Lerp(farAt, g, k); farQ = Quaternion.Slerp(farQ, q, k); }
+            Free(press, On(.25f, .50f, .24f) + Vector3.up * (.03f + cheer * .08f), Quaternion.Euler(0, 24, 0) * Tilt(-16)); Free(low, new Vector3(.32f, .20f, .12f), Tilt(58)); Free(held, On(.12f, .06f, .16f), chest * Tilt(60));
+            { var sh = On(-.005f, .335f, .185f); var el = Bend(sh, ref farAt, A1, A2, new Vector3(-.6f, -.45f, .5f)); Set(Arm, sh, Hang(el - sh, Vector3.right)); Set(Fore, el, Hang(farAt - el, Vector3.up + Vector3.right * .4f)); Set(Hand, farAt, farQ); Set(Remote, farAt + farQ * new Vector3(.100f, .012f, .020f), farQ); }
 
-            Scarf(spine + chest * new Vector3(-.13f, .40f, .06f), dt); fresh = false;
+            // ---- the machine arm. Guard: heavy, in front of the hip, follows the aim a little; a blow stretches it along the aim, or sends it once round the shoulder
+            {
+                var sh = On(-.006f, .335f, -.262f); Vector3 Way(float deg) => flat * new Vector3(Mathf.Cos(deg * Mathf.Deg2Rad), Mathf.Sin(deg * Mathf.Deg2Rad), 0); var a = Way(look); const float Full = M1 + M2 - .004f;
+                var wrist = sh + new Vector3(.27f, -.29f, -.17f) + (a - Way(0)) * .20f + new Vector3(sw * .06f, Mathf.Sin(a2 + .4f) * .020f * run + breathe * .006f - hush * .09f + dip * .3f, 0) + new Vector3(-.10f, -.02f, 0) * run + new Vector3(.02f, .10f, 0) * air; void To(float k, Vector3 g) => wrist = Vector3.Lerp(wrist, g, k);
+                To(press * .7f, sh + new Vector3(.16f, -.36f, -.14f)); To(low, sh + new Vector3(-.05f, -.40f, -.14f)); To(held, sh + new Vector3(.10f, -.44f, -.03f)); To(cheer * (1 - low), sh + new Vector3(.12f, .40f, -.08f));
+                To(pull, sh - a * (.20f + .14f * big) + new Vector3(0, -.10f, -.10f)); To(hit, sh + a * Full + new Vector3(0, 0, -.02f)); if (round > 0) { var w = Way(look - turn) * Full + Vector3.back * .10f; var c = wrist - sh; wrist = sh + Vector3.Slerp(c, w, round); }
+                if (hit > .5f || round > .5f) wrist += new Vector3(Mathf.PerlinNoise(idle * 37, 1) - .5f, Mathf.PerlinNoise(3, idle * 41) - .5f, 0) * (.02f + .05f * recoil); out_ = Mathf.Max(0, Mathf.Min(out_, most) - recoil * .08f);
+                var el = Bend(sh, ref wrist, M1, M2, new Vector3(-.8f, -.5f, -.7f)); var d = (wrist - el).normalized; float straight = Mathf.Max(hit, round); if (straight > 0) d = Vector3.Slerp(d, round > 0 ? Way(look - turn) : a, straight); wrist = el + d * M2; Vector3 Front(Vector3 v) => new Vector3(-v.y, v.x, 0) + Vector3.forward * .2f; var up1 = el - sh;
+                Set(Pad, sh, chest * Tilt(-10 - Mathf.Clamp(Vector3.Angle(up1, Vector3.down), 0, 150) * .38f * Mathf.Sign(up1.x + .05f))); Set(Upper, sh, Hang(up1, Front(up1))); var q = Hang(d, Front(d)); Set(Lower, el, q); Set(Rotor, el, q * Quaternion.Euler(0, rotor, 0));
+                float fat = 1 + .32f * Mathf.Min(out_, 1); float s1 = (.22f + .5f * out_) / .219f, s2 = (.24f + .65f * out_) / .243f; Set(Sleeve, el + d * -.22f * (s1 - 1), q, s1, fat); Set(Rod, el - d * (.21f * s2 - .21f - .35f * out_), q, s2, fat); Set(Fist, wrist + d * out_, q * Quaternion.Euler(0, blow == 1 ? -70 * hit : 0, 0)); bone[Fist].localScale = Vector3.one * (1 + Mathf.Min(out_, 1.3f) * .28f);
+            }
+            var fistAt = bone[Fist].position - transform.position; Swing = fresh ? 0 : Mathf.Clamp01((fistAt - fistWas).magnitude / (dt + .001f) / 9 - .15f); fistWas = fistAt;
+
+            Scarf(On(-.10f, .39f, .06f), dt); fresh = false;
 
             // ---- material: lamps, hurt flash, spawn protection
-            float flicker = hush > .02f ? Mathf.Lerp(1, Mathf.PerlinNoise(idle * 14, 5) > .55f ? .75f : .12f, hush) : 1; heat = Damp(heat, 1 + press * .7f + cheer * .4f + recoil * .3f, 14, dt); mat.SetFloat(HeatId, heat * flicker); mat.SetFloat(HexId, hush); var hurt = new Color(1, .93f, .86f, flash * flash * .8f); mat.SetColor(FlashId, hurt); gunMat.SetColor(FlashId, hurt); Shield(p.shield > 0);
-            if (shownWeapon != p.weapon) { shownWeapon = p.weapon; var m = Art.Mesh(p.weapon > 0 && p.weapon < 4 ? "Bazooka" + p.weapon : "Bazooka"); gunMesh.sharedMesh = flipped ? Mirror(m) : m; }
+            float flicker = hush > .02f ? Mathf.Lerp(1, Mathf.PerlinNoise(idle * 14, 5) > .55f ? .75f : .12f, hush) : 1; heat = Damp(heat, 1 + press * .7f + cheer * .4f + pull * big * 1.6f + hit * big * .8f + round * .5f, 24, dt); mat.SetFloat(HeatId, heat * flicker); mat.SetFloat(HexId, hush); var hurt = new Color(1, .93f, .86f, flash * flash * .8f); mat.SetColor(FlashId, hurt); Shield(p.shield > 0);
         }
-        void Shield(bool safe) { mat.SetFloat(RimId, 1.0f + (safe ? 1.1f + Mathf.Sin(idle * 9) * .5f : 0)); if (ring.activeSelf != safe) ring.SetActive(safe); if (safe) ring.transform.localScale = Vector3.one * (2.7f + Mathf.Sin(idle * 7) * .06f); }
+        void Shield(bool safe) { mat.SetFloat(RimId, .75f + (safe ? 1.1f + Mathf.Sin(idle * 9) * .5f : 0)); if (ring.activeSelf != safe) ring.SetActive(safe); if (safe) ring.transform.localScale = Vector3.one * (2.7f + Mathf.Sin(idle * 7) * .06f); }
 
         /// <summary>The other body. He folds into it within a few pictures; the cutting head turns, the bomb behind it shakes and glows more and more.</summary>
         bool Drill(in PlayerState p, Vector2 vel, float dt)
         {
-            bool on = p.bore > 0; if (on != drill.gameObject.activeSelf) { drill.gameObject.SetActive(on); skin.enabled = !on; gun.gameObject.SetActive(!on); bored = 0; roll = Mathf.Cos(p.boreDir) < 0 ? 180 : 0; if (!on) { dipV = 1.5f; call = 0; whipV = 300; hairV = 120; } } if (!on) return false;
+            bool on = p.bore > 0; if (on != drill.gameObject.activeSelf) { drill.gameObject.SetActive(on); skin.enabled = !on; blow = 0; Swing = 0; bored = 0; roll = Mathf.Cos(p.boreDir) < 0 ? 180 : 0; if (!on) { dipV = 1.5f; call = 0; whipV = 300; hairV = 120; } } if (!on) return false;
             bored += dt; if (ring.activeSelf) ring.SetActive(false); flash = Mathf.MoveTowards(flash, 0, dt * 6); float grow = Ease(bored * 9), over = 1 + Mathf.Sin(Mathf.Clamp01(bored * 5) * Mathf.PI) * .18f, end = 1 - Mathf.Clamp01(p.bore / .7f), v = Mathf.Clamp01(vel.magnitude / Spindle.DrillSpeed); spin += dt * (700 + 900 * v);
             roll = Mathf.MoveTowards(roll, Mathf.Cos(p.boreDir) < -.05f ? 180 : Mathf.Cos(p.boreDir) > .05f ? 0 : roll, dt * 900); float shake = .012f + end * .035f; var jit = new Vector3(Mathf.PerlinNoise(idle * 31, 1) - .5f, Mathf.PerlinNoise(2, idle * 29) - .5f, 0) * shake * 2;
             var dir = new Vector3(Mathf.Cos(p.boreDir), Mathf.Sin(p.boreDir), 0); drill.localPosition = new Vector3(0, Tune.Height * .5f, 0) + dir * .12f + jit; drill.localRotation = Quaternion.Euler(0, 0, p.boreDir * Mathf.Rad2Deg) * Quaternion.Euler(roll + Mathf.Sin(idle * 23) * 4 - 14, 0, 0); drill.localScale = Vector3.one * (.90f * Mathf.Lerp(.35f, 1, grow) * over * (1 + end * end * (.05f + .05f * Mathf.Sin(idle * 40)))); tip.localRotation = Quaternion.Euler(spin, 0, 0);

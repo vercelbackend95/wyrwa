@@ -1,4 +1,4 @@
-# Spindle's three signs for the skill buttons, white on nothing like the others in Resources/UI/ikony.
+# Spindle's signs for his fist and the three skill buttons, white on nothing like the others in Resources/UI/ikony.
 # python icons_spindle.py
 import os, math, numpy as np, cv2
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Assets', 'Wyrwa', 'Resources', 'UI', 'ikony'); N, K = 192, 6
@@ -28,3 +28,9 @@ for q in (-1, 1):
     X = lambda x: 96 + q * x
     for p in (((10, 70), (44, 44), (34, 12)), ((14, 78), (62, 66), (78, 32)), ((14, 88), (60, 98), (84, 132)), ((12, 96), (44, 128), (52, 176))): line(b, [(X(x), y) for x, y in p], 11.5)
 poly(b, [(84, 112), (108, 112), (96, 124)], 0); poly(b, [(84, 138), (108, 138), (96, 126)], 0); save('pajak', b)
+
+# his mechanical fist, thrown to the upper right: four knuckles, the thumb across them, a cuff with a ring, and the piston behind it
+f = board(); G = lambda u, v: (96 + (u * c + v * s), 96 + (-u * s + v * c))
+def slab(u0, u1, v0, v1, e, v=255): poly(f, [G(u0 + e, v0), G(u1 - e, v0), G(u1, v0 + e), G(u1, v1 - e), G(u1 - e, v1), G(u0 + e, v1), G(u0, v1 - e), G(u0, v0 + e)], v)
+slab(-14, 74, -50, 50, 13); slab(-40, -22, -40, 40, 5); slab(-94, -34, -15, 15, 2); slab(-104, -86, -28, 28, 5)
+[line(f, [G(38, y), G(84, y)], 6.5, 0) for y in (-25, 0, 25)]; line(f, [G(34, -60), G(34, 12)], 6.5, 0); line(f, [G(34, 12), G(4, 26)], 6.5, 0); dot(f, *G(8, -14), 11, 0); save('piesc', f)

@@ -8,7 +8,7 @@ sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 import m_spindle as S
 sc=bpy.context.scene;S.sc=sc;lin=S.lin;parts={}
 for b in sorted(glob.glob(DIR+'/p_*.blend')):
-    with bpy.data.libraries.load(b) as (s,d): d.objects=[n for n in s.objects if n[0]=='S']
+    with bpy.data.libraries.load(b) as (s,d): d.objects=[n for n in s.objects if n[0]=='S' or n[:2] in ('MP','MA','MF','MR','MS')]
     for o in d.objects: parts[o.name]=o
 # ---- materiał z danych w wierzchołkach, jak w Toon.shader
 m=bpy.data.materials.new('h');m.use_nodes=True;nt=m.node_tree;N=nt.nodes;L=nt.links;P=next(n for n in N if n.type=='BSDF_PRINCIPLED')
@@ -33,14 +33,14 @@ base=mx(mx(ga.outputs[0],mx((*T,1),(1,1,1,1),at.outputs['Alpha'],'MIX'),1.,'MULT
 bp=N.new('ShaderNodeBump');bp.inputs['Strength'].default_value=g('bump',.22);bp.inputs['Distance'].default_value=.003;L.new(n1.outputs[0],bp.inputs['Height']);L.new(bp.outputs[0],P.inputs['Normal'])
 L.new(li.outputs[0],P.inputs['Base Color']);L.new(ma('MINIMUM',ma('MAXIMUM',ma('ADD',ro,ma('MULTIPLY',ma('SUBTRACT',n1.outputs[0],.5),.3)),.1),1.),P.inputs['Roughness']);L.new(ma('MULTIPLY',v,ma('LESS_THAN',v,1.2)),P.inputs['Metallic']);L.new(ga.outputs[0],P.inputs['Emission Color']);L.new(ma('MULTIPLY',glow,g('heat',.9)),P.inputs['Emission Strength'])
 for o in parts.values(): o.data.materials.clear();o.data.materials.append(m)
-# ---- poza z obrazka: szeroki rozkrok, pochylony, jedna ręka sięga do ziemi, druga trzyma detonator
-objs=S.pose(parts,eval(O['pose']) if 'pose' in O else dict(hip=.50,lean=.50,twist=.10,ant=.35,head=(0,-.08,-.35),near=(.42,-.58,.40),far=(.64,.24,.80),hn=(.2,.45,.2),hf=(0,-.3,-.5),remote=(0,.25,.3),f0=(.16,-.36,.115),f1=(-.06,.34,.115),y0=-.55,y1=.30))
+# ---- poza: pięść z przodu, w drugiej ręce detonator
+BASE=dict(lean=.20,twist=-.10,head=(0,.02,-.42),near=(.30,-.52,.80),far=(.34,.36,.92),hf=(.1,-.25,-.4),f0=(.15,-.22,.111),f1=(-.14,.20,.111),y0=-.55,y1=.25,hip=.615,pole_1=(-.8,-.7,-.5),roll=(.2,.2,1.),pad=.35)
+if 'pose' in O: BASE.update(eval(O['pose']))
+objs=S.pose(parts,BASE)
 bpy.context.view_layer.update()
-for o in objs:
-    if o.name.startswith('SAnt'): o.location+=Vector((g('ax',-.05),g('ay',-.30),g('aup',.0)))          # antena na bliższym boku plecaka, żeby wystawała zza włosów
 def area(p,t,e,c,s):
     l=bpy.data.lights.new('l','AREA');l.energy=e;l.color=lin(c);l.size=s;o=bpy.data.objects.new('l',l);sc.collection.objects.link(o);o.location=p;o.rotation_euler=(Vector(t)-Vector(p)).to_track_quat('-Z','Y').to_euler()
-V=dict(menu=dict(az=48,el=5,t=(.10,-.04,.76),h=1.84,asp=.8),twarz=dict(az=56,el=3,t=(.36,.0,1.13),h=.72,asp=1.))[VIEW]
+V=dict(menu=dict(az=42,el=5,t=(.08,-.04,.86),h=1.98,asp=.8),bok=dict(az=0,el=3,t=(.05,0,.86),h=1.95,asp=.8),gra=dict(az=30,el=4,t=(.05,0,.86),h=1.95,asp=.8),tyl=dict(az=-60,el=8,t=(.0,0,.86),h=1.95,asp=.8),twarz=dict(az=50,el=3,t=(.10,.0,1.33),h=.56,asp=1.),piesc=dict(az=30,el=6,t=(.18,-.42,.78),h=.85,asp=1.))[VIEW]
 az=math.radians(g('az',float(V['az'])));el=math.radians(g('el',float(V['el'])));T=Vector((g('tx',V['t'][0]),g('ty',V['t'][1]),g('tz',V['t'][2])));hh=g('h',V['h'])
 dv=Vector((math.sin(az)*math.cos(el),-math.cos(az)*math.cos(el),math.sin(el)));rt=Vector((math.cos(az),math.sin(az),0))
 cam=bpy.data.objects.new('c',bpy.data.cameras.new('c'));sc.collection.objects.link(cam);sc.camera=cam;cam.data.lens=70;cam.data.sensor_fit='VERTICAL';cam.data.sensor_height=24;cam.location=T+dv*(hh*70/24);cam.rotation_euler=(-dv).to_track_quat('-Z','Y').to_euler()
