@@ -157,6 +157,21 @@ namespace Wyrwa
                 }
                 w.players[0].hero = w.players[1].hero = 0; idle.aim = 0;
             }
+            // The Agent in daylight and in the dark: himself next to an enemy of his kind, the rifle, the grenade, the knife in a devil, the needle and the healing, the four rarities
+            foreach (var (tag, sx, sy) in new[] { ("agent", 51f, 34f), ("agentdeep", 48f, 5.5f) }) if (Want(tag))
+            {
+                byte no = (byte)Array.FindIndex(Heroes.All, d => d.rules is AgentRules);
+                IEnumerator Press(Btn b, float aim = 0) { idle.aim = aim; w.players[0].aim = aim; idle.buttons = b; yield return new WaitForSeconds(.06f); idle.buttons = 0; }
+                void Be(int q, byte hero) { ref var p = ref w.players[q]; p.hero = hero; p.cd1 = p.cd2 = p.cd3 = 0; p.silence = 0; p.weapon = 0; }
+                IEnumerator Stage(byte his, float gap, float zoom) { Put(2, 30, 40, 1); Put(3, 100, 40, 1); Put(0, sx, sy, 1); Put(1, sx + gap, sy, -1); Be(0, no); Be(1, his); idle.aim = 0; idle.buttons = 0; yield return new WaitForSeconds(.9f); MatchView.Look = new Vector3(sx + gap * .5f, w.players[0].pos.y + 2, zoom); yield return new WaitForSeconds(.35f); }
+                yield return Stage(no, 3, 8); yield return Shot("x_" + tag + "0");
+                yield return Stage(0, 7, 17); idle.buttons = Btn.Fire; yield return new WaitForSeconds(.45f); yield return Shot(tag + "1"); yield return new WaitForSeconds(.03f); yield return Shot(tag + "2"); idle.buttons = 0; Debug.Log($"SELFTEST {tag} health of the devil under fire {w.players[1].hp:0}");
+                yield return Stage(0, 8, 21); yield return Press(Btn.Skill1, .35f); yield return Shot(tag + "3"); yield return new WaitForSeconds(.25f); yield return Shot(tag + "4"); yield return new WaitForSeconds(1.2f);
+                yield return Stage(0, 2.4f, 9); yield return Press(Btn.Skill2); yield return Shot(tag + "5"); yield return new WaitForSeconds(.05f); yield return Shot(tag + "6"); Debug.Log($"SELFTEST {tag} health of the devil after the knife {w.players[1].hp:0}"); yield return new WaitForSeconds(1);
+                yield return Stage(0, 5, 9); w.players[0].hp = 40; yield return Press(Btn.Skill3); yield return new WaitForSeconds(.2f); yield return Shot(tag + "7"); yield return new WaitForSeconds(.8f); yield return Shot(tag + "8"); yield return new WaitForSeconds(2.2f); Debug.Log($"SELFTEST {tag} health after healing from 40: {w.players[0].hp:0}");
+                yield return Stage(no, 3, 8); for (byte k = 1; k < 4; k++) { w.players[0].weapon = k; idle.buttons = Btn.Fire; w.players[1].hp = 100; yield return new WaitForSeconds(.3f); yield return Shot(tag + (char)('`' + k)); }
+                w.players[0].weapon = 0; w.players[0].hero = w.players[1].hero = 0; idle.aim = 0; idle.buttons = 0;
+            }
             Put(0, 50, 34, 1); Put(1, 57, 34, -1); yield return new WaitForSeconds(.6f); MatchView.Look = new Vector3(55, w.players[1].pos.y + 2, 26); w.Explode(new V2(57.2f, w.players[1].pos.y + .4f), 1.95f, 30, 12, 0, Cause.Rocket); yield return new WaitForSeconds(.07f); if (Want("boom")) yield return Shot("boom1"); yield return new WaitForSeconds(.18f); if (Want("boom")) yield return Shot("boom2");
             yield return new WaitForSeconds(1); if (Want("kill")) { MatchView.Look = new Vector3(w.players[1].pos.x, w.players[1].pos.y + 1, 22); w.Damage(1, 0, 200, new V2(6, 6), Cause.Rocket); yield return new WaitForSeconds(.10f); yield return Shot("kill1"); yield return new WaitForSeconds(.35f); yield return Shot("kill2"); yield return new WaitForSeconds(1.4f); yield return Shot("kill3"); }
             MatchView.Look = new Vector3(31, 20.5f, 28); w.Explode(new V2(34, 18), 2.9f, 1, 1, 0, Cause.Rocket); yield return new WaitForSeconds(.08f); if (Want("boomdeep")) yield return Shot("boomdeep"); Quit("look");

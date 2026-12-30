@@ -101,6 +101,7 @@ namespace Wyrwa
         Mine = 4, DrillBomb = 5, Spider = 6,
         Hook = 10, Rot = 11, Bite = 12,
         IceWall = 13, FrostStep = 14, Icicles = 15,
+        Launcher = 16, Knife = 17, Heal = 18,
         // heroes: skills
     }
     public struct SkillDef { public SkillKind kind; public string name, text, icon; public float cooldown; }
@@ -134,6 +135,7 @@ namespace Wyrwa
             Aqua.Def,
             GrokRules.Def,
             FrostRules.Def,
+            AgentRules.Def,
             // heroes: list. The place in this list is the number sent over the network: always add at the end
         };
         public static Btn Button(int slot) => slot == 0 ? Btn.Drill : slot == 1 ? Btn.Foam : Btn.Skill3;

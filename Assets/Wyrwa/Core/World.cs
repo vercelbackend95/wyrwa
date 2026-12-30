@@ -16,6 +16,7 @@ namespace Wyrwa
         Punch = 70, PunchHit = 71, PunchWall = 72, PunchBoom = 73,
         Jet = 80,
         TridentThrow = 90, TridentHit = 91, TridentLand = 92, TridentBlast = 93, TridentEnd = 94,
+        Bullet = 110, BulletHit = 111, Launch = 112, Knife = 113, KnifeHit = 114, Needle = 115,
         // heroes: events
         FlagTaken = 100, FlagDropped = 101, FlagHome = 102, FlagScored = 103, Overtime = 104,      // a: who, b: whose flag (FlagScored: which team)
     }
@@ -30,6 +31,7 @@ namespace Wyrwa
         Fist = 24,
         Jet = 30,
         Trident = 40,
+        Rifle = 50, Grenade = 51, Knife = 52,
         // heroes: causes
     }
 
