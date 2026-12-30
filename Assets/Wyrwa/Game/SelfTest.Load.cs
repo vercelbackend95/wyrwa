@@ -8,7 +8,7 @@ namespace Wyrwa
     public sealed partial class SelfTest
     {
         /// <summary>The most work a match can make: eight people in one picture, all of them Aqua or one of each, with the smith and without. Nobody dies. Then her water at a hole and at a wall.
-        /// Writes frame times without the limit of frames, and what the water alone costs (WaterField.cost).</summary>
+        /// Writes frame times without the limit of frames, and what the water alone costs (WaterField.cost, and .work on the other core).</summary>
         IEnumerator LoadRun()
         {
             yield return new WaitForSeconds(2); var idle = new PlayerInput(); Drive = s => idle; yield return Click("Graj z botami"); yield return new WaitForSeconds(.6f); yield return Click("Graj od razu"); yield return new WaitForSeconds(4);
@@ -18,14 +18,14 @@ namespace Wyrwa
             IEnumerator Measure(string what, float x, float up, float zoom, Func<int, int> hero, bool boss)
             {
                 for (int i = 0; i < All; i++) Put(i, x - 10.5f + i * 3, up, hero(i)); MatchView.Look = new Vector3(x, up + 3, zoom); if (boss) w.SmithNow(); yield return new WaitForSeconds(boss ? 2.4f : 1);
-                var ms = new List<float>(); float water = 0, most = 0, end = Time.realtimeSinceStartup + 7; int n = 0; var field = FindAnyObjectByType<WaterField>();
+                var ms = new List<float>(); float water = 0, most = 0, other = 0, top = 0, end = Time.realtimeSinceStartup + 7; int n = 0; var field = FindAnyObjectByType<WaterField>();
                 while (Time.realtimeSinceStartup < end)
                 {
                     for (int i = 0; i < All; i++) { if (!w.players[i].alive) Put(i, x - 10.5f + i * 3, up, hero(i)); w.players[i].hp = Tune.MaxHp; float t = Time.time + i * .37f; bool left = w.players[i].team == 1; w.inputs[i] = new PlayerInput { aim = left ? Mathf.PI - .1f : .1f, move = (sbyte)(Mathf.Sin(t * 1.7f) * 90), buttons = t % 3 < .1f ? Btn.Skill1 : t % 5 > 4.9f ? Btn.Skill2 : t % 7 > 6.9f ? Btn.Skill3 : Btn.Fire }; } idle = w.inputs[(Current as HostSession).me];
                     if (boss) w.players[SmithTune.Seat].hp = w.players[SmithTune.Seat].fullHp;
-                    yield return null; ms.Add(Time.unscaledDeltaTime * 1000); if (!field) field = FindAnyObjectByType<WaterField>(); if (field) { water += field.cost; most = Mathf.Max(most, field.cost); n++; }
+                    yield return null; ms.Add(Time.unscaledDeltaTime * 1000); if (!field) field = FindAnyObjectByType<WaterField>(); if (field) { water += field.cost; most = Mathf.Max(most, field.cost); other += field.work; top = Mathf.Max(top, field.work); n++; }
                 }
-                float sum = 0; foreach (float m in ms) sum += m; ms.Sort(); Debug.Log($"SELFTEST load {what}: fps {1000 * ms.Count / sum:0}, frame {sum / ms.Count:0.0} ms, 99 of 100 under {ms[(int)(ms.Count * .99f)]:0.0} ms, worst {ms[ms.Count - 1]:0.0} ms, over 16.7 ms {ms.FindAll(m => m > 16.7f).Count} of {ms.Count}; water {(n > 0 ? water / n : 0):0.00} ms, most {most:0.0} ms");
+                float sum = 0; foreach (float m in ms) sum += m; ms.Sort(); Debug.Log($"SELFTEST load {what}: fps {1000 * ms.Count / sum:0}, frame {sum / ms.Count:0.0} ms, 99 of 100 under {ms[(int)(ms.Count * .99f)]:0.0} ms, worst {ms[ms.Count - 1]:0.0} ms, over 16.7 ms {ms.FindAll(m => m > 16.7f).Count} of {ms.Count}; water {(n > 0 ? water / n : 0):0.00} ms, most {most:0.0} ms; on the other core {(n > 0 ? other / n : 0):0.00} ms, most {top:0.0} ms");
                 yield return Shot(what); for (int i = 0; i < All; i++) w.inputs[i] = default; idle = default; yield return new WaitForSeconds(1.5f);
             }
             // Her water at a hole and at a wall

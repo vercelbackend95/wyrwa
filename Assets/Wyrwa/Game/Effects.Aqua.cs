@@ -15,7 +15,7 @@ namespace Wyrwa
         /// <summary>Water thrown up and to the sides: a heavy part that runs over the ground afterwards, drops, and a breath of mist. power 1: a man falls into a pool.</summary>
         void Gush(Vector2 at, Vector2 dir, float power)
         {
-            if (water) water.Throw(at, dir, 11 * Mathf.Sqrt(power), .75f, (int)(26 * power), .85f, 2.6f, .3f);
+            if (water) water.Throw(at, dir, 11 * Mathf.Sqrt(power), .75f, (int)(19 * power), .85f, 2.6f, .3f);
             int c = (int)(18 * power); for (int i = 0; i < c; i++) { var d = dir + Random.insideUnitCircle * .95f; Droplet(at + Random.insideUnitCircle * .4f, R(-.74f, .9f), d * R(3, 14) * Mathf.Sqrt(power), Mathf.Lerp(.022f, .085f, Random.value * Random.value), R(.7f, 1.4f)); }
             for (int i = 0; i < 2 * power; i++) Mist(at + Random.insideUnitCircle * .5f, i % 3 == 0 ? -.8f : R(.6f, 1.8f), dir * R(1, 5) + Random.insideUnitCircle * 2.5f, .3f, R(2, 3.4f), R(.4f, .9f), .30f);
         }
@@ -47,10 +47,10 @@ namespace Wyrwa
                 }
             }
             // what has lost its pressure goes on as ordinary water: it splashes back, runs down the slope and collects in the hole it has dug
-            if (water) for (jetSpill[who] += dt * (struck == 0 ? 60 : struck == 1 ? 105 : 80); jetSpill[who] >= 1; jetSpill[who]--)
+            if (water) for (jetSpill[who] += dt * (struck == 0 ? 44 : struck == 1 ? 78 : 60); jetSpill[who] >= 1; jetSpill[who]--)
             {
-                if (struck == 0) water.sim.Add(b.x + R(-.1f, .1f), b.y + R(-.1f, .1f), dir.x * R(9, 16) + R(-1.5f, 1.5f), dir.y * R(9, 16) + R(-1.5f, 1.5f), .8f, R(1, 2.2f));
-                else { float k = Random.value < .5f ? -1 : 1; var d = side * (k * R(.35f, 1)) - dir * R(.15f, .75f); water.sim.Add(b.x - dir.x * .25f + R(-.08f, .08f), b.y - dir.y * .25f + R(-.08f, .08f), d.x * R(4, 11), d.y * R(4, 11), .9f, R(1.4f, 3.4f)); }
+                if (struck == 0) water.Add(b.x + R(-.1f, .1f), b.y + R(-.1f, .1f), dir.x * R(9, 16) + R(-1.5f, 1.5f), dir.y * R(9, 16) + R(-1.5f, 1.5f), .8f, R(1, 2.2f));
+                else { float k = Random.value < .5f ? -1 : 1; var d = side * (k * R(.35f, 1)) - dir * R(.15f, .75f); water.Add(b.x - dir.x * .25f + R(-.08f, .08f), b.y - dir.y * .25f + R(-.08f, .08f), d.x * R(4, 11), d.y * R(4, 11), .9f, R(1.4f, 3.4f)); }
             }
             if (struck > 0) { ref var g = ref Add(Glow, 3, V(b - dir * .15f, Mathf.Min(z, 0) - .85f), default, .55f, .5f, Once, Foam); g.alpha = .34f; } ref var h = ref Add(Glow, 0, V(Vector2.Lerp(a, b, .4f), 1.2f), default, len * .5f, len * .5f, Once, Sea); h.alpha = .07f;
         }
@@ -75,7 +75,7 @@ namespace Wyrwa
                 else if (q < .80f) { var p = new Vector2(at.x + dir * R(.8f, 1.5f) * h, at.y + R(.05f, .35f)); Droplet(p, R(-.74f, .9f), new Vector2(dir * R(14, 24), R(3, 10)), Mathf.Lerp(.02f, .085f, Random.value * Random.value), R(.3f, .7f)); }          // and boils up where it lands
                 else if (q < .88f) Mist(new Vector2(topX - dir * R(0, .6f) * h, at.y + h * R(.9f, 1.1f)), R(.5f, 2), new Vector2(dir * R(6, 12), R(1, 3)), .25f, R(2.4f, 4), R(.35f, .7f), .22f);
                 else if (q < .95f) Mist(new Vector2(at.x + dir * R(1.0f, 1.6f) * h, at.y + .3f), R(.4f, 1.6f), new Vector2(dir * R(10, 17), R(1, 4)), .28f, R(2, 3.2f), R(.25f, .55f), .38f);
-                else if (water && curl > .5f) water.sim.Add(at.x + dir * R(1.15f, 1.45f) * h, at.y + .25f, dir * R(17, 24), R(4, 11), 1, R(1.2f, 2.4f));                                                               // thrown ahead of it
+                else if (water && curl > .5f) water.Add(at.x + dir * R(1.15f, 1.45f) * h, at.y + .25f, dir * R(17, 24), R(4, 11), 1, R(1.2f, 2.4f));                                                               // thrown ahead of it
             }
             ref var g = ref Add(Glow, 0, V(at + new Vector2(dir * .3f * h, h * .6f), 1.5f), default, h * 1.15f, h, Once, Sea); g.alpha = .16f;
         }

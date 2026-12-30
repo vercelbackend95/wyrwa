@@ -19,7 +19,7 @@ namespace Wyrwa
         public override void Tick(float dt)
         {
             foreach (var w in sheets) w.seen = false;
-            if (!water) { water = new GameObject("Flood").AddComponent<WaterField>(); water.transform.SetParent(view.Live, false); water.Init(s.terrain); fx.water = water; } foreach (var w in water.waves) w.seen = false; water.sim.bodyCount = 0;
+            if (!water) { water = new GameObject("Flood").AddComponent<WaterField>(); water.transform.SetParent(view.Live, false); water.Init(s.terrain); fx.water = water; } water.Open(); foreach (var w in water.waves) w.seen = false; water.sim.bodyCount = 0;
             foreach (var v in s.waves)
             {
                 var w = water.Get(v.id, false); float age = Aqua.WaveLife - v.life; w.seen = true; w.at = new Vector2(v.pos.x, v.pos.y); w.dir = v.dir; w.speed = Aqua.WaveSpeed; w.high = Aqua.WaveTall * 1.12f;

@@ -10,8 +10,8 @@ namespace Wyrwa
     /// </summary>
     public sealed class WaterSim
     {
-        /// <summary>Most parcels at once, the distance they keep, and how far they feel each other. A square unit of water is about 31 of them.</summary>
-        public const int Max = 2200; public const float Gap = .18f; const float Reach = .34f, Step = 1 / 120f;
+        /// <summary>Most parcels at once, the distance they keep, and how far they feel each other. A square unit of water is about 23 of them.</summary>
+        public const int Max = 1600; public const float Gap = .21f; const float Reach = .40f, Step = 1 / 120f;
         const float Fall = 30, Rest = 1.55f, Stiff = 420, Near = 900, Top = 34;
         const int GX = (int)(Terrain.Width / Reach) + 3, GY = (int)(Terrain.HeightU / Reach) + 3;
 
