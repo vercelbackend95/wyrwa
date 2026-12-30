@@ -29,7 +29,7 @@ namespace Wyrwa
             // Nothing here takes the focus: pads are read directly, so that A always means "me too" and never presses a button
             Button Plain(Button b) { b.focusable = false; return b; }
             var r = El(p, "row"); Txt(r, "Gra na 2 pady", "h1").style.flexGrow = 1; MapCard(r, Couch.Arena, Couch.NextArena, "X").focusable = false; var lv = Plain(Btn(r, "Boty: " + LevelName[BotLevel], () => BotLevel = (BotLevel + 1) % 3, "flat")); lv.style.marginTop = lv.style.marginBottom = lv.style.marginRight = -10;
-            r = El(p, "row"); for (int i = 0; i < 2; i++) { bool t = i == 0; var b = Plain(Bare(r, "", () => Couch.Mode(t), "duo-mode" + (t ? " gap" : "") + (Couch.Together == t ? " on" : ""))); Txt(b, t ? "Razem" : "Przeciwko sobie", "g"); Txt(b, t ? "Jedna drużyna przeciw dwóm botom" : "Każdy gracz ma bota do pomocy", "small"); }
+            r = El(p, "row"); for (int i = 0; i < 2; i++) { bool t = i == 0; var b = Plain(Bare(r, "", () => Couch.Mode(t), "duo-mode" + (t ? " gap" : "") + (Couch.Together == t ? " on" : ""))); Txt(b, t ? "Razem" : "Przeciwko sobie", "g"); Txt(b, t ? "Wy i dwa boty przeciw czterem botom" : "Każdy gracz ma w drużynie trzy boty", "small"); }
             r = El(p, "row"); for (int i = 0; i < 2; i++)
             {
                 bool here = Couch.pads[i] != null, ok = Couch.ready[i]; var b = El(r, "duo-seat" + (i == 0 ? " gap" : "")); b.style.borderTopColor = here ? Couch.Ink[i] : new Color(.35f, .36f, .33f); var n = Txt(b, "Gracz " + (i + 1), "duo-name"); if (here) { n.style.backgroundColor = Couch.Ink[i]; n.style.color = Dark; }

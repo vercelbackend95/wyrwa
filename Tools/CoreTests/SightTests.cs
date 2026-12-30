@@ -94,12 +94,12 @@ static partial class Program
                 for (int i = 0; i < 4; i++) { if (!w.players[i].alive) continue; any++; if (SeesAny(w, i)) see++; if ((w.players[i].pos - last[i]).Len < 0.7f) still++; last[i] = w.players[i].pos; }
             }
             int k = w.score[0] + w.score[1];
-            if (w.phase == Phase.Ended) ended++; if (Math.Max(w.score[0], w.score[1]) >= 20) full++; kills += k; time += secs; idle += still / (double)any; seeing += see / (double)any; least = Math.Min(least, k); blind += hidden;
+            if (w.phase == Phase.Ended) ended++; if (Math.Max(w.score[0], w.score[1]) >= TeamDeathmatch.Goal) full++; kills += k; time += secs; idle += still / (double)any; seeing += see / (double)any; least = Math.Min(least, k); blind += hidden;
             line[m] = $"  {w.score[0],2}:{w.score[1],-2} {secs,3}s rocket {kinds[0]} bomb {kinds[1]} rubble {kinds[3]} fire {kinds[4]} slam {kinds[5]} self {self}";
         }
         foreach (var l in line) Console.WriteLine(l);
         Console.WriteLine($"DATA {n} {ended} {full} {kills} {least} {time} {idle} {seeing} {blind}");
-        Console.WriteLine($"  {n} matches: {ended} ended, {full} by reaching 20, kills avg {kills / (double)n:0.0} least {least}, length avg {time / n:0} s, {kills / time * 60:0.0} kills a minute, standing still {idle / n:P0}, an enemy in sight {seeing / n:P0} of the time, shots with no enemy in sight {blind / (double)n:0} a match");
+        Console.WriteLine($"  {n} matches: {ended} ended, {full} by reaching the goal, kills avg {kills / (double)n:0.0} least {least}, length avg {time / n:0} s, {kills / time * 60:0.0} kills a minute, standing still {idle / n:P0}, an enemy in sight {seeing / n:P0} of the time, shots with no enemy in sight {blind / (double)n:0} a match");
     }
     static bool SeesAny(World w, int i) { for (int k = 0; k < 4; k++) if (w.players[k].team != w.players[i].team && Sight.Sees(w.terrain, w.players[i], w.players[k])) return true; return false; }
 }

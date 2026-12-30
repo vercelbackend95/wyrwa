@@ -17,10 +17,12 @@ Uruchom `Build/Windows/Wyrwa.exe`.
 
 Dotyk można włączyć na komputerze w menu: przycisk z padem obok nazwy gracza ("Klawiatura" / "Dotyk").
 
-**Dwie osoby na jednym komputerze:** podłącz dwa pady i wybierz "Graj na 2 pady". Każdy wciska A, żeby dołączyć, i jeszcze raz A, gdy jest gotowy. Można grać razem przeciw botom albo przeciwko sobie.
+**Dwie osoby na jednym komputerze:** podłącz dwa pady i wybierz "Graj na 2 pady". Każdy wciska A, żeby dołączyć, i jeszcze raz A, gdy jest gotowy. Można grać razem przeciw botom albo przeciwko sobie. Boty zawsze dopełniają obie drużyny do czterech.
 Obaj gracze mają jeden wspólny obraz, który sam się oddala i przybliża. Kto ucieknie za daleko (48 jednostek w bok albo 24 w pionie), ma 2 sekundy na powrót, potem wraca obok drugiego gracza. Menu (Start) to pauza. Liczby i zasada: `Core/Duo.cs`, pady: `Game/Couch.cs`, ekran: `Game/Ui.Duo.cs`.
 
-**Dwie mapy:** "Kopalnia Zmierzch" to drużynowy deathmatch do 20 eliminacji, "Dwa Zamki" to zdobywanie flagi. Mapę wybierasz po "Graj z botami" i "Utwórz pokój na wifi", a przy dwóch padach przyciskiem X.
+**4 na 4:** w każdym meczu gra osiem osób, wolne miejsca zajmują boty. Wielkość drużyny i to, kim grają boty: `Core/Teams.cs`.
+
+**Dwie mapy:** "Kopalnia Zmierzch" to drużynowy deathmatch do 40 eliminacji, "Dwa Zamki" to zdobywanie flagi. Mapę wybierasz po "Graj z botami" i "Utwórz pokój na wifi", a przy dwóch padach przyciskiem X.
 
 **Zdobądź flagę:** zabierz flagę z zamku wroga (wystarczy jej dotknąć) i zanieś do swojego zamku, na osobne pole tuż obok własnej flagi. Punkt liczy się tylko wtedy, gdy własna flaga stoi na miejscu. Kto padnie, upuszcza flagę: kolega z drużyny niosącego może ją podnieść, a drużyna, do której należy, odsyła ją do domu dotknięciem. Leżąca flaga wraca sama po 15 sekundach, a niesiona po minucie. Mecz trwa 7 minut albo do trzech flag. Przy remisie są 2 minuty dogrywki, w której wygrywa następna flaga. Na dwóch padach w tym trybie gra się razem przeciw botom.
 

@@ -34,7 +34,7 @@ namespace Wyrwa
         {
             yield return new WaitForSeconds(2.5f); yield return Shot("1_menu"); yield return Click("Gra po wifi"); yield return Click("Dołącz do pokoju"); yield return new WaitForSeconds(.5f); yield return Shot("2_join"); yield return Click("Wróć"); yield return Click("Graj z botami"); yield return new WaitForSeconds(3); yield return Shot("3_select"); Auto(); yield return Click("Graj od razu"); yield return new WaitForSeconds(1.5f); yield return Shot("4_drop");
             float t0 = Time.realtimeSinceStartup; int f0 = Time.frameCount; float worst = 0; for (int i = 0; i < 5; i++) { for (int q = 0; q < 4; q++) yield return null; float e = Time.time + 5; while (Time.time < e) { worst = Mathf.Max(worst, Time.unscaledDeltaTime); yield return null; } yield return Shot("5_play" + i); }
-            Debug.Log($"SELFTEST fps {(Time.frameCount - f0) / (Time.realtimeSinceStartup - t0):0} worst frame {worst * 1000:0} ms"); ui.TogglePause(); yield return new WaitForSeconds(.6f); yield return Shot("6_pause"); ui.TogglePause(); var h = Current as HostSession; h.world.score[0] = 20; yield return new WaitForSeconds(3); yield return Shot("7_end"); Quit("main");
+            Debug.Log($"SELFTEST fps {(Time.frameCount - f0) / (Time.realtimeSinceStartup - t0):0} worst frame {worst * 1000:0} ms"); ui.TogglePause(); yield return new WaitForSeconds(.6f); yield return Shot("6_pause"); ui.TogglePause(); var h = Current as HostSession; h.world.score[0] = TeamDeathmatch.Goal; yield return new WaitForSeconds(3); yield return Shot("7_end"); Quit("main");
         }
         Session Current => (Session)typeof(App).GetField("session", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(app);
         /// <summary>In a real window: mouse and keyboard events go through the same path as a person's.</summary>
@@ -55,7 +55,7 @@ namespace Wyrwa
             if (Want("menu")) { yield return new WaitForSeconds(2); yield return Shot("menu"); }
             yield return Click("Graj z botami"); if (Want("select")) { yield return new WaitForSeconds(2.5f); yield return Shot("select"); }
             var idle = new PlayerInput(); Drive = s => idle; yield return Click("Graj od razu"); yield return new WaitForSeconds(4); var w = (Current as HostSession).world;
-            for (int i = 0; i < 4; i++) w.ReplaceIdle(i);
+            for (int i = 0; i < 4; i++) w.ReplaceIdle(i); w.Bench(4);
             void Put(int i, float x, float y, int face) { ref var p = ref w.players[i]; p.alive = true; p.hp = Tune.MaxHp; p.pos = new V2(x, y); p.vel = default; p.facing = (sbyte)face; p.aim = face > 0 ? .1f : Mathf.PI - .1f; p.shield = 0; p.weapon = 0; w.inputs[i] = new PlayerInput { aim = p.aim }; if (i == 0) idle = w.inputs[i]; }
             IEnumerator View(string n, float x, float y, float z, bool hud = false) { if (!Want(n)) yield break; MatchView.Look = new Vector3(x, y, z); yield return new WaitForSeconds(.45f); yield return Shot(hud ? n : "x_" + n); }
             Put(0, 53, 34, 1); Put(1, 58, 34, -1); Put(2, 30, 40, 1); Put(3, 31, 20, 1);
@@ -165,7 +165,7 @@ namespace Wyrwa
             // The attack and the three skills with the sticks and buttons of the touch screen. The bots stand still meanwhile
             if (Current is HostSession h && h.world != null)
             {
-                Drive = null; var w = h.world; void Ready() { ref var p = ref w.players[0]; p.alive = true; p.hp = 100; p.pos = new V2(51, 34); p.vel = default; p.cd1 = p.cd2 = p.cd3 = p.fireCd = 0; } for (int i = 0; i < 4; i++) w.ReplaceIdle(i); w.inputs[1] = w.inputs[2] = w.inputs[3] = default; w.timer = 280;
+                Drive = null; var w = h.world; void Ready() { ref var p = ref w.players[0]; p.alive = true; p.hp = 100; p.pos = new V2(51, 34); p.vel = default; p.cd1 = p.cd2 = p.cd3 = p.fireCd = 0; } for (int i = 0; i < 4; i++) w.ReplaceIdle(i); w.Bench(4); w.inputs[1] = w.inputs[2] = w.inputs[3] = default; w.timer = 280;
                 for (int k = 0; k < 4; k++)
                 {
                     Ready(); yield return new WaitForSeconds(1); bool did = false; var skill = Heroes.All[w.players[0].hero]; Controls.stickAim = new Vector2(k == 0 ? .9f : .4f, .1f); yield return null; if (k == 1) Controls.tDrill = true; if (k == 2) Controls.tFoam = true; if (k == 3) Controls.tSkill3 = true;
@@ -177,7 +177,7 @@ namespace Wyrwa
         IEnumerator Host()
         {
             yield return Click("Gra po wifi"); yield return Click("Utwórz pokój na wifi"); yield return new WaitForSeconds(1); float e = Time.time + 25; while (Time.time < e) { bool go = false; UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Button>(ui.root).ForEach(q => { if (q.text == "Zacznij mecz") go = true; }); if (go && app.Humans >= 2) break; yield return new WaitForSeconds(.2f); }
-            yield return Shot("h1_lobby"); Auto(); yield return Click("Zacznij mecz"); yield return new WaitForSeconds(1); (Current as HostSession).world.timer = .1f; yield return new WaitForSeconds(13); yield return Shot("h2_play"); var w = (Current as HostSession).world; if (w.mode.Flags) yield return HandIn(w); Debug.Log($"SELFTEST host score {w.score[0]}:{w.score[1]} terrain {w.terrain.Hash()}"); w.score[1] = 20; yield return new WaitForSeconds(11); yield return Shot("h3_back"); Quit("host");
+            yield return Shot("h1_lobby"); Auto(); yield return Click("Zacznij mecz"); yield return new WaitForSeconds(1); (Current as HostSession).world.timer = .1f; yield return new WaitForSeconds(13); yield return Shot("h2_play"); var w = (Current as HostSession).world; if (w.mode.Flags) yield return HandIn(w); Debug.Log($"SELFTEST host score {w.score[0]}:{w.score[1]} terrain {w.terrain.Hash()}"); w.score[1] = TeamDeathmatch.Goal; yield return new WaitForSeconds(11); yield return Shot("h3_back"); Quit("host");
         }
         /// <summary>The guest is put at the other flag and then at the place beside his own. Everything after that goes the usual way over the network.</summary>
         IEnumerator HandIn(World w)

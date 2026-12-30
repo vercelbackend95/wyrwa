@@ -175,7 +175,7 @@ namespace Wyrwa
             if (inMatch || slots[slot].team == team) return;
             for (int i = 0; i < slots.Length; i++) if (slots[i].bot && slots[i].team == team) { slots[i].team = slots[slot].team; slots[slot].team = team; lobbyDirty = true; return; }
         }
-        public List<PlayerSetup> Setup() { var cast = Heroes.Cast((uint)rnd.Next(1, int.MaxValue)); for (int i = 0; i < slots.Length; i++) if (slots[i].bot) slots[i].hero = cast[i % cast.Length]; var l = new List<PlayerSetup>(); foreach (var s in slots) l.Add(new PlayerSetup { bot = s.bot, team = s.team, hero = s.hero, name = s.name }); return l; }
+        public List<PlayerSetup> Setup() { var l = new List<PlayerSetup>(); foreach (var s in slots) l.Add(new PlayerSetup { bot = s.bot, team = s.team, hero = s.hero, name = s.name }); Teams.Cast(l, (uint)rnd.Next(1, int.MaxValue)); for (int i = 0; i < slots.Length; i++) slots[i].hero = l[i].hero; return l; }
 
         public void Begin(World w)
         {

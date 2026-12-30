@@ -98,7 +98,7 @@ namespace Wyrwa
             {
                 int t = side == 0 ? own : 1 - own; var b = El(r, "team" + (side == 0 ? " gap" : "")); Txt(b, SideName(side), "banner " + (side == 0 ? "blue-b" : "red-b"));
                 for (int i = 0; i < slots.Length; i++) if (slots[i].team == t) { var l = El(b, "line"); Txt(l, slots[i].name + (i == you ? " (ty)" : ""), "name"); Txt(l, slots[i].bot ? "bot" : slots[i].ready ? "gotowy" : "czeka", "state " + (slots[i].ready && !slots[i].bot ? "lamp" : "muted")); }
-                int tt = t; if (you >= 0 && slots[you].team != t) { var j = Btn(b, "Przejdź tutaj", () => app.SwitchTeam((byte)tt), "flat"); j.style.marginLeft = j.style.marginRight = -10; j.style.marginTop = -6; }
+                int tt = t; if (you >= 0 && slots[you].team != t) { Btn(b, "Przejdź tutaj", () => app.SwitchTeam((byte)tt), "flat hop"); }
             }
             bool all = true; foreach (var q in slots) all &= q.ready; r = El(p, "foot"); Btn(r, "Opuść pokój", () => app.ToMenu(), "alt");
             if (host) Btn(r, all ? "Zacznij mecz" : "Czekam na gotowość graczy", () => app.StartHosted(), "main low grow").SetEnabled(all); else { bool rd = you >= 0 && slots[you].ready; Btn(r, rd ? "Gotowy. Kliknij, żeby cofnąć" : "Gotowy", () => app.ToggleReady(), rd ? "grow" : "main low grow"); }
@@ -216,11 +216,16 @@ namespace Wyrwa
 
         void End()
         {
-            end = El(root, "fill shade"); var s = In(El(Safe(end), "panel mid"), "from-big", 0); bool draw = game.winner == 2, won = game.winner == game.players[game.me].team; Txt(s, draw ? "Remis" : Versus ? (won ? "Wygrywa Gracz 1!" : "Wygrywa Gracz 2!") : won ? "Wygrana!" : "Przegrana", "h1").style.fontSize = 46;
-            var tl = El(s, "tally"); for (int side = 0; side < 2; side++) { var b = El(tl, side == 0 ? "blue-b" : "red-b"); Txt(b, Versus ? "Drużyna gracza " + (side + 1) : SideName(side)); Txt(b, game.score[side == 0 ? game.Own : 1 - game.Own].ToString(), "n"); }
-            bool flags = Flagged; Label Tr(string cls, string a, params string[] v) { var r = El(s, "tr " + cls); var n = Txt(r, a, "nm"); foreach (var q in v) Txt(r, q, "num"); return n; }
-            if (flags) Tr("head", "Gracz", "Flagi", "Zwroty", "Eliminacje", "Porażki"); else Tr("head", "Gracz", "Eliminacje", "Porażki"); var o = new List<int>(); for (int i = 0; i < game.players.Length; i++) if (game.players[i].used) o.Add(i); int Worth(int i) => (flags ? game.players[i].caps * 10000 : 0) + game.players[i].kills * 10 + (flags ? game.players[i].returns : 0); o.Sort((a, b) => Worth(b) - Worth(a));
-            foreach (var i in o) { var q = game.players[i]; string cls = game.Local(i) ? "me" : ""; (flags ? Tr(cls, game.names[i], q.caps.ToString(), q.returns.ToString(), q.kills.ToString(), q.deaths.ToString()) : Tr(cls, game.names[i], q.kills.ToString(), q.deaths.ToString())).AddToClassList(Ink(game.Side(q.team))); }
+            end = El(root, "fill shade"); var s = In(El(Safe(end), "panel result"), "from-big", 0); bool draw = game.winner == 2, won = game.winner == game.players[game.me].team; Txt(s, draw ? "Remis" : Versus ? (won ? "Wygrywa Gracz 1!" : "Wygrywa Gracz 2!") : won ? "Wygrana!" : "Przegrana", "h1").style.fontSize = 46;
+            // One column for each team: its score, then its people, the best one first
+            bool flags = Flagged; int Worth(int i) => (flags ? game.players[i].caps * 10000 : 0) + game.players[i].kills * 10 + (flags ? game.players[i].returns : 0); var tl = El(s, "tally");
+            for (int side = 0; side < 2; side++)
+            {
+                int team = side == 0 ? game.Own : 1 - game.Own; var col = El(tl, "col" + (side == 0 ? " gap" : "")); var b = El(col, "sum " + (side == 0 ? "blue-b" : "red-b")); Txt(b, Versus ? "Drużyna gracza " + (side + 1) : SideName(side)); Txt(b, game.score[team].ToString(), "n");
+                Label Tr(string cls, string a, params string[] v) { var r = El(col, "tr " + cls + (flags ? " many" : "")); var n = Txt(r, a, "nm"); foreach (var q in v) Txt(r, q, "num"); return n; }
+                if (flags) Tr("head", "Gracz", "Flagi", "Zwroty", "Elimin.", "Porażki"); else Tr("head", "Gracz", "Eliminacje", "Porażki"); var o = new List<int>(); for (int i = 0; i < game.players.Length; i++) if (game.players[i].used && game.players[i].team == team) o.Add(i); o.Sort((x, y) => Worth(y) - Worth(x));
+                foreach (var i in o) { var q = game.players[i]; string cls = game.Local(i) ? "me" : ""; (flags ? Tr(cls, game.names[i], q.caps.ToString(), q.returns.ToString(), q.kills.ToString(), q.deaths.ToString()) : Tr(cls, game.names[i], q.kills.ToString(), q.deaths.ToString())).AddToClassList(Ink(side)); }
+            }
             var bt = El(s, "foot"); if (app.Offline) { Btn(bt, "Menu", () => app.ToMenu(), "alt"); Focus(Btn(bt, "Jeszcze raz", () => app.Again(), "main low grow")); } else Txt(bt, "Za chwilę wracamy do pokoju", "muted").style.marginLeft = 12;
         }
         public void TogglePause()

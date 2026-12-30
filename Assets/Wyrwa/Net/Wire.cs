@@ -13,7 +13,7 @@ namespace Wyrwa
     /// <summary>Length-prefixed messages over a non-blocking TCP socket. Used for everything that must arrive, in order.</summary>
     public sealed class Pipe
     {
-        public const int Version = 9;
+        public const int Version = 10;
         readonly Socket s; readonly int maxIn; byte[] inBuf = new byte[8192]; int inLen; byte[] outBuf = new byte[8192]; int outLen;
         public bool Dead { get; private set; }
         public Socket Socket => s;

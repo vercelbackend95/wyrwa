@@ -123,12 +123,14 @@ Label { margin: 0; padding: 0; }
 .pick-title { position: absolute; left: 0; top: 16px; font-size: 32px; text-shadow: 0 2px 0 rgb(11,14,14); }
 .mates { position: absolute; left: -10px; top: 60px; width: 198px; }
 .mates .cap { margin-left: 10px; font-size: 16px; text-shadow: 0 1px 2px rgb(8,10,10); }
-.mate { width: 198px; height: 68px; margin-bottom: -10px; background-image: resource("UI/gracz"); flex-direction: row; align-items: center; padding: 0 0 2px 18px; }
+/* four of them and the names of the opponents have to end above the tiles */
+.mate { width: 198px; height: 58px; margin-bottom: -18px; background-image: resource("UI/gracz"); flex-direction: row; align-items: center; padding: 0 0 2px 18px; }
 .niche { width: 30px; height: 30px; background-color: rgb(15,20,21); align-items: center; justify-content: center; margin-right: 10px; flex-shrink: 0; }
 .niche .pic { width: 21px; height: 21px; }
-.mate .n { font-size: 18px; margin-bottom: -3px; }
-.mate .s { font-size: 14px; color: rgb(200,197,180); }
-.rivals { margin: 14px 0 0 10px; font-size: 15px; white-space: normal; text-shadow: 0 1px 2px rgb(8,10,10); }
+.mate .niche { width: 26px; height: 26px; }
+.mate .n { font-size: 17px; margin-bottom: -4px; }
+.mate .s { font-size: 13px; color: rgb(200,197,180); }
+.rivals { width: 246px; margin: 20px 0 0 10px; font-size: 15px; white-space: normal; text-shadow: 0 1px 2px rgb(8,10,10); }
 .tiles { position: absolute; left: -10px; bottom: 23px; flex-direction: row; }
 /* five of them have to end before the feet of the hero on the narrowest screen */
 .tile { width: 71px; height: 71px; margin-right: -10px; background-image: resource("UI/kafel"); }
@@ -157,10 +159,12 @@ Label { margin: 0; padding: 0; }
 /* rooms, lobby, pause, result */
 .panel { align-self: center; margin-top: auto; margin-bottom: auto; background-image: resource("UI/panel"); -unity-slice-left: 90; -unity-slice-right: 150; -unity-slice-top: 90; -unity-slice-bottom: 60; -unity-slice-scale: 0.3333px; padding: 20px 34px 24px 34px; }
 .panel.wide { width: 640px; }
-.panel.mid { width: 520px; }
+.panel.result { width: 652px; }
 .panel.narrow { width: 330px; }
 .team { flex-grow: 1; flex-basis: 0; }
 .team.gap { margin-right: 14px; }
+/* change sides: lies on the banner of the other team, because four people a side leave no room below them */
+.btn.flat.hop { position: absolute; right: -10px; top: -11px; height: 56px; margin: 0; padding: 0 26px 2px 24px; font-size: 20px; }
 .banner { height: 32px; padding: 0 12px; font-size: 20px; -unity-text-align: middle-left; border-top-width: 3px; }
 .blue-b { background-color: rgb(18,58,82); border-top-color: rgb(108,196,242); }
 .red-b { background-color: rgb(92,15,18); border-top-color: rgb(255,74,69); }
@@ -169,14 +173,17 @@ Label { margin: 0; padding: 0; }
 .line .state { font-size: 15px; }
 .line.room { height: 56px; }
 .line .btn { margin: 0 -14px 0 8px; }
-.tally { flex-direction: row; margin: 4px 0 8px 0; }
-.tally > * { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; justify-content: space-between; height: 42px; padding: 0 14px; border-top-width: 3px; font-size: 20px; }
+.tally { flex-direction: row; margin: 4px 0 0 0; }
+.col { flex-grow: 1; flex-basis: 0; }
+.col.gap { margin-right: 14px; }
+.sum { flex-direction: row; align-items: center; justify-content: space-between; height: 42px; padding: 0 14px; border-top-width: 3px; font-size: 20px; }
 .tally .n { font-size: 32px; }
 .tr { flex-direction: row; height: 27px; align-items: center; padding: 0 12px; margin-top: 2px; font-size: 18px; background-color: rgba(15,20,21,0.72); }
 .tr.head { height: 20px; font-size: 14px; background-color: rgba(0,0,0,0); color: rgb(200,197,180); }
 .tr.me { background-color: rgb(58,46,28); }
-.tr .num { width: 84px; -unity-text-align: middle-center; }
-.tr .nm { flex-grow: 1; }
+.tr .num { width: 66px; flex-shrink: 0; -unity-text-align: middle-center; }
+.tr.many .num { width: 43px; }
+.tr .nm { flex-grow: 1; flex-shrink: 1; flex-basis: 0; overflow: hidden; text-overflow: ellipsis; }
 .foot { flex-direction: row; margin: 10px -12px -10px -12px; }
 .foot .btn { margin: 0; }
 .foot .grow { flex-grow: 1; }

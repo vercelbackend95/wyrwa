@@ -29,7 +29,7 @@ namespace Wyrwa
         void Want(string what, int friends, int foes) { var c = ui.root.Q<AllyArrows>()?.Count ?? (-1, -1); bool ok = c == (friends, foes); if (!ok) bad++; Debug.Log($"ARROWTEST {(ok ? "ok" : "FAIL")} {what}: blue {c.Item1}, red {c.Item2}"); }
 
         static void Put(World g, int i, float x, float y) { ref var p = ref g.players[i]; p.alive = true; p.hp = Tune.MaxHp; p.pos = new V2(x, y); p.vel = default; p.shield = 0; }
-        static void Still(World g) { for (int i = 0; i < 4; i++) { g.ReplaceIdle(i); g.inputs[i] = default; } g.timer = 200; }
+        static void Still(World g) { for (int i = 0; i < 4; i++) { g.ReplaceIdle(i); g.inputs[i] = default; } g.Bench(4); g.timer = 200; }
         /// <summary>Two pairs far apart. 2 and 3 stand in a tunnel with a brick wall between them, which is blown open later.</summary>
         static void Stage(World g) { Still(g); Put(g, 0, 53, 34); Put(g, 1, 60, 34); Put(g, 2, 14, 18.6f); Put(g, 3, 22, 20.2f); }
         static void Open(World g) { g.Carve(new V2(17.8f, 19.6f), 1.9f, -1); g.Carve(new V2(17.8f, 19.6f), 1.9f, -1); }

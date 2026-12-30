@@ -40,8 +40,8 @@ namespace Wyrwa
         {
             yield return Still("menu after the start"); app.OpenJoin(); yield return Still("looking for a room"); app.OpenDuo(); yield return Still("room for two pads");
             app.PlayBots(); yield return Plays("bots"); app.ToMenu(); yield return Still("menu after leaving a match");
-            app.PlayBots(); yield return Plays("bots again"); Now.world.score[0] = 20; yield return new WaitForSeconds(3); Want(Now.phase == Phase.Ended, "the match ends"); app.ToMenu(); yield return Still("menu after a finished match");
-            app.HostRoom(); yield return Still("wifi room"); app.StartHosted(); yield return Plays("wifi match"); Now.world.score[0] = 20; yield return new WaitForSeconds(Tune.EndTime + 1); yield return Still("wifi room after a finished match"); app.ToMenu(); yield return Still("menu after the wifi room");
+            app.PlayBots(); yield return Plays("bots again"); Now.world.score[0] = TeamDeathmatch.Goal; yield return new WaitForSeconds(3); Want(Now.phase == Phase.Ended, "the match ends"); app.ToMenu(); yield return Still("menu after a finished match");
+            app.HostRoom(); yield return Still("wifi room"); app.StartHosted(); yield return Plays("wifi match"); Now.world.score[0] = TeamDeathmatch.Goal; yield return new WaitForSeconds(Tune.EndTime + 1); yield return Still("wifi room after a finished match"); app.ToMenu(); yield return Still("menu after the wifi room");
         }
     }
 }

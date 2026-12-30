@@ -40,7 +40,7 @@ namespace Wyrwa
         }
         static List<PlayerSetup> Bots(string me)
         {
-            var l = new List<PlayerSetup> { new PlayerSetup { team = 0, name = me, hero = Hero } }; var cast = Heroes.Cast(Seed); for (int i = 1; i < 4; i++) { var b = HostServer.Bot(i); l.Add(new PlayerSetup { bot = true, team = b.team, name = b.name, hero = cast[i % cast.Length] }); } return l;
+            var l = new List<PlayerSetup> { new PlayerSetup { team = 0, name = me, hero = Hero } }; for (int i = 1; i < Teams.All; i++) { var b = HostServer.Bot(i); l.Add(new PlayerSetup { bot = true, team = b.team, name = b.name }); } Teams.Cast(l, Seed); return l;
         }
         static uint Seed => (uint)UnityEngine.Random.Range(1, int.MaxValue);
 
@@ -50,10 +50,10 @@ namespace Wyrwa
         public void ToMenu(string error) { Drop(true); at = At.Menu; Backdrop(); ui.Menu(error); }
         public void PlayBots() { Drop(true); skipped = false; Enter(new HostSession(Bots(playerName), Seed, 0, null, Ui.BotLevel, -1, Arena)); }
         void Enter(Session s) { at = At.Match; session = s; Sfx.I.Hush(false); view = MatchView.Create(s, cam, false); view.onEvent = ui.OnEvent; if (s.second >= 0) view.onEvent += Couch.OnEvent; ui.Match(s, view, Offline); }
-        /// <summary>Two people with two gamepads at this screen. Together: both against two bots. Otherwise each has one bot on his side.</summary>
+        /// <summary>Two people with two gamepads at this screen. Together: both in one team, bots fill it up. Otherwise each has a team of bots.</summary>
         public void PlayDuo()
         {
-            Drop(true); skipped = true; int other = Couch.Together ? 2 : 1; var cast = Heroes.Cast(Seed); var l = new List<PlayerSetup>(); for (int i = 0; i < 4; i++) { var b = HostServer.Bot(i); bool man = i == 0 || i == other; l.Add(new PlayerSetup { bot = !man, team = b.team, name = i == 0 ? "Gracz 1" : man ? "Gracz 2" : b.name, hero = man ? Couch.Hero(i == 0 ? 0 : 1) : cast[i % cast.Length] }); }
+            Drop(true); skipped = true; int other = Couch.Together ? 2 : 1; var l = new List<PlayerSetup>(); for (int i = 0; i < Teams.All; i++) { var b = HostServer.Bot(i); bool man = i == 0 || i == other; l.Add(new PlayerSetup { bot = !man, team = b.team, name = i == 0 ? "Gracz 1" : man ? "Gracz 2" : b.name, hero = man ? Couch.Hero(i == 0 ? 0 : 1) : (byte)0 }); } Teams.Cast(l, Seed);
             var h = new HostSession(l, Seed, 0, null, Ui.BotLevel, other, Couch.Arena); h.world.timer = 0; Couch.Start(h); Enter(h);
         }
         public void OpenDuo() { Drop(true); Backdrop(); at = At.Duo; Couch.Open(); ui.DuoRoom(); }
@@ -63,7 +63,7 @@ namespace Wyrwa
 
         public void HostRoom()
         {
-            try { Drop(true); server = new HostServer(playerName, 2); server.slots[0].hero = Hero; Backdrop(); at = At.HostLobby; ui.Lobby(); } catch (System.Net.Sockets.SocketException e) { ToMenu("Nie udało się otworzyć pokoju: " + e.Message); }
+            try { Drop(true); server = new HostServer(playerName, Teams.Size); server.slots[0].hero = Hero; Backdrop(); at = At.HostLobby; ui.Lobby(); } catch (System.Net.Sockets.SocketException e) { ToMenu("Nie udało się otworzyć pokoju: " + e.Message); }
         }
         public void OpenJoin() => OpenJoin(null);
         void OpenJoin(string error) { Drop(true); Backdrop(); at = At.Join; try { finder = new Lan.Finder(); } catch (System.Net.Sockets.SocketException) { error = "Nie można szukać pokoi w tej sieci. Wpisz adres ręcznie."; } ui.Join(error); }

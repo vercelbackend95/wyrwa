@@ -15,7 +15,7 @@ namespace Wyrwa
             var only = Arg("-only")?.Split(','); bool Want(string n) => only == null || Array.IndexOf(only, n) >= 0; void Check(bool ok, string what) { if (ok) Debug.Log("SELFTEST ok " + what); else Debug.LogError("SELFTEST FAILED " + what); }
             yield return new WaitForSeconds(2); yield return Click("Graj z botami"); yield return new WaitForSeconds(.6f); if (Want("choose")) yield return Shot("choose"); yield return Click("Do walki"); yield return new WaitForSeconds(2); if (Want("select")) yield return Shot("select");
             var idle = new PlayerInput(); Drive = s => idle; yield return Click("Graj od razu"); yield return new WaitForSeconds(3.5f); var w = (Current as HostSession).world; Check(w.map.arena == Arenas.Castles && w.mode.Flags, "the match is played at the castles, for flags");
-            for (int i = 0; i < 4; i++) w.ReplaceIdle(i);
+            for (int i = 0; i < 4; i++) w.ReplaceIdle(i); w.Bench(4);
             void Put(int i, float x, float y, int face) { ref var p = ref w.players[i]; p.alive = true; p.hp = Tune.MaxHp; p.pos = new V2(x, y); p.vel = default; p.facing = (sbyte)face; p.aim = face > 0 ? .1f : Mathf.PI - .1f; p.shield = 0; w.inputs[i] = new PlayerInput { aim = p.aim }; if (i == 0) idle = w.inputs[i]; }
             IEnumerator View(string n, float x, float y, float z) { if (!Want(n)) yield break; MatchView.Look = new Vector3(x, y, z); yield return new WaitForSeconds(.45f); yield return Shot("x_" + n); }
             int own = w.players[0].team; float B(int t) => w.map.flagBase[t].x; Put(0, 60, 51.6f, 1); Put(1, 64, 51.6f, 1); Put(2, 48, 51, 1); Put(3, 66, 51, 1); yield return new WaitForSeconds(1.2f);
@@ -33,7 +33,7 @@ namespace Wyrwa
             int taken = 0, handed = 0, astray = 0, ended = 0;
             for (int m = 0; m < 4; m++)
             {
-                var l = new PlayerSetup[4]; for (int i = 0; i < 4; i++) l[i] = new PlayerSetup { bot = true, team = (byte)(i % 2), hero = (byte)((i + m) % Heroes.All.Length), name = "Bot " + i }; var q = new World(l, (uint)m * 13 + 2, null, m % 3, Arenas.Castles); int n = 0;
+                var l = new PlayerSetup[Teams.All]; for (int i = 0; i < l.Length; i++) l[i] = new PlayerSetup { bot = true, team = (byte)(i % 2), hero = (byte)((i + m) % Heroes.All.Length), name = "Bot " + i }; var q = new World(l, (uint)m * 13 + 2, null, m % 3, Arenas.Castles); int n = 0;
                 while (q.phase != Phase.Ended && n++ < 60 * 700) { q.Step(); foreach (var e in q.events) if (e.type == Ev.FlagTaken) taken++; else if (e.type == Ev.FlagScored) { handed++; if (Mathf.Abs(q.players[e.a].pos.x - q.map.flagDrop[e.b].x) > 1.2f) astray++; } if (n % 400 == 0) yield return null; }
                 if (q.phase == Phase.Ended) ended++;
             }

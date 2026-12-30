@@ -67,7 +67,9 @@ namespace Wyrwa
     }
     public sealed class TeamDeathmatch : GameMode
     {
-        public int target = 20;
+        /// <summary>Eliminations a team needs. About four minutes with four in each team. Arenas says it in words.</summary>
+        public const int Goal = 40;
+        public int target = Goal;
         public override string Name => "Drużynowy deathmatch";
         public override float Duration => 300;
         public override void OnKill(World w, int killer, int victim)
@@ -245,7 +247,8 @@ namespace Wyrwa
         {
             float near = 40;
             for (int k = 0; k < players.Length; k++) if (k != i && players[k].alive && players[k].team != players[i].team) near = Math.Min(near, (players[k].pos - c).Len);
-            return Math.Min(near, 22) + rng.Value * 8;
+            float room = 3; for (int k = 0; k < players.Length; k++) if (k != i && players[k].alive && players[k].team == players[i].team) room = Math.Min(room, (players[k].pos - c).Len);      // four of a team come into one castle: not into each other
+            return Math.Min(near, 22) + rng.Value * 8 + room * 4;
         }
         /// <summary>The safest of some random places around a spot.</summary>
         bool Beside(int i, V2 mid, float dx, float dy, out V2 best)

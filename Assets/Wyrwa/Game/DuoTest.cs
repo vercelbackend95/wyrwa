@@ -42,7 +42,7 @@ namespace Wyrwa
             yield return Tap(0, GamepadButton.South); Want(Couch.pads[0] == pad[0] && Couch.pads[1] == null, "the first pad joins as player 1"); yield return Tap(1, GamepadButton.South); Want(Couch.pads[1] == pad[1], "the second pad joins as player 2");
             yield return Tap(0, GamepadButton.South); Want(Couch.ready[0] && !Couch.ready[1], "player 1 ready"); yield return Tap(1, GamepadButton.DpadRight); Want(!Couch.Together && !Couch.ready[0], "another kind of match asks both again"); yield return Tap(1, GamepadButton.DpadLeft); yield return Tap(0, GamepadButton.South); yield return new WaitForSeconds(.3f); yield return Shot("3_joined");
             yield return Tap(1, GamepadButton.South); yield return new WaitForSeconds(.5f); var s = Now as HostSession; Want(s != null && s.second == 2, "the match starts, together"); if (s == null || s.second < 0) yield break;
-            Want(Seen(0) && Seen(2), "both come in inside the picture"); yield return new WaitForSeconds(3); var g = s.world; for (int i = 0; i < 4; i++) g.ReplaceIdle(i); g.inputs[1] = g.inputs[3] = default; g.timer = 280;
+            Want(Seen(0) && Seen(2), "both come in inside the picture"); yield return new WaitForSeconds(3); var g = s.world; for (int i = 0; i < 4; i++) g.ReplaceIdle(i); g.Bench(4); g.inputs[1] = g.inputs[3] = default; g.timer = 280;
 
             // Close together: each pad moves only its own hero
             Put(g, 0, 53, 34); Put(g, 2, 60, 34); Put(g, 1, 66, 36); Put(g, 3, 10, 47); Free(); yield return new WaitForSeconds(2.2f); yield return Shot("4_close"); float x0 = g.players[0].pos.x, x2 = g.players[2].pos.x; Hold(0, Vector2.left, default); yield return new WaitForSeconds(.35f); Want(g.players[0].pos.x < x0 - 1 && Mathf.Abs(g.players[2].pos.x - x2) < .5f, "the left stick of pad 1 moves only player 1");
@@ -68,10 +68,10 @@ namespace Wyrwa
             // A pad is switched off in the middle of the match
             InputSystem.RemoveDevice(pad[1]); yield return null; yield return null; yield return new WaitForSeconds(.4f); Want(ui.Paused, "a lost pad pauses the match"); yield return Shot("10_lost"); uint tick = g.tick; yield return new WaitForSeconds(.3f); Want(g.tick == tick, "nothing happens meanwhile");
             pad[1] = InputSystem.AddDevice<Gamepad>("Test pad 3"); yield return null; yield return Tap(1, GamepadButton.South); Want(Couch.Lost < 0 && Couch.pads[1] == pad[1], "another pad takes its place"); if (ui.Paused) ui.TogglePause(); yield return Tap(0, GamepadButton.Start); Want(ui.Paused, "Start pauses"); yield return Tap(0, GamepadButton.Start); Want(!ui.Paused, "and goes on");
-            g.score[0] = 20; yield return new WaitForSeconds(2.6f); yield return Shot("11_end");
+            g.score[0] = TeamDeathmatch.Goal; yield return new WaitForSeconds(2.6f); yield return Shot("11_end");
 
             // Against each other
-            Couch.Together = false; app.PlayDuo(); yield return new WaitForSeconds(3.6f); s = Now as HostSession; g = s.world; Want(s.second == 1 && g.players[0].team != g.players[1].team && g.players[2].bot && g.players[3].bot, "against each other, one bot on each side"); Want(Seen(0) && Seen(1), "both in the picture"); for (int i = 0; i < 4; i++) g.ReplaceIdle(i); Put(g, 0, 50, 34); Put(g, 1, 58, 34); Put(g, 2, 44, 36); Put(g, 3, 66, 36); Hold(0, default, Vector2.right); Hold(1, default, Vector2.left); yield return new WaitForSeconds(2); yield return Shot("12_against"); g.score[1] = 20; yield return new WaitForSeconds(2.6f); yield return Shot("13_against_end"); Free();
+            Couch.Together = false; app.PlayDuo(); yield return new WaitForSeconds(3.6f); s = Now as HostSession; g = s.world; Want(s.second == 1 && g.players[0].team != g.players[1].team && g.players[2].bot && g.players[3].bot && g.players[Teams.All - 1].used, "against each other, bots fill both sides"); Want(Seen(0) && Seen(1), "both in the picture"); for (int i = 0; i < 4; i++) g.ReplaceIdle(i); g.Bench(4); Put(g, 0, 50, 34); Put(g, 1, 58, 34); Put(g, 2, 44, 36); Put(g, 3, 66, 36); Hold(0, default, Vector2.right); Hold(1, default, Vector2.left); yield return new WaitForSeconds(2); yield return Shot("12_against"); g.score[1] = TeamDeathmatch.Goal; yield return new WaitForSeconds(2.6f); yield return Shot("13_against_end"); Free();
         }
     }
 }
