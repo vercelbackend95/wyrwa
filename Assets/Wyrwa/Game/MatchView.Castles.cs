@@ -9,7 +9,7 @@ namespace Wyrwa
     /// </summary>
     public sealed partial class MatchView
     {
-        readonly FlagView[] flags = new FlagView[2]; readonly Lamp[] flagLamp = new Lamp[2]; readonly float[] trail = new float[2]; readonly List<(MeshFilter m, string name, int team)> colours = new List<(MeshFilter, string, int)>(); int blueTeam = -1;
+        readonly FlagView[] flags = new FlagView[2]; readonly FlagDrop[] drops = new FlagDrop[2]; readonly Lamp[] flagLamp = new Lamp[2]; readonly float[] trail = new float[2]; readonly List<(MeshFilter m, string name, int team)> colours = new List<(MeshFilter, string, int)>(); int blueTeam = -1;
         Material masonry; Material Masonry { get { if (!masonry) { masonry = new Material(ground.Material); masonry.SetFloat("_Prop", (int)Mat.Brick); masonry.SetFloat("_Back", 0); } return masonry; } }
         /// <summary>The same stone, dressed and scrubbed: frames, the hearth, the stands of the flags.</summary>
         Material dressed; Material Dressed { get { if (!dressed) { dressed = new Material(Masonry); var c = look0.stone * 1.55f; c.a = .9f; dressed.SetColor("_Stone", c); dressed.SetFloat("_Moss", .15f); } return dressed; } }
@@ -41,7 +41,7 @@ namespace Wyrwa
 
                 // the great hall: a fire, a shield over it, casks
                 var h = Put("Hearth", Dressed, 12.6f, 28, Wall - .18f); Put("HearthLogs", Iron, 12.6f, 28.04f, Wall - .22f); var fire = new Vector3(X(12.6f), 28.36f, Wall - .30f); Quad(Air("flame", 1), props, fire + new Vector3(-.28f, .46f, 0), 1.0f, 1.15f); Quad(Air("flame", 1), props, fire + new Vector3(.30f, .40f, -.05f), .85f, .95f); hot.Add(fire); Glow(fire + new Vector3(0, .6f, -1.4f), Hex(0xFF8A34), 12, 30);
-                Team("Trophy", Iron, 12.6f, 33.15f, Wall - .05f, .72f); Stand("Barrels", Wood, 4.3f, 28.2f, 2.5f, 1, -12); Stand("Rack", Wood, 14.6f, 36.2f, 2.7f, .95f, 10); Stand("Rack", Wood, 4.6f, 44.2f, 2.7f, .95f, -14); Stand("Barrels", Wood, 11.3f, 44.2f, 2.6f, .92f, 25);
+                Team("Trophy", Iron, 12.6f, 33.15f, Wall - .05f, .72f); Stand("Barrels", Wood, 4.3f, 28.2f, 2.5f, 1, -12); Stand("Rack", Wood, 6.7f, 36.2f, 2.8f, .85f, 10); Stand("Rack", Wood, 4.6f, 44.2f, 2.7f, .95f, -14); Stand("Barrels", Wood, 11.3f, 44.2f, 2.6f, .92f, 25);
                 // yard, gatehouse and cellar
                 Stand("Winch", Wood, 30.4f, 36.2f, 2.5f, 1.0f, 24); Stand("Barrels", Wood, 19.7f, 28.2f, 2.5f, .95f, 40); Stand("Barrels", Wood, 9.6f, 17.2f, 2.5f, 1, 15); Stand("Rack", Wood, 24.7f, 17.2f, 2.8f, .95f, -8); Stand("Barrels", Wood, 31.8f, 17.2f, 2.6f, .9f, -30);
                 Chained(new Vector2(X(36.05f), 35.3f), new Vector2(X(39.25f), 28.05f));
@@ -50,7 +50,7 @@ namespace Wyrwa
                 Stand("Stakes", Wood, 43.9f, 27.6f, 2.0f, 1, 22); Stand("Arrows", Wood, 46.3f, 27.4f, 1.35f, 1, 0, false); Stand("Fallen", Iron, 53.3f, 30.0f, 1.9f, .9f, 10); Stand("LostWheel", Wood, 40.9f, 28.2f, 2.3f, .8f, 25); Stand("Arrows", Wood, 52.0f, 29.4f, 1.7f, .95f, 200, false); Stand("Stakes", Wood, 50.7f, 28.8f, 2.9f, .85f, -30);
                 Stand("Arrows", Wood, 14.2f, 51.2f, 1.6f, .9f, 30, false); Stand("Rack", Wood, 10.6f, 51.2f, 2.75f, .9f, 8);
             }
-            if (s.map.arena == Arenas.Castles) for (int t = 0; t < 2; t++) { var at = U(s.map.flagBase[t]); flags[t] = FlagView.Create(t, new Vector3(at.x, at.y, 1.35f), Dressed, props); flagLamp[t] = Glow(new Vector3(at.x, at.y + 3, -.6f), Color.white, 8.5f, 10, .4f); }
+            if (s.map.arena == Arenas.Castles) for (int t = 0; t < 2; t++) { var at = U(s.map.flagBase[t]); flags[t] = FlagView.Create(t, new Vector3(at.x, at.y, 1.35f), Dressed, props); flagLamp[t] = Glow(new Vector3(at.x, at.y + 3, -.6f), Color.white, 8.5f, 10, .4f); at = U(s.map.flagDrop[t]); drops[t] = FlagDrop.Create(t, new Vector3(at.x, at.y, 1.2f), Dressed, props); }
             Colours();
         }
         /// <summary>A taut chain between two points.</summary>
@@ -69,21 +69,23 @@ namespace Wyrwa
             {
                 ref var f = ref s.flags[t]; var v = flags[t]; int side = s.Side(t); Transform body = null; int facing = 1; Vector2 speed = default; bool carried = f.state == FlagState.Carried && f.by >= 0 && f.by < heroes.Length && heroes[f.by];
                 if (carried) { ref var p = ref s.players[f.by]; body = heroes[f.by].transform; facing = p.facing >= 0 ? 1 : -1; speed = U(p.vel); }
-                // The ring of a stand calls while its team carries the other flag and its own is at home
-                ref var o = ref s.flags[1 - t]; v.Pose(f, side, body, facing, speed, o.state == FlagState.Carried && f.state == FlagState.Home, dt);
+                v.Pose(f, side, body, facing, speed, dt);
+                // The place beside a stand calls while its team carries the other flag and its own is at home
+                drops[t].Pose(side, s.flags[1 - t].state == FlagState.Carried, f.state == FlagState.Home, dt);
                 var q = flagLamp[t]; var c = Art.Team[side]; q.l.color = Color.Lerp(c, Color.white, .18f); var m = v.Middle; q.l.transform.position = new Vector3(m.x, m.y - .4f, -.7f);
                 if (!carried || (trail[t] -= dt) > 0 || speed.sqrMagnitude < 9) continue; trail[t] = .07f; c.a = 1; Mote(m + new Vector3(Random.Range(-.7f, .1f) * Mathf.Sign(speed.x), Random.Range(-.6f, .7f), 0), new Vector3(speed.x * .12f, Random.Range(-.8f, .3f), 0), Random.Range(.07f, .13f), Random.Range(.4f, .9f), c);
             }
         }
         void FlagEvent(in GameEvent e, Vector2 at, float close, bool mine)
         {
-            int team = Mathf.Clamp(e.b, 0, 1); var c = Art.Team[s.Side(team)]; var home = U(s.map.flagBase[team]); var up = Vector2.up;
+            int team = Mathf.Clamp(e.b, 0, 1); var c = Art.Team[s.Side(team)]; var home = U(e.type == Ev.FlagScored ? s.map.flagDrop[team] : s.map.flagBase[team]); var up = Vector2.up;
             switch (e.type)
             {
                 case Ev.FlagTaken: fx.Sparkle(at + up * 1.6f, c, 22); if (e.kind == 1) fx.Dust(home, 1.1f, Pale(home), 5); if (mine) fx.Shake(.10f, up); break;
                 case Ev.FlagDropped: fx.Dust(at, 1, Pale(at), 6); fx.Sparkle(at + up * .9f, c, 9); break;
                 case Ev.FlagHome: fx.Sparkle(at + up * 1.2f, c, 14); fx.Sparkle(home + up * 1.8f, c, 20); break;
                 case Ev.FlagScored:
+                    if (drops[team]) drops[team].Cheer();
                     for (int i = 0; i < 3; i++) fx.Sparkle(home + new Vector2((i - 1) * .9f, 1 + i % 2 * 1.4f), i == 1 ? new Color(1, .80f, .40f) : c, 24); fx.Clang(home); fx.Shake(.30f * close, up); if (close > .5f) fx.Freeze(.035f);
                     for (int i = 0; i < 60; i++) { var k = i % 3 == 0 ? new Color(1, .74f, .30f, 1) : new Color(c.r, c.g, c.b, 1); Mote(new Vector3(home.x + Random.Range(-1.6f, 1.6f), home.y + Random.Range(.4f, 1.4f), Random.Range(-.6f, 1.6f)), new Vector3(Random.Range(-3.2f, 3.2f), Random.Range(2.5f, 8), Random.Range(-1f, 1)), Random.Range(.08f, .17f), Random.Range(.8f, 2.0f), k); } break;
             }

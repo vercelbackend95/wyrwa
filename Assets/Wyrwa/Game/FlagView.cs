@@ -12,7 +12,7 @@ namespace Wyrwa
         public int team; public Vector3 Tip => pole.TransformPoint(new Vector3(0, 3, 0)); public Vector3 Middle => pole.TransformPoint(new Vector3(0, 2.7f, 0));
         /// <summary>The team colours, a little deeper, as dyed cloth.</summary>
         static readonly Color[] Dyes = { new Color(.17f, .46f, 1f), new Color(1f, .20f, .20f) };
-        int side = -1; Transform pole, cloth; Renderer poleR, ring; MeshFilter clothF; Mesh mesh; Vector3[] rest, at, slope; float[] face; Vector3 stand, offset; FlagState was; int by = -1; float swing, tilt, grown = 1, t, breeze = .5f, call;
+        int side = -1; Transform pole, cloth; Renderer poleR, ring; MeshFilter clothF; Mesh mesh; Vector3[] rest, at, slope; float[] face; Vector3 stand, offset; FlagState was; int by = -1; float swing, tilt, grown = 1, t, breeze = .5f, lit = 1;
 
         public static FlagView Create(int team, Vector3 stand, Material stone, Transform parent)
         {
@@ -32,8 +32,8 @@ namespace Wyrwa
             var m = Art.Toon("flagcloth" + s, .018f, 0, 0, Dyes[s]); m.SetFloat("_Rim", .22f); m.SetFloat("_Lift", .3f); poleR.sharedMaterial = m; ring.sharedMaterial = Art.Toon("flagring" + s, 0, 1, 0, Art.Team[s]);
         }
 
-        /// <summary>carrier: the body of the one who has it, if any. wanted: his way home leads to this stand, so its ring calls.</summary>
-        public void Pose(in Flag f, int s, Transform carrier, int facing, Vector2 speed, bool wanted, float dt)
+        /// <summary>carrier: the body of the one who has it, if any.</summary>
+        public void Pose(in Flag f, int s, Transform carrier, int facing, Vector2 speed, float dt)
         {
             if (s != side) Dye(s); t += dt; var body = f.state == FlagState.Carried && carrier ? carrier : null; Vector3 to; float size = .92f, lean; bool mine = body;
             if (mine) { to = body.position + new Vector3(facing * -.24f, .30f, .46f); size = .80f; lean = facing * 13 + Mathf.Clamp(speed.x * .9f, -9, 9); }
@@ -49,7 +49,7 @@ namespace Wyrwa
             // It streams away from where he runs; at rest the evening wind blows to the right. It swings round behind the pole, never through him
             float run = Mathf.Abs(speed.x) > 1.2f && mine ? speed.x : 0; float goal = run > 0 ? 180 : run < 0 ? 0 : mine ? (facing > 0 ? 168 : 12) : 10 * Mathf.Sin(t * .7f); swing = Mathf.Lerp(swing, goal, 1 - Mathf.Exp(-dt * 7)); cloth.localRotation = Quaternion.Euler(0, -swing, 0);
             breeze = Mathf.Lerp(breeze, mine ? Mathf.Clamp01(.55f + speed.magnitude * .05f) : .46f + .14f * Mathf.Sin(t * .53f), 1 - Mathf.Exp(-dt * 4)); Wave();
-            call = Mathf.Lerp(call, wanted ? 1 : 0, 1 - Mathf.Exp(-dt * 5)); float beat = .5f + .5f * Mathf.Sin(t * 6), bright = Mathf.Lerp(f.state == FlagState.Home ? 1.0f : .35f, 1.2f + 1.4f * beat, call); ring.sharedMaterial.SetColor("_Tint", new Color(bright, bright, bright)); ring.transform.localScale = Vector3.one * (1 + call * .10f * beat);
+            lit = Mathf.Lerp(lit, f.state == FlagState.Home ? 1 : .35f, 1 - Mathf.Exp(-dt * 5)); ring.sharedMaterial.SetColor("_Tint", new Color(lit, lit, lit));
         }
         void Wave()
         {

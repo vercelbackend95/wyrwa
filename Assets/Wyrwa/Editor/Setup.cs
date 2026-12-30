@@ -109,7 +109,7 @@ namespace Wyrwa.EditorTools
         [MenuItem("Wyrwa/Zbuduj wersję Windows")]
         public static void BuildWindows()
         {
-            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, target = BuildTarget.StandaloneWindows64, locationPathName = "Build/Windows/Wyrwa.exe", options = BuildOptions.None });
+            var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { Scene }, target = BuildTarget.StandaloneWindows64, locationPathName = (System.Environment.GetEnvironmentVariable("WYRWA_BUILD") ?? "Build/Windows") + "/Wyrwa.exe", options = BuildOptions.None });
             Debug.Log($"WYRWA build {r.summary.result} errors {r.summary.totalErrors} size {r.summary.totalSize / 1048576} MB time {r.summary.totalTime}"); if (Application.isBatchMode && r.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(2);
         }
     }

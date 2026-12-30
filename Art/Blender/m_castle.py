@@ -67,6 +67,22 @@ def flags():
     slab(1.45, -.1, .30, 10, 1); slab(1.05, .16, .30, 8, 2); cyl((0, 0, .1), .8, .6, '808080', v=16, bev=.04); finish('FlagStand', (-2, 0, 12))
     cyl((0, 0, .49), .15, .16, BRASS_, v=14, bev=.02); ring((0, 0, .47), .62, .045, BRASS_); [box((math.cos(a) * .62, math.sin(a) * .62, .49), (.16, .10, .05), BRASS_, bev=.015, rot=(0, 0, a)) for a in steps(0, math.tau, 6)[:-1]]; finish('FlagSocket', (1, 0, 12))
     ring((0, 0, .455), .40, .075, 'FFFFFF', True, shade=0); finish('FlagRing', (3, 0, 12))
+    # beside the stand: a low square slab with an empty socket, and over it the outline of the flag that belongs there, in light. One mesh for each emblem; vertex alpha 0 takes the colour
+    for i, (x, y) in enumerate((x, y) for x in (-.86, 0, .86) for y in (-.46, .46)): box((x, y, .04), (.83, .89, .24 + .02 * noise.noise(Vector((i, 7, 0)))), '808080', bev=.05)
+    finish('DropStand', (6, 0, 12))
+    for y in (-.80, .80): box((0, y, .165), (2.30, .07, .05), BRASS_, bev=.012)
+    for x in (-1.13, 1.13): box((x, 0, .165), (.07, 1.53, .05), BRASS_, bev=.012); [ball((x, y, .19), .075, BRASS_, seg=10) for y in (-.80, .80)]
+    cyl((0, 0, .20), .17, .14, IRON_, v=14, bev=.02); ring((0, 0, .27), .15, .035, BRASS_); finish('DropSocket', (9, 0, 12))
+    for sx in (-1, 1):
+        for x in (.42, .72): [box((sx * x + sx * .09, sy * .15, .17), (.30, .09, .03), 'FFFFFF', True, bev=0, rot=(0, 0, -sx * sy * 2.35), shade=0) for sy in (-1, 1)]      # arrows to the socket, from both sides
+    for y in (-.68, .68): box((0, y, .17), (2.06, .06, .03), 'FFFFFF', True, bev=0, shade=0)
+    for x in (-1.0, 1.0): box((x, 0, .17), (.06, 1.42, .03), 'FFFFFF', True, bev=0, shade=0)
+    finish('DropRing', (12, 0, 12))
+    L, H, B, P = 1.75, 1.16, .085, 2.62; top = lambda u, w: (u * (L - .38 * (1 - abs(2 * w - 1)) ** .9), P - H + w * H); white = (.95, .95, .95)
+    for s, (outline, holes) in enumerate((TOWER, BULL)):
+        U = steps; pole = grid(U(0, 1, 1), U(0, 1, 8), lambda u, w: (-.035 + .07 * u, .24 + w * (P - .10)), .012, white, team)
+        rim = [grid(U(0, 1, 16), U(0, B / H, 1), top, .014, white, team), grid(U(0, 1, 16), U(1 - B / H, 1, 1), top, .014, white, team), grid(U(1 - B / (L - .38) , 1, 1), U(0, 1, 10), top, .014, white, team)]
+        cloth('DropFlag' + str(s), [pole] + rim + [sheet(outline, .66, .74, P - H / 2, .026, white, team, .15)] + [sheet(q, .66, .74, P - H / 2, .040, k('17140F', 1), one, .15) for q in holes], flat, (s * 3 + 15, 0, 12), True)
 
 RED, BLUE = ('A32A24', '5E1517'), ('2B5FB4', '16305F')
 def banners():

@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 namespace Wyrwa
 {
     /// <summary>
-    /// Capture the flag: a disc with a flag points at the flag to take, at the own flag while it is away, and for whoever carries a flag a disc with a castle points home.
+    /// Capture the flag: a disc with a flag points at the flag to take, at the own flag while it is away, and for whoever carries a flag a disc with a castle points to the place where it is handed in.
     /// At the rim while the place is outside of the picture; over the head of a carrier and over a flag on the ground otherwise. These come first: people and their pointers make room.
     /// </summary>
     public sealed partial class AllyArrows
@@ -47,7 +47,7 @@ namespace Wyrwa
         {
             if (!flags) return; if (!s.hasFlags || s.phase != Phase.Playing) { HidePins(); return; }
             int own = s.Own; ref var mine = ref s.flags[own]; ref var other = ref s.flags[1 - own]; bool carry = other.state == FlagState.Carried && s.Local(other.by);
-            if (carry) Pin(homeward, s.map.flagBase[own], 2.2f, true, false, 0, dt); else homeward.Hide();
+            if (carry) Pin(homeward, s.map.flagDrop[own], 2.7f, true, false, 0, dt); else homeward.Hide();
             if (mine.state != FlagState.Home) Point(ours, mine, dt); else ours.Hide();
             if (!carry) Point(theirs, other, dt); else theirs.Hide();
         }

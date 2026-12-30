@@ -17,7 +17,7 @@ namespace Wyrwa
     }
 
     /// <summary>
-    /// Two castles, a flag in each. Take the other team's flag and carry it to your own stand: a point, but only while your own flag stands there.
+    /// Two castles, a flag in each. Take the other team's flag and carry it to the place beside your own stand (MapData.flagDrop): a point, but only while your own flag is at home.
     /// Whoever falls drops it. The first touch of a team mate sends a fallen flag home, and so does time; nobody can hide with a flag for longer than a minute. Where both flags are is no secret to anyone.
     /// </summary>
     public sealed class CaptureTheFlag : GameMode
@@ -65,10 +65,10 @@ namespace Wyrwa
                 w.events.Add(new GameEvent { type = Ev.FlagTaken, a = (sbyte)thief, b = (sbyte)t, kind = (byte)(stand ? 1 : 0), pos = f.pos });
             }
             for (int t = 0; t < 2; t++)
-            {   // somebody of team t stands at home with the other flag in his hands
-                ref var f = ref w.flags[1 - t]; if (f.state != FlagState.Carried || w.flags[t].state != FlagState.Home || !Near(w.players[f.by], w.map.flagBase[t])) continue;
+            {   // somebody of team t hands in the other flag, beside his own
+                ref var f = ref w.flags[1 - t]; if (f.state != FlagState.Carried || w.flags[t].state != FlagState.Home || !Near(w.players[f.by], w.map.flagDrop[t])) continue;
                 int i = f.by; w.players[i].flag = false; w.players[i].caps++; w.score[t]++; f = new Flag { pos = w.map.flagBase[1 - t], by = -1 };
-                w.events.Add(new GameEvent { type = Ev.FlagScored, a = (sbyte)i, b = (sbyte)t, pos = w.map.flagBase[t], value = w.score[t] });
+                w.events.Add(new GameEvent { type = Ev.FlagScored, a = (sbyte)i, b = (sbyte)t, pos = w.map.flagDrop[t], value = w.score[t] });
             }
             if (w.timer <= 0 && !overtime && w.score[0] == w.score[1]) { overtime = true; w.timer = Tune.FlagOvertime; w.events.Add(new GameEvent { type = Ev.Overtime, value = Tune.FlagOvertime, pos = new V2(Terrain.Width / 2, 30) }); }
         }

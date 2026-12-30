@@ -19,6 +19,7 @@ namespace Wyrwa
         public readonly List<float[]> piers = new List<float[]>();       // stone shafts that carry the upper levels: x, bottom, top, depth
         public readonly List<float[]> chains = new List<float[]>();      // x, bottom, top
         public V2[] flagBase = new V2[2];                        // feet of the flag stand, one per team
+        public V2[] flagDrop = new V2[2];                        // beside it: where the team hands in the flag of the other one
         /// <summary>Where the team on the left comes in when the mode wants everybody at home: x0, y0, x1, y1. Null: anywhere. The other team's is the mirror image.</summary>
         public float[] home;
         /// <summary>Points in the middle of the map, one on every way across. Bots pick one, mostly from the first three, so that they do not all come the same way.</summary>

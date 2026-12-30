@@ -23,7 +23,7 @@ namespace Wyrwa
         public static readonly Arena[] All =
         {
             new Arena { name = "Kopalnia Zmierzch", mode = "Drużynowy deathmatch", goal = "Wygrywa drużyna, która pierwsza zdobędzie 20 eliminacji", build = MapBuilder.Build, rules = () => new TeamDeathmatch() },
-            new Arena { name = "Dwa Zamki", mode = "Zdobądź flagę", goal = "Zabierz flagę z zamku wroga i zanieś ją do swojego. Wygrywają trzy flagi", build = MapBuilder.BuildCastles, rules = () => new CaptureTheFlag(), flags = true, rivalsAtOneScreen = false },
+            new Arena { name = "Dwa Zamki", mode = "Zdobądź flagę", goal = "Zabierz flagę wroga i oddaj ją na polu obok swojej. Wygrywają trzy flagi", build = MapBuilder.BuildCastles, rules = () => new CaptureTheFlag(), flags = true, rivalsAtOneScreen = false },
         };
         /// <summary>Any other number means the first one.</summary>
         public static Arena Get(int i) => i >= 0 && i < All.Length ? All[i] : All[0];

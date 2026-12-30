@@ -34,8 +34,8 @@ namespace Wyrwa
             float fight = target >= 0 && eyes.Sees(target) ? (eyes.Seen(target).pos - p.pos).Len : 99;
 
             if (p.flag)
-            {   // home, by a way of his own. While his own flag is gone he waits near the stand, but not on it
-                hasCrate = false; errand = true;
+            {   // home, by a way of his own, to the place beside the stand. While his own flag is gone he waits near by
+                hasCrate = false; errand = true; home = w.map.flagDrop[t];
                 if (own.state == FlagState.Home || (home - p.pos).Len > 9) { goal = Via(w, p, home, foe); return; }
                 errand = fight > 8; goal = Post(w, home, 7); return;
             }

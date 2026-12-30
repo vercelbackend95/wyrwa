@@ -122,7 +122,7 @@ namespace Wyrwa
 
             // ---- the skeleton: old iron that nothing breaks ----
             p.Rect(-1, -1, 58, 2, Mat.Metal, 0.05f); p.Rect(-1, -1, 1, 51, Mat.Metal, 0.05f);
-            Iron(7, 35, 12, 36);                                                               // under the flag: this floor is for ever
+            Iron(7, 35, 15, 36);                                                               // under the flag and the place beside it: this floor is for ever
             Iron(6, 27, 9, 28); Iron(12, 27, 16, 28); Iron(16, 34, 18, 35); Iron(16, 42, 18, 43); Iron(7, 43, 11, 44); Iron(8, 50, 13, 51); Iron(16, 49, 18, 50); Iron(1, 34, 3, 35); Iron(1, 43, 3, 44);
             Iron(18, 27, 20, 28); Iron(25, 27, 29, 28); Iron(33, 27, 35, 28); Iron(27, 34, 30, 35); Iron(33, 35, 35, 36); Iron(27, 42, 29, 43); Iron(32, 42, 35, 43);
             Iron(11, 15, 15, 16); Iron(24, 15, 28, 16); Iron(34, 15, 36, 16); Iron(16, 23, 18, 24); Iron(31, 23, 33, 24);
@@ -162,6 +162,7 @@ namespace Wyrwa
             void Mirror(List<V2> l) { int n = l.Count; for (int i = 0; i < n; i++) l.Add(new V2(Terrain.Width - l[i].x, l[i].y)); }
             Mirror(map.pads); Mirror(map.vaults); Mirror(map.lamps); Mirror(map.crystals);
             map.flagBase[0] = new V2(9.5f, 36); map.flagBase[1] = new V2(Terrain.Width - 9.5f, 36);
+            map.flagDrop[0] = new V2(13.4f, 36); map.flagDrop[1] = new V2(Terrain.Width - 13.4f, 36);      // on the side people come home from
 
             // Grass grows where dirt meets open sky at the start
             for (int x = 0; x < NX; x++)
