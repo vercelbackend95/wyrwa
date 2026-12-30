@@ -12,6 +12,7 @@ namespace Wyrwa
         MinePut = 20, MineLit, DrillStart, DrillBoom, SpiderOut, SpiderCatch, SpiderGlue, SpiderEnd,
         HookThrow = 40, HookHit = 41, HookWall = 42, HookDrop = 43, HookBack = 44, RotOn = 45, BiteGrab = 46, Bite = 47, BiteMiss = 48,
         Spear = 50, SpearHit = 51, SpearBreak = 52, IceUp = 53, IceGone = 54, FrostAway = 55, FrostIn = 56, IcicleMark = 57, IcicleHit = 58,
+        Scrap = 60, ScrapHit = 61, ScrapWall = 62,
         // heroes: events
     }
     public enum Cause : byte
@@ -21,6 +22,7 @@ namespace Wyrwa
         Mine = 6, DrillBomb = 7,
         Hook = 14, Rot = 15, Bite = 16,
         Spear = 18, Icicle = 19,
+        Scrap = 20,
         // heroes: causes
     }
 

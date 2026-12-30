@@ -31,5 +31,5 @@ U=lambda X,sg: 96+sg*50*max(1-(abs(X)/66)**2,0)**.75
 for i,X in enumerate((-46,-23.5,0,23.5,46)): b=U(X,-1); L=(26,44,34,44,26)[i]; m|=poly([(cx+X-11.5,U(X-11.5,-1)-3),(cx+X+11.5,U(X+11.5,-1)-3),(cx+X,b+L)])
 for i,X in enumerate((-35,-12,12,35)): b=U(X,1); L=(36,30,30,36)[i]; m|=poly([(cx+X-11.5,U(X-11.5,1)+3),(cx+X+11.5,U(X+11.5,1)+3),(cx+X,b-L)])
 save(m,'zeby')
-# portrait: python portret/grok.py models_grok.blend grok.png "near=.06/-.50/.72,far=.40/.12/1.12,team=2461b4,lean=.14,hn=0/-1.62/0,aim=1.72,hf=0/-.25/.25,hk=1.35,hy=-.42,hp=.02,jaw=.24,az=34,el=4,h=1.98,t=.08/0/.815,asp=.8,alpha=1,px=2048,spp=56"
-# face: python portret/grok.py models_grok.blend grok_face.png "team=2461b4,lean=.14,hy=-.62,hp=.02,jaw=.26,gun=0,hook=0,az=40,el=2,h=.60,t=.13/0/1.31,asp=1,alpha=1,px=512,spp=160"
+# portrait: python portret/grok.py models_grok.blend grok.png "near=.20/-.50/.70,far=.42/.20/1.10,team=2461b4,lean=.15,hn=0/-.16/0,aim=.16,hf=0/-.25/.25,hk=1.35,hy=-.50,hp=.02,jaw=.06,az=42,el=4,h=1.99,t=.10/0/.835,asp=.8,alpha=1,px=2048,spp=28"
+# face: python portret/grok.py models_grok.blend grok_face.png "team=2461b4,lean=.14,hy=-.62,hp=.02,jaw=.05,gun=0,hook=0,az=40,el=2,h=.54,t=.22/-.02/1.33,asp=1,alpha=1,px=512,spp=60"

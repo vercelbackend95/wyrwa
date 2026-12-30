@@ -41,12 +41,20 @@ namespace Wyrwa
     /// <summary>A bot who made up his mind to throw the hook keeps aiming until the line is right.</summary>
     public sealed partial class Bot { public float hookMind; }
 
-    /// <summary>Grok the Hooker, invented by Bartko: pulls them in, stinks, and eats them.</summary>
+    /// <summary>Grok the Hooker, invented by Bartko: a butcher who pulls them in, fills them with nails, stinks, and eats them.</summary>
     public sealed class GrokRules : HeroRules
     {
+        /// <summary>His shotgun. damage is for one piece of scrap at full force, pierce is how many pieces one shot has, blast the hole one of them makes. See ScrapTune.</summary>
+        public static readonly WeaponDef[] Guns =
+        {
+            new WeaponDef{ name="Shotgun na gwoździe",          rarity=Rarity.Common,    cooldown=0.95f, speed=42, blast=0.62f, damage=5.2f, knock=9,  pierce=9,  shots=0 },
+            new WeaponDef{ name="Rzadki shotgun na gwoździe",   rarity=Rarity.Rare,      cooldown=0.85f, speed=44, blast=0.70f, damage=5.6f, knock=10, pierce=10, shots=10 },
+            new WeaponDef{ name="Epicki shotgun na gwoździe",   rarity=Rarity.Epic,      cooldown=0.78f, speed=46, blast=0.78f, damage=6.0f, knock=11, pierce=11, shots=8 },
+            new WeaponDef{ name="Legendarny shotgun na gwoździe", rarity=Rarity.Legendary, cooldown=0.95f, speed=50, blast=0.95f, damage=6.4f, knock=14, pierce=14, shots=5 },
+        };
         public static readonly HeroDef Def = new HeroDef
         {
-            name = "Grok", title = "The Hooker", art = "grok", rules = new GrokRules(), kills = new[] { (Cause.Hook, "hak"), (Cause.Rot, "rot"), (Cause.Bite, "zeby") }, skills = new[]
+            name = "Grok", title = "The Hooker", art = "grok", weapons = Guns, weaponIcon = "shotgun", rules = new GrokRules(), kills = new[] { (Cause.Scrap, "shotgun"), (Cause.Hook, "hak"), (Cause.Rot, "rot"), (Cause.Bite, "zeby") }, skills = new[]
             {
                 new SkillDef { kind = SkillKind.Hook, icon = "hak", cooldown = GrokTune.HookCooldown, name = "Hak", text = "Rzuca hakiem i przyciąga trafionego wroga do siebie." },
                 new SkillDef { kind = SkillKind.Rot, icon = "rot", cooldown = 0, name = "Rot", text = "Smród spod pach truje wrogów obok, a Groka tylko trochę. Włączasz i wyłączasz, kiedy chcesz." },
@@ -73,6 +81,8 @@ namespace Wyrwa
         }
 
         // ---------- host ----------
+
+        public override bool Shoot(World w, int i, in WeaponDef weapon, V2 from, V2 dir) { w.FireScrap(i, weapon, from, dir); return true; }
 
         public override bool Skill(World w, int i, SkillKind k)
         {
@@ -137,6 +147,7 @@ namespace Wyrwa
 
         public override void WorldStep(World w, float dt)
         {
+            w.StepScrap(dt);
             // Who eats or drags and falls, is grabbed or silenced himself, lets go at once
             for (int k = 0; k < w.players.Length; k++)
             {
@@ -221,6 +232,7 @@ namespace Wyrwa
             // The stench: on while somebody is close enough, off when it only costs health
             bool near = foe && plan.dist < GrokTune.RotReach + 0.3f && plan.see, reek = (near || p.maw > 0) && p.hp > 14; if (p.silence <= 0 && reek != p.reek && (p.reek ? !foe || plan.dist > GrokTune.RotReach + 1.2f || p.hp <= 14 : b.Chance(plan.use * 2 + (p.maw > 0 ? 0.05f : 0)))) plan.buttons |= Heroes.Button(Heroes.Slot(p.hero, SkillKind.Rot));
             if (!foe || p.Busy || !plan.see) { b.hookMind = 0; return; }
+            if (plan.dist > ScrapTune.Reach - 1) plan.buttons &= ~Btn.Fire;      // scrap does not fly that far: save the shot
             var d = plan.foe.Center - p.Center; bool bite = Bot.Ready(p, SkillKind.Bite), hook = Bot.Ready(p, SkillKind.Hook);
             if (bite && plan.dist < GrokTune.BiteReach - 0.1f && b.Chance(plan.use * 3)) { plan.aim = d.Angle; if (Math.Sign(d.x) == p.facing || Math.Abs(d.x) < 0.5f) plan.buttons |= Bot.Key(p, SkillKind.Bite); return; }
             if (hook && b.hookMind <= 0 && plan.dist > 3.5f && plan.dist < GrokTune.HookReach - 1 && !plan.foe.Untouchable && b.Chance(plan.use)) b.hookMind = 0.6f;
@@ -230,7 +242,7 @@ namespace Wyrwa
                 if (Math.Abs((float)Math.IEEERemainder(plan.aim - p.aim, Math.PI * 2)) < 0.05f + 0.10f * (1 - b.skill)) { plan.buttons |= Bot.Key(p, SkillKind.Hook); b.hookMind = 0; }
             }
             // He wants to be close, where the others would step back
-            if (plan.dist < 7 && p.hp > 30 && (bite || p.reek) && Math.Abs(d.x) > 1.0f) { plan.move = Math.Sign(d.x); if (d.y > 1.6f && p.grounded) plan.jump = true; }
+            if (plan.dist < ScrapTune.Reach + 4 && p.hp > 20 && Math.Abs(d.x) > (bite || p.reek ? 1.0f : 2.6f)) { plan.move = Math.Sign(d.x); if (d.y > 1.6f && p.grounded) plan.jump = true; }
         }
         /// <summary>Steps out of the stench, and jumps when a hook is coming.</summary>
         public override int Danger(World w, int me, in PlayerState p, out bool low)

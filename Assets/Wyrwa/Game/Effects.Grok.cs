@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Wyrwa
 {
-    /// <summary>Grok's stench, his hook striking and his teeth. The stench is a sick yellow-green: neither a team, nor Doom, nor fire.</summary>
+    /// <summary>Grok's shotgun, his stench, his hook striking and his teeth. The stench is a sick yellow-green: neither a team, nor Doom, nor fire.</summary>
     public sealed partial class Effects
     {
         static readonly Color32 Stench = new Color32(140, 154, 40, 255), Mire = new Color32(92, 104, 36, 255), Bile = new Color32(196, 214, 84, 255);
@@ -13,6 +13,36 @@ namespace Wyrwa
 #endif
         readonly float[] fumeAcc = new float[Tune.MaxPlayers];
 
+        /// <summary>The shotgun goes off: a wide tongue of fire, a fan of sparks as broad as the scrap flies, and filthy smoke.</summary>
+        public void Scatter(Vector3 at, Vector2 dir, int weapon)
+        {
+            float big = 1 + .14f * weapon, aim = Mathf.Atan2(dir.y, dir.x); Vector2 p = at; var root = at - (Vector3)dir * .20f; Blaze(at + Out * 1.2f, new Color(1, .60f, .28f), 10 * big, 11, 12); ref var c = ref Add(Core, 5, root + Out * .5f, default, 1.05f * big, .7f, .05f, White); c.drag = 0; Add(Glow, 5, at + Out * .4f, default, 2.4f * big, 1.6f, .12f, new Color32(255, 146, 56, 200));
+            // Seven licks stay at the mouths of the barrels, which jump back with the kick; the rest is thrown forward
+            for (int i = 0; i < 7; i++) { ref var b = ref Add(Smoke, 2, root + (Vector3)dir * (.05f * i), V(Dir(aim + R(-.5f, .5f)) * R(.2f, 2.2f), 0), .14f * big, R(.20f, .32f) * big, R(.12f, .24f), Oil); b.heat = 1.15f; b.drag = 5; b.soft = .1f; b.hit = Lick; }
+            for (int i = 0; i < 14; i++) { float a = R(-1, 1); ref var b = ref Add(Smoke, 2, root, V(Dir(aim + a * .30f) * (R(1.5f, 17) * (1.15f - .45f * Mathf.Abs(a))), 0), .15f * big, R(.28f, .52f) * big, R(.09f, .22f), Oil); b.heat = 1.15f; b.drag = 7; b.soft = .1f; b.hit = Lick; }
+            for (int i = 0; i < 9; i++) { ref var b = ref Add(Smoke, (byte)(i < 2 ? 3 : 0), at + Vector3.forward * (i < 2 ? -.2f : 1), V(Dir(aim + R(-.4f, .4f)) * R(2, 9) + Vector2.up * R(0, 1.2f), 0), .22f, R(.55f, 1.0f) * big, R(.5f, 1.2f), new Color32(104, 96, 88, 255)); b.drag = 4; b.alpha = i < 2 ? .28f : .58f; b.soft = .8f; }
+            var tint = weapon > 0 ? (Color32)Color.Lerp(Art.Rarity[Mathf.Min(weapon, 3)], new Color(1, .58f, .2f), .45f) : Amber;
+            for (int i = 0; i < 24; i++) { ref var b = ref Add(Spark, 4, at, V(Dir(aim + R(-1, 1) * ScrapTune.Cone * 1.7f) * R(12, 34), R(-2, 2)), .060f, .02f, R(.12f, .42f), tint); b.heat = 1; b.len = .05f; b.grav = 16; b.drag = 1.6f; b.hit = Bounce; }
+            for (int i = 0; i < 6; i++) { ref var b = ref Add(Spark, 4, V(p - dir * .75f, -.3f), new Vector3(-dir.x * R(1, 5) + R(-1, 1), R(2, 6), R(-1, 1)), .035f, .015f, R(.3f, .7f), Amber); b.heat = .7f; b.grav = 20; b.len = .04f; b.hit = Bounce; }      // spits out of the back as well
+            if (Floor(p.x, p.y, 1.6f, out float h)) Dust(new Vector2(p.x, h), 1.2f, Art.MatColor(t.MatAt(p.x, h - .3f), h), 6);
+        }
+        /// <summary>The short bright line behind one flying piece: hot at the gun, cold iron further out. That is how far the shot still hurts.</summary>
+        public void ScrapStreak(Vector3 at, Vector2 v, float far, int weapon)
+        {
+            var hot = weapon > 0 ? Color.Lerp(Art.Rarity[Mathf.Min(weapon, 3)], new Color(1, .62f, .25f), .5f) : new Color(1, .62f, .25f); ref var b = ref Add(Spark, 4, at - (Vector3)v * .008f, (Vector3)v, Mathf.Lerp(.055f, .020f, far), .02f, Once, Color.Lerp(hot, new Color(.55f, .54f, .52f), far * 1.5f)); b.drag = 0; b.heat = Mathf.Lerp(1, .05f, far * 1.6f); b.len = Mathf.Lerp(.040f, .018f, far); b.alpha = Mathf.Lerp(1, .35f, far);
+        }
+        /// <summary>A load of nails goes in: rags of red and a few sparks where iron meets armour. share 0..1 is how much of the full force arrived.</summary>
+        public void Riddled(Vector2 at, Vector2 dir, float share)
+        {
+            Embers(at - dir * .2f, 3 + (int)(share * 7), 6, -dir * 5, .3f, .045f, Amber); if (FxTune.BloodAmount <= 0) return; int c = 2 + (int)(share * 7);
+            for (int i = 0; i < c; i++) { var from = at + new Vector2(-dir.y, dir.x) * R(-.55f, .55f); ref var b = ref Add(Smoke, 3, V(from, -.7f), V(dir * R(3, 9) + Random.insideUnitCircle * 2, 0), .06f, R(.18f, .34f), R(.12f, .26f), new Color32(118, 10, 20, 255)); b.drag = 7; b.alpha = .8f; b.soft = .4f; }
+            for (int i = 0; i < c * 3; i++) { var from = at + new Vector2(-dir.y, dir.x) * R(-.6f, .6f); ref var b = ref Add(Liquid, 3, V(from, R(-.6f, .1f)), V((dir + Random.insideUnitCircle * .35f) * R(6, 15) + Vector2.up * R(0, 2), R(-1, 6)), R(.03f, .07f), .03f, 1.6f, Red); b.drag = .8f; b.grav = 28; b.hit = Wet; b.len = .05f; b.soft = i % 3; }
+        }
+        /// <summary>One piece strikes the ground.</summary>
+        public void Nailed(Vector2 at, Vector2 dir)
+        {
+            var m = t.MatAt(at.x + dir.x * .3f, at.y + dir.y * .3f); Embers(at - dir * .1f, 4, 5, -dir * 5 + Normal(at) * 3, .35f, .04f, Amber); Shards(at, .18f, 2, m, -dir * 4, 4, .45f); if (Random.value < .4f) Dust(at - dir * .15f, .6f, Art.MatColor(m, at.y), 2);
+        }
         /// <summary>One frame of the stench: it pours out from under both arms, fills the air as far as it hurts and crawls along the ground. power 0..1.</summary>
         public void Fumes(Vector3 near, Vector3 far, Vector2 feet, float power, int i, float dt)
         {

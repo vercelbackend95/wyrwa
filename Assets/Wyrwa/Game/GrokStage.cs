@@ -4,11 +4,13 @@ using UnityEngine;
 
 namespace Wyrwa
 {
-    /// <summary>What Grok brings into the picture: the flying hook on its chain, the stench, the feast, and how those he has caught hang in it.</summary>
+    /// <summary>What Grok brings into the picture: the flying hook on its chain, the scrap from his shotgun, the stench, the feast, and how those he has caught hang in it.</summary>
     public sealed class GrokStage : HeroStage
     {
         const float Gap = .098f, Size = 1.15f; const int Row = 4;                    // links on the chain, and how many are joined into one mesh
-        static Mesh row; readonly List<Transform> rows = new List<Transform>(), links = new List<Transform>(), hooks = new List<Transform>(); int nRow, nLink, nHook; readonly float[] tilt = new float[Tune.MaxPlayers], deep = new float[Tune.MaxPlayers]; float chokeT;
+        static Mesh row; readonly List<Transform> rows = new List<Transform>(), links = new List<Transform>(), hooks = new List<Transform>(); int nRow, nLink, nHook; readonly float[] tilt = new float[Tune.MaxPlayers], deep = new float[Tune.MaxPlayers]; float chokeT, wallT;
+        struct Stuck { public Transform t; public float left; }
+        readonly List<Transform>[] bits = { new List<Transform>(), new List<Transform>(), new List<Transform>(), new List<Transform>() }; readonly int[] nBit = new int[ScrapTune.Kinds]; readonly Queue<Stuck> stuck = new Queue<Stuck>(); readonly List<GameEvent> struck = new List<GameEvent>();
         GrokView Grok(int i) => i >= 0 && i < view.heroes.Length ? view.heroes[i] as GrokView : null;
         static Vector2 U(V2 v) => new Vector2(v.x, v.y);
         static Vector2 Dir(float a) => new Vector2(Mathf.Cos(a), Mathf.Sin(a));
@@ -18,6 +20,7 @@ namespace Wyrwa
             nRow = nLink = nHook = 0;
             foreach (var h in s.hooks) { var g = Grok(h.owner); if (g && g.gameObject.activeSelf) Chain(h, g); }
             Rest(rows, nRow); Rest(links, nLink); Rest(hooks, nHook);
+            Scrap(dt);
             for (int i = 0; i < s.players.Length; i++)
             {
                 ref var p = ref s.players[i]; var g = Grok(i); if (!g || !p.used || !p.alive) continue; var feet = U(p.pos);
@@ -25,6 +28,36 @@ namespace Wyrwa
                 if (p.hook != 0) Sfx.I.Hold("chain", 60 + i, feet, p.hook == 2 ? .60f : .45f);
             }
             for (int k = 0; k < s.players.Length; k++) Dangle(k, dt);
+        }
+
+        // ---------- the scrap ----------
+
+        const int MostStuck = 48; const float StuckTime = 5;
+        static Material Scraps() { var m = Art.Toon("grokscrap", .014f); m.SetFloat("_Rim", 1.1f); m.SetFloat("_Lift", .30f); return m; }
+        /// <summary>Every nail and nut of every shot in the air, tumbling; and what stuck in the ground, for a few seconds.</summary>
+        void Scrap(float dt)
+        {
+            Array.Clear(nBit, 0, nBit.Length);
+            foreach (var q in s.scrap) for (int i = 0; i < q.Pieces; i++)
+            {
+                if ((q.left & 1 << i) == 0) continue; int k = q.Kind(i); var list = bits[k]; if (nBit[k] == list.Count) list.Add(Art.Make("GScrap" + k, Scraps(), view.Live, default, 1.55f, false).transform); var t = list[nBit[k]++]; if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                var at = q.At(i, q.age); var v = q.Velocity(i); v.y -= ScrapTune.Sink * q.age; float turn = Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg, far = Mathf.Clamp01(q.Way(i, q.age) / ScrapTune.Reach), spin = Time.time * (900 + 130 * i) + i * 70;
+                t.position = new Vector3(at.x, at.y, -.15f - .06f * (i % 4)); t.rotation = Quaternion.Euler(0, 0, turn + (k == 0 ? Mathf.Sin(spin * .02f) * 14 : spin * .8f)) * Quaternion.Euler(spin, 0, 0) * Art.Flip; fx.ScrapStreak(t.position, U(v), far, q.weapon);
+            }
+            for (int k = 0; k < bits.Length; k++) Rest(bits[k], nBit[k]);
+            // A piece sticks where the hole it has just torn ends, so it is placed one picture after it struck
+            foreach (var e in struck)
+            {
+                var d = Dir(e.value); var at = U(e.pos); float x = 0; for (; x < 1.5f && !s.terrain.Solid(at.x + d.x * x, at.y + d.y * x); x += .08f) { } if (x >= 1.5f) continue; at += d * (x + .02f);
+                Stuck q = stuck.Count >= MostStuck ? stuck.Dequeue() : default; if (q.t) UnityEngine.Object.Destroy(q.t.gameObject); q.t = Art.Make("GScrap" + Mathf.Clamp(e.a, 0, ScrapTune.Kinds - 1), Scraps(), view.Live, default, 1.55f, false).transform; q.left = StuckTime;
+                q.t.position = new Vector3(at.x, at.y, UnityEngine.Random.Range(-.75f, .1f)); q.t.rotation = Quaternion.Euler(0, 0, e.value * Mathf.Rad2Deg + UnityEngine.Random.Range(-28f, 28f)) * Quaternion.Euler(UnityEngine.Random.value * 360, 0, 0) * Quaternion.Euler(0, 180, 0) * Art.Flip; stuck.Enqueue(q);
+            }
+            struck.Clear();
+            for (int n = stuck.Count; n > 0; n--)
+            {
+                var q = stuck.Dequeue(); q.left -= dt; if (!q.t) continue; var at = q.t.position; if (q.left <= 0 || q.left < StuckTime - .1f && !s.terrain.Solid(at.x, at.y)) { UnityEngine.Object.Destroy(q.t.gameObject); continue; }
+                if (q.left < .5f) q.t.localScale = Vector3.one * (1.55f * q.left * 2); stuck.Enqueue(q);
+            }
         }
 
         // ---------- the chain ----------
@@ -78,6 +111,13 @@ namespace Wyrwa
             var at = U(e.pos); var g = Grok(e.a); bool mine = s.Local(e.a), prey = e.b >= 0 && s.Local(e.b); float close = view.Close(at);
             switch (e.type)
             {
+                case Ev.Scrap:
+                {
+                    // The fire comes out of the barrels as they are drawn, before they kick up
+                    var d = Dir(e.value); var from = g && g.gameObject.activeSelf ? g.Muzzle : new Vector3(at.x, at.y, -.4f); from.z = Mathf.Min(from.z, -.4f); fx.Scatter(from, d, e.kind); if (g) g.Shoot(); sfx.At("scatter", at, mine ? .85f : .62f, e.kind == 3 ? -.12f : 0); if (mine) fx.Shake(.17f + .05f * e.kind, -d); return true;
+                }
+                case Ev.ScrapHit: fx.Riddled(at, Dir(e.value), e.kind / 100f); sfx.At("riddled", at, Mathf.Lerp(.45f, .95f, e.kind / 100f)); if (e.kind > 45 && (prey || mine)) { fx.Shake(.16f, Dir(e.value)); if (close > .5f) fx.Freeze(.03f); } return true;
+                case Ev.ScrapWall: struck.Add(e); fx.Nailed(at, Dir(e.value)); if (Time.time - wallT > .05f) { wallT = Time.time; sfx.At("scrapwall", at, .5f); } return true;
                 case Ev.HookThrow: if (g) { g.hookAt = at + Dir(e.value) * 2; g.Cast(); } sfx.At("hookthrow", at, mine ? .8f : .65f); if (mine) fx.Shake(.06f, Dir(e.value)); return true;
                 case Ev.HookHit: fx.Hooked(at, Dir(e.value)); if (g) g.Jerk(1.6f); sfx.At("hookhit", at, .95f); fx.Shake((mine || prey ? .28f : .10f) * close, -Dir(e.value)); if (close > .5f) fx.Freeze(.045f); return true;
                 case Ev.HookWall: fx.Clank(at, Dir(e.value)); if (g) g.Jerk(.6f); sfx.At("hookwall", at, .75f); if (mine) fx.Shake(.08f, Dir(e.value)); return true;
@@ -105,6 +145,8 @@ namespace Wyrwa
         {
             switch (e.type)
             {
+                case Ev.Scrap: shake(e.a, .75f, .45f, .16f); break;
+                case Ev.ScrapHit: shake(e.a, .3f + .6f * e.kind / 100f, .5f, .18f); break;
                 case Ev.HookThrow: shake(e.a, .1f, .4f, .10f); break;
                 case Ev.HookHit: shake(e.a, .5f, .4f, .18f); shake(e.b, .9f, .6f, .35f); break;
                 case Ev.HookWall: shake(e.a, .15f, .4f, .08f); break;
@@ -117,6 +159,14 @@ namespace Wyrwa
 
         public override void Sounds(Sfx sfx)
         {
+            sfx.Add("scatter", 1.25f, .96f, true, 3, (g, v) =>
+            {   // a blast out of two rusty pipes, a handful of iron flying off, and the next load rattling down
+                g.Noise(0, .04f, 1.2f, .007f, 6800, 2600, .5f, 1); g.Tone(0, .5f, 2.1f, .095f, 172 - v * 9, 36); g.Noise(0, .5f, 2.4f, .085f, 2100 - v * 160, 150, .7f, 0); g.Noise(.03f, .9f, .8f, .22f, 700, 90, .8f, 0); g.Drive(2.1f);
+                for (int i = 0; i < 9; i++) g.Ring(.012f + i * .011f + g.Rnd(0, .008f), .22f, .020f, g.Rnd(2100, 4300), 1, g.Rnd(4400, 6100), .5f);
+                for (int i = 0; i < 9; i++) g.Ring(.36f + i * .030f + g.Rnd(0, .012f), .20f, .013f, g.Rnd(1500, 3300), 1, g.Rnd(3400, 5200), .5f); g.Ring(.70f, .5f, .022f, 640 + v * 40, 1, 1320, .7f, 2240, .5f); g.Tone(.70f, .08f, .5f, .02f, 150, 80);
+            });
+            sfx.Add("riddled", .40f, .90f, false, 3, (g, v) => { g.Tone(0, .18f, 1.2f, .042f, 138 - v * 8, 46); for (int i = 0; i < 9; i++) g.Noise(i * .009f + g.Rnd(0, .006f), .06f, 1.0f - i * .07f, .011f, g.Rnd(1500, 3100), g.Rnd(320, 620), .3f, 2); for (int i = 0; i < 4; i++) g.Ring(i * .014f, .14f, .012f, g.Rnd(1900, 3300), 1, g.Rnd(3600, 5000), .5f); g.Drive(1.5f); });
+            sfx.Add("scrapwall", .34f, .62f, true, 4, (g, v) => { for (int i = 0; i < 4; i++) { float at = i * .016f + g.Rnd(0, .010f); g.Noise(at, .02f, .7f, .005f, 5600, 2700, .6f, 1); g.Ring(at, .4f, .030f, g.Rnd(1100, 2600), 1, g.Rnd(2700, 4600), .6f); } g.Stones(.01f, .28f, 12, .25f, 500, 2300); });
             sfx.Add("hookthrow", .80f, .72f, true, 2, (g, v) => { g.Growl(0, .26f, .45f, 96 - v * 8, 72, 480, 1000); g.Noise(.02f, .5f, 1.1f, .13f, 420, 1500, .5f, 2, .06f); for (int i = 0; i < 15; i++) g.Ring(.06f + i * .042f + g.Rnd(0, .015f), .30f, .016f, g.Rnd(1300, 2500), 1, g.Rnd(2900, 4300), .6f); });
             sfx.Add("hookhit", .85f, .92f, true, 2, (g, v) => { g.Noise(0, .03f, 1.0f, .007f, 5200, 2500, .5f, 1); g.Tone(0, .3f, 1.5f, .06f, 150 - v * 12, 46); g.Noise(0, .25f, 1.5f, .04f, 1400, 260, .35f, 2); g.Ring(.005f, .35f, .10f, 412 + v * 30, 1, 987, .7f, 1630, .5f, 2710, .3f); g.Drive(1.6f); for (int i = 0; i < 6; i++) g.Ring(.09f + i * .05f, .16f, .02f, g.Rnd(1400, 2600), 1, g.Rnd(3000, 4200), .5f); });
             sfx.Add("hookwall", .75f, .80f, true, 2, (g, v) => { g.Noise(0, .03f, .9f, .006f, 5600, 2800, .6f, 1); g.Ring(0, .55f, .16f, 523 + v * 47, 1, 1240, .8f, 2110, .6f, 3370, .4f); g.Tone(0, .15f, .9f, .035f, 160, 70); g.Stones(.03f, .45f, 14, .2f, 500, 2200); });

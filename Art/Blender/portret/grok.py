@@ -1,14 +1,13 @@
-# Pictures of Grok outside the game, posed like GrokView. The portraits: HI=1 for m_grok.py first, then view keys as in the last lines of icons_grok.py. models_hero.blend must lie beside the first file (for the bazooka).
+# Pictures of Grok outside the game, posed like GrokView. The portraits: HI=1 for m_grok.py first, then view keys as in the last lines of icons_grok.py. The shotgun is in the same file.
 # usage: look_g.py models.blend out.png "view;key=val..." ...   one tile per view
 import sys, os, math, bpy
 from mathutils import Vector, Matrix, Euler
 src, out = sys.argv[1:3]; views = sys.argv[3:] or ['az=30']
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'
-with bpy.data.libraries.load(src) as (s, d): d.objects = list(s.objects)
-parts = {o.name: o for o in d.objects if o and o.type == 'MESH'}
-B = os.path.join(os.path.dirname(src), 'models_hero.blend')
-with bpy.data.libraries.load(B) as (s, d): d.objects = [n for n in s.objects if n.startswith('Bazooka') and len(n) == 7]
-parts['Bazooka'] = d.objects[0]
+parts = {}
+for one in src.split(','):                                          # one file, or several with a few parts each
+    with bpy.data.libraries.load(one) as (s, d): d.objects = list(s.objects)
+    parts.update({o.name: o for o in d.objects if o and o.type == 'MESH'})
 lin = lambda h: [((x + .055) / 1.055) ** 2.4 if x > .04045 else x / 12.92 for x in (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))]
 def mat(team):
     m = bpy.data.materials.new('hero'); m.use_nodes = True; nt = m.node_tree; N, L = nt.nodes, nt.links; P = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
@@ -26,7 +25,7 @@ def mat(team):
     L.new(base, P.inputs['Base Color']); L.new(ma('MINIMUM', ma('MAXIMUM', ro, .1), 1.), P.inputs['Roughness']); L.new(metal, P.inputs['Metallic']); L.new(g.outputs[0], P.inputs['Emission Color']); L.new(ma('MULTIPLY', glow, 1.), P.inputs['Emission Strength']); return m
 def two(a, c, l1, l2, pole):
     a, c, pole = Vector(a), Vector(c), Vector(pole); d = c - a; L = min(max(d.length, abs(l1 - l2) + .01), l1 + l2 - .002); d.normalize(); x = (l1 * l1 - l2 * l2 + L * L) / (2 * L); p = pole - d * pole.dot(d); p.normalize(); return a + d * x + p * math.sqrt(max(0, l1 * l1 - x * x)), a + d * L
-tiles = []; HS = 1.12
+tiles = []; HS = 1.0
 for vi, vs in enumerate(views):
     O = dict(a.split('=') for a in vs.split(',') if a); G = lambda k, d: float(O.get(k, d)); T3 = lambda k, d: tuple(float(x) for x in O[k].split('/')) if k in O else d
     for o in list(sc.collection.objects): sc.collection.objects.unlink(o)
@@ -39,21 +38,21 @@ for vi, vs in enumerate(views):
         for i, n in enumerate(O['part'].split('+')): put(n, (0, 0, 0), R=(0, 0, 0))
     else:
         hz = G('hz', .60); lean = G('lean', .12); put('GPelvis', (0, 0, hz), R=(0, .02, 0)); ch = Matrix.Translation((0, 0, hz + .04)) @ Euler((0, lean, G('tw', .0))).to_matrix().to_4x4(); put('GTorso', ch.translation, R=ch.to_3x3())
-        put('GPack', ch @ Vector((-.20, 0, .34)), R=ch.to_3x3()); nk = ch @ Vector((.085, 0, .555)); hm = put('GHead', nk, R=(0, G('hp', .0), G('hy', -.25)), s=HS); put('GJaw', hm @ Vector((-.01, 0, .045)), R=hm.to_3x3().normalized() @ Euler((0, G('jaw', .10), 0)).to_matrix(), s=HS); put('GDangle', (.02, -.315, hz + .02), (0, 0, -1), (.6, -1, 0)); put('GRag', ch @ Vector((-.40, 0, .47)), (-.12, 0, -1))
+        put('GPack', ch @ Vector((-.20, 0, .34)), R=ch.to_3x3()); nk = ch @ Vector((.135, 0, .545)); hm = put('GHead', nk, R=(0, G('hp', .0), G('hy', -.25)), s=HS); put('GJaw', hm @ Vector((-.01, 0, .045)), R=hm.to_3x3().normalized() @ Euler((0, G('jaw', .10), 0)).to_matrix(), s=HS); put('GDangle', (.09, -.325, hz + .00), (0, 0, -1), (.6, -1, 0)); put('GRag', ch @ Vector((-.42, 0, .28)), (-.12, 0, -1)); put('GApron', Vector((.275, 0, hz - .035)), (G('ap', .10), 0, -1))
         for s, hip, an in ((1, (0, -.140, hz - .055), T3('fn', (.10, -.23, .10))), (-1, (0, .140, hz - .055), T3('ff', (-.06, .24, .10)))):
             kn, a = two(hip, an, .235, .235, (1, -.35 * s, 0)); put('GThigh', hip, kn - Vector(hip), mir=s); put('GShin', kn, a - kn, mir=s); put('GBoot', a, R=(0, 0, -.30 * s), mir=s)
         for s, wr, hr in ((1, T3('near', (.28, -.44, .66)), T3('hn', (0, .2, 0))), (-1, T3('far', (.52, .40, 1.04)), T3('hf', (0, -.3, .1)))):
-            sh = ch @ Vector((-.01, -.315 * s, .445)); el, w = two(sh, wr, .29, .285, (-.55, -.8 * s, -.35)); put('GArm', sh, el - sh, mir=s); put('GFore', el, w - el, mir=s); h = put('GHand', w, R=hr, mir=s)
+            sh = ch @ Vector((-.01, -.315 * s, .445)); el, w = two(sh, wr, .29, .285, (-.55, -.8 * s, -.35)); put('GArm', sh, el - sh, mir=s); put('GFore' if s == 1 else 'GFore2', el, w - el, mir=s); h = put('GHand' if s == 1 else 'GHand2', w, R=hr, mir=s)
             if s == -1 and G('hook', 1):
                 g = h @ Vector((.10, 0, 0)); n = int(G('links', 4))
                 for i in range(n): put('GLink', g + Vector((.0, 0, -.05 - i * .098)), R=Euler((0, math.pi / 2, 0)).to_matrix() @ Euler((i * math.pi / 2, 0, 0)).to_matrix())
                 put('GHook', g + Vector((0, 0, -.05 - n * .098)), R=(0, math.pi / 2, G('hk', 0)), s=1.0)
-            if s == 1 and G('gun', 1): b = Vector(w) + Vector((.075, 0, 0)); put('Bazooka', b + Vector((0, -.04, .11)), R=(0, -G('aim', 0), 0), s=.74)
+            if s == 1 and G('gun', 1): put(O.get('gunmesh', 'GShotgun'), Vector(w) + Matrix.Rotation(-G('aim', 0), 3, 'Y') @ Vector((.105, 0, .125)), R=(G('gr', 0), -G('aim', 0), G('gy', 0)), s=1)
     az, el = math.radians(G('az', 30)), math.radians(G('el', 6)); T = Vector(T3('t', (.08, 0, .82))); hh = G('h', 2.0); dv = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))); rt = Vector((math.cos(az), math.sin(az), 0))
     cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam; cd.lens = 70; cd.sensor_fit = 'VERTICAL'; cd.sensor_height = 24; cam.location = T + dv * hh * 70 / 24; cam.rotation_euler = (-dv).to_track_quat('-Z', 'Y').to_euler()
     def area(r, u, f, e, c, s):
         p = T + (rt * r + Vector((0, 0, 1)) * u + dv * f) * (hh / 2); l = bpy.data.lights.new('l', 'AREA'); l.energy = e * (hh / 2) ** 2; l.color = lin(c); l.size = s; o = bpy.data.objects.new('l', l); sc.collection.objects.link(o); o.location = p; o.rotation_euler = (T - p).to_track_quat('-Z', 'Y').to_euler()
-    area(1.9, 1.7, 1.9, 300, 'ffd2a0', .9); area(-1.9, 1.5, -1.7, 170, '9fd8e0', .8); area(1.7, .9, -1.9, 110, 'ff8a4a', .7); area(-1.8, .2, 2.6, 60, '8ea6c0', 2.2)
+    area(1.9, 1.7, 1.9, 270, 'ffe6cc', .9); area(-1.9, 1.5, -1.7, 170, '9fd8e0', .8); area(1.7, .9, -1.9, 110, 'ff8a4a', .7); area(-1.8, .2, 2.6, 60, '8ea6c0', 2.2)
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (*lin('4a6570'), 1); bg.inputs[1].default_value = .35
     r = sc.render; sc.cycles.samples = int(G('spp', 20)); sc.cycles.use_denoising = True; sc.cycles.max_bounces = 4; sc.view_settings.view_transform = 'Standard'; r.film_transparent = 'alpha' in O; r.resolution_y = int(G('px', 760)); r.resolution_x = int(r.resolution_y * G('asp', 1)); r.image_settings.file_format = 'PNG'; r.filepath = f'/tmp/lg_{os.getpid()}_{vi}.png'; bpy.ops.render.render(write_still=True); tiles.append(r.filepath)
 from PIL import Image
