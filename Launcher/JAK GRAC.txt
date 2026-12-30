@@ -24,6 +24,10 @@ W każdym meczu gra 4 na 4, a wolne miejsca zajmują boty.
 
 MAPY
 - Kopalnia Zmierzch: wygrywa drużyna, która pierwsza ma 40 eliminacji.
+  Na samym dole jest Kowal. Gdy padnie, przez 45 sekund otwarty jest jego skarbiec:
+  stań przed okrągłymi drzwiami i wciśnij S (na padzie gałka w dół). Jeśli Twoja
+  drużyna wytrzyma w środku 10 sekund bez wroga, wszyscy odzyskują zdrowie, a ten,
+  kto był tam najdłużej, dostaje złotą, dużo silniejszą broń do pierwszej śmierci.
 - Dwa Zamki: zabierz flagę z zamku wroga i zanieś ją do swojego zamku, na pole
   obok własnej flagi. Punkt liczy się tylko wtedy, gdy Twoja flaga stoi na
   miejscu. Mecz trwa 7 minut albo do trzech flag.
