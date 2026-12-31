@@ -4,8 +4,11 @@ import gzip, hashlib, json, os, re, shutil, sys
 here = os.path.dirname(os.path.abspath(__file__)); src = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, 'page'); PART = 20 << 20
 if os.path.isdir(out):
     if any(not re.fullmatch(r'index\.html|_headers|g|app\.webmanifest|icon-\d+\.png', f) for f in os.listdir(out)): sys.exit(f'{out} holds other files, nothing done')
-    shutil.rmtree(out)
-os.makedirs(os.path.join(out, 'g')); build = os.path.join(src, 'Build'); parts = {}; mark = lambda d: hashlib.sha256(d).hexdigest()[:10]
+    # The version before stays beside the new one: for some seconds after an upload people still get the old index.html, and it needs its files
+    old = os.path.join(out, 'index.html'); named = set(re.findall(r'g/([\w.-]+\.(?:bin|js))', open(old, encoding='utf-8').read())) if os.path.exists(old) else set()
+    for f in os.listdir(os.path.join(out, 'g')) if os.path.isdir(os.path.join(out, 'g')) else []:
+        if f not in named: os.remove(os.path.join(out, 'g', f))
+os.makedirs(os.path.join(out, 'g'), exist_ok=True); build = os.path.join(src, 'Build'); parts = {}; mark = lambda d: hashlib.sha256(d).hexdigest()[:10]
 def put(name, d): open(os.path.join(out, 'g', name), 'wb').write(d); return 'g/' + name
 for name in ('data', 'wasm'):
     d = open(os.path.join(build, f'Safari.{name}.gz'), 'rb').read(); m = mark(d); parts[name] = {'size': len(gzip.decompress(d)), 'list': [[put(f'{name}-{m}-{i}.bin', d[at:at + PART]), len(d[at:at + PART])] for i, at in enumerate(range(0, len(d), PART))]}
