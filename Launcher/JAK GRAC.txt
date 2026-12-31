@@ -17,9 +17,12 @@ W CO GRAĆ
 - Graj na 2 pady: dwie osoby przy jednym komputerze, każda ze swoim padem.
 - Gra po wifi: kilka komputerów w tej samej sieci. Jedna osoba tworzy pokój,
   reszta wybiera "Dołącz do pokoju". Gdy Windows zapyta o zaporę, zezwól na
-  sieć prywatną. Wszyscy muszą mieć tę samą wersję gry.
-- Gry przez internet jeszcze nie ma.
+  sieć prywatną.
+- Gra przez internet: jedna osoba wybiera "Utwórz pokój online" i podaje
+  znajomym kod z pięciu znaków, a oni wpisują go w "Dołącz kodem". Pokój znika,
+  gdy wyjdzie z niego osoba, która go utworzyła.
 
+Do wspólnej gry wszyscy muszą mieć tę samą wersję.
 W każdym meczu gra 4 na 4, a wolne miejsca zajmują boty.
 
 MAPY
