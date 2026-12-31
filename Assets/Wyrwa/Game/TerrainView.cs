@@ -35,7 +35,11 @@ namespace Wyrwa
                 for (int i = 0; i < meshes.Length; i++) Build(Piece("Keep " + i, keep, false), null, i % Terrain.CX, i / Terrain.CX, true); rim = Back - .02f;
             }
             far = false; src = t.dens; start = (byte[])t.dens.Clone(); t.MarkAllDirty(); Refresh();
+            foreach (var r in GetComponentsInChildren<MeshRenderer>()) { int at = r.name.LastIndexOf(' '); if (int.Parse(r.name.Substring(at + 1)) / Terrain.CX >= (int)(Terrain.Loft / (N * Cell))) loft.Add(r); }
         }
+        readonly List<MeshRenderer> loft = new List<MeshRenderer>();
+        /// <summary>The pieces above the sky, where the vault of the smith is: drawn only for those who are in there.</summary>
+        public void Loft(bool on) { foreach (var r in loft) r.enabled = on; }
         Mesh Piece(string name, Material m, bool shadow)
         {
             var g = new GameObject(name); g.transform.SetParent(transform, false); var mesh = new Mesh { name = name }; mesh.MarkDynamic(); g.AddComponent<MeshFilter>().sharedMesh = mesh; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = m; r.shadowCastingMode = shadow ? ShadowCastingMode.On : ShadowCastingMode.Off; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return mesh;

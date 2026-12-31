@@ -79,31 +79,6 @@ namespace Wyrwa
             return false;
         }
 
-        public override void Sounds(Sfx sfx)
-        {
-            // water under high pressure: a steady hard hiss with a low body under it, and the crack with which it starts
-            sfx.AddLoop("jet", 2.4f, .5f, .62f, g => { g.Noise(0, 2.4f, 1.0f, 60, 2600, 2600, .7f, 2); g.Noise(0, 2.4f, .55f, 60, 5200, 5200, .8f, 2); g.Noise(0, 2.4f, .9f, 60, 420, 420, .7f, 2); g.Noise(0, 2.4f, .7f, 60, 140, 140, .8f, 0); for (int i = 0; i < 26; i++) g.Noise(g.Rnd(0, 2.2f), .16f, g.Rnd(.15f, .4f), .05f, g.Rnd(900, 3000), g.Rnd(700, 1800), .4f, 2, .02f); g.Drive(1.4f); });
-            sfx.Add("jetgo", .55f, .75f, true, 3, (g, v) => { g.Noise(0, .10f, 1.5f, .022f, 5200, 1500 + v * 200, .5f, 2); g.Tone(0, .2f, 1.0f, .045f, 190 - v * 14, 62); g.Noise(.01f, .5f, 1.1f, .13f, 1500, 3400, .55f, 2, .01f); g.Drive(1.4f); });
-            sfx.Add("wave", 2.1f, .95f, true, 1, (g, v) =>
-            {   // drawn up out of the ground, then the long roar of the breaker with foam hissing after it
-                g.Noise(0, .45f, .8f, .20f, 240, 900, .6f, 2, .16f); g.Tone(.05f, .9f, 1.5f, .30f, 86, 34); g.Noise(.18f, 1.7f, 2.2f, .48f, 950, 170, .8f, 0, .12f); g.Noise(.26f, 1.7f, 1.0f, .55f, 4200, 1500, .6f, 2, .18f); g.Noise(.30f, .6f, .9f, .16f, 420, 1300, .5f, 2, .05f); g.Drive(1.4f);
-                for (int i = 0; i < 16; i++) g.Tone(.55f + g.Rnd(0, 1.2f), .06f, g.Rnd(.05f, .14f), .012f, g.Rnd(500, 900), g.Rnd(1100, 1900));
-            });
-            sfx.Add("surf", 1.6f, .85f, true, 1, (g, v) =>
-            {   // a rush that climbs and passes
-                g.Noise(0, .3f, 1.0f, .06f, 1500, 500, .6f, 2, .01f); g.Noise(.03f, 1.5f, 1.7f, .50f, 420, 1500, .55f, 2, .22f); g.Noise(.05f, 1.5f, .9f, .50f, 5200, 2600, .6f, 2, .20f); g.Tone(0, .8f, 1.0f, .24f, 74, 52); g.Noise(.10f, 1.3f, .9f, .42f, 300, 120, .7f, 0, .1f); g.Drive(1.25f);
-            });
-            sfx.Add("splash", 1.0f, .80f, true, 3, (g, v) =>
-            {   // a heavy body of water falls on itself, single drops afterwards
-                g.Tone(0, .25f, 1.3f, .055f, 150 - v * 12, 46); g.Noise(0, .7f, 1.7f, .13f, 1700 - v * 200, 420, .6f, 0, .004f); g.Noise(.01f, .8f, 1.0f, .20f, 5000, 1900, .6f, 2, .02f); g.Drive(1.3f); for (int i = 0; i < 9; i++) g.Tone(.18f + g.Rnd(0, .6f), .05f, g.Rnd(.08f, .22f), .011f, g.Rnd(480, 1000), g.Rnd(1100, 2100));
-            });
-            sfx.Add("shield", 1.1f, .70f, true, 1, (g, v) => { g.Tone(0, .3f, 1.2f, .06f, 120, 62); g.Ring(.01f, .30f, .12f, 233, 1, 372, .7f, 611, .5f, 988, .3f); g.Noise(.02f, 1.0f, 1.0f, .32f, 700, 2400, .45f, 2, .08f); g.Noise(0, .9f, .5f, .28f, 4600, 3000, .6f, 2, .05f); });
-            sfx.Add("guard", .75f, .92f, true, 2, (g, v) =>
-            {   // a hard blow on a wet board: wood, a ring of its metal edge, water thrown off
-                g.Tone(0, .3f, 1.6f, .050f, 210 - v * 24, 70); g.Noise(0, .06f, 1.1f, .010f, 3200, 900, .6f, 0); g.Ring(0, .55f, .16f, 318 + v * 22, 1, 507, .8f, 841, .5f, 1363, .35f); g.Noise(.02f, .6f, .9f, .12f, 3800, 1300, .6f, 2, .01f); g.Drive(1.5f);
-            });
-        }
-
         public override void Rumble(in GameEvent e, Action<int, float, float, float> shake)
         {
             switch (e.type)

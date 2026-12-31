@@ -33,3 +33,7 @@ __pycache__/
 
 # Kopie zapasowe Blendera
 *.blend1
+
+# Dźwięki gry: licencja nie pozwala rozdawać ich jako plików (Tools/sounds/SOURCES.md)
+/Assets/Wyrwa/Resources/Sound/
+/Assets/Wyrwa/Resources/Sound.meta

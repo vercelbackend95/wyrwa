@@ -7,12 +7,12 @@ namespace Wyrwa
     public sealed partial class Ui
     {
         Label smithLine, smithName; VisualElement smithBar, smithLife, smithLost; float smithShown = 1; bool smithSaid;
-        void ClearSmith() { smithLine = smithName = null; smithBar = smithLife = smithLost = null; smithSaid = false; smithShown = 1; }
+        void ClearSmith() { smithLine = smithName = null; smithBar = smithLife = smithLost = null; smithSaid = false; smithShown = 1; ClearHoard(); }
         static bool Boss(Session s, int i) => i >= 0 && i < s.players.Length && Heroes.All[s.players[i].hero].boss;
 
         void SmithTick(float dt)
         {
-            if (!game.hasSmith || under == null) return; ref var b = ref game.players[SmithTune.Seat]; bool live = game.phase == Phase.Playing;
+            HoardTick(dt); if (!game.hasSmith || under == null) return; ref var b = ref game.players[SmithTune.Seat]; bool live = game.phase == Phase.Playing;
             if (smithLine == null)
             {
                 smithLine = Txt(under, "", "small strip"); smithLine.style.marginTop = 4;
@@ -21,12 +21,12 @@ namespace Wyrwa
             }
             // Whoever at this screen is near enough to fight him sees his health
             bool near = false; if (live && b.alive) for (int i = 0; i < SmithTune.Seat; i++) if (game.Local(i) && game.players[i].used && game.players[i].alive) { var d = game.players[i].pos - b.pos; near |= Mathf.Abs(d.x) < 17 && d.y < 11 && d.y > -5; }
-            string say = ""; if (live && !b.alive && game.smithIn > 0 && game.smithIn < game.timer) say = (b.deaths > 0 || game.timer < length - SmithTune.First - 1 ? "Kowal wróci za " : "Kowal przyjdzie za ") + Mathf.CeilToInt(game.smithIn) + " s"; else if (live && b.alive && !near) say = "Kowal jest w skarbcu";
+            string say = ""; bool inside = game.me >= 0 && game.players[game.me].InHoard; if (game.hoard.open && (game.hoard.team < 0 || inside && game.smithIn > 15)) { } else if (live && !b.alive && game.smithIn > 0 && game.smithIn < game.timer) say = (b.deaths > 0 || game.timer < length - SmithTune.First - 1 ? "Kowal wróci za " : "Kowal przyjdzie za ") + Mathf.CeilToInt(game.smithIn) + " s"; else if (live && b.alive && !near) say = "Kowal jest w skarbcu";
             Set(smithLine, say); smithLine.style.display = say == "" ? DisplayStyle.None : DisplayStyle.Flex; bool soon = live && !b.alive && game.smithIn <= SmithTune.Soon; smithLine.style.color = soon ? Lamp : Bone;
-            if (soon && !smithSaid && say != "") { smithSaid = true; Herald("Kowal zaraz wraca do skarbca!", "lamp"); Sfx.I.Play("smithsoon", .8f); } if (b.alive) smithSaid = false;
+            if (soon && !smithSaid && (say != "" || game.hoard.open)) { smithSaid = true; Herald("Kowal zaraz wraca do skarbca!", "lamp"); Sfx.I.Play("smithsoon", .8f); } if (b.alive) smithSaid = false;
             smithBar.style.display = near ? DisplayStyle.Flex : DisplayStyle.None; if (!near) { smithShown = b.alive && b.fullHp > 0 ? b.hp / b.fullHp : 1; }
             else { float k = Mathf.Clamp01(b.hp / Mathf.Max(1, b.fullHp)); smithShown = k > smithShown ? k : Mathf.MoveTowards(smithShown, k, dt * (.12f + (smithShown - k) * 2)); smithLife.style.width = Length.Percent(k * 100); smithLost.style.width = Length.Percent(smithShown * 100); smithLife.style.backgroundColor = b.Raging ? Color.Lerp(new Color(1, .30f, .08f), new Color(1, .72f, .28f), .5f + .5f * Mathf.Sin(Time.time * 9)) : new Color(.86f, .36f, .10f); }
-            if (goal != null && chips == null) goal.style.display = news != null || near ? DisplayStyle.None : DisplayStyle.Flex;
+            if (goal != null && chips == null) goal.style.display = news != null || near || game.hoard.open ? DisplayStyle.None : DisplayStyle.Flex;
         }
         /// <summary>One line under the clock like the news about the flags, with his hammer.</summary>
         void Herald(string t, string ink)
@@ -39,7 +39,7 @@ namespace Wyrwa
             if (e.type == Ev.SmithIn) { smithShown = 1; Shout("Kowal", "Pilnuje swojego skarbca na dnie kopalni", 2.4f); return; }
             int side = e.b >= 0 && e.b < 2 ? game.Side(e.b) : -1; string who = e.a >= 0 && e.a < game.names.Length ? game.names[e.a] : null;
             string team = side < 0 ? "" : Versus ? $"Pokonała go drużyna gracza {side + 1}" : side == 0 ? "Pokonała go twoja drużyna" : "Pokonali go przeciwnicy";
-            Shout("Kowal pokonany!", team + (who != null ? (team == "" ? "Ostatni cios: " : ", ostatni cios: ") + who : ""), 3.2f); Sfx.I.Play(side == 1 && !Versus ? "smithlost" : "smithwon", .9f);
+            Shout("Kowal pokonany!", team + (who != null ? (team == "" ? "Ostatni cios: " : ", ostatni cios: ") + who : ""), 2.0f); Sfx.I.Play(side == 1 && !Versus ? "smithlost" : "smithwon", .9f);
         }
     }
 }

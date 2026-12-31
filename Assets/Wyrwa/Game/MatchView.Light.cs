@@ -70,8 +70,8 @@ namespace Wyrwa
         {
             daylight.Tick(dt); float tm = Time.time;
             // The picture turns colder and tighter on the way down, sooner where no sky gets in
-            float Deep(Vector2 p) => Mathf.Clamp01(Mathf.InverseLerp(32, 12, p.y) * .65f + (1 - daylight.At(p.x, p.y)) * .5f) * Mathf.InverseLerp(36, 27, p.y); float want = Deep(focus); if (Look == null && !demo && s.duo != null) want = (Deep(P(s.me) + Vector2.up) + Deep(P(s.second) + Vector2.up)) * .5f;      // two people may stand on two levels
-            depth = Look != null ? want : Mathf.Lerp(depth, want, 1 - Mathf.Exp(-dt * 2.2f)); if (deepVolume) deepVolume.weight = zoom > 60 && s.duo == null ? 0 : depth;
+            float Deep(Vector2 p) => p.y > Terrain.Loft ? .45f : Mathf.Clamp01(Mathf.InverseLerp(32, 12, p.y) * .65f + (1 - daylight.At(p.x, p.y)) * .5f) * Mathf.InverseLerp(36, 27, p.y); float want = Deep(focus); if (Look == null && !demo && s.duo != null) want = (Deep(P(s.me) + Vector2.up) + Deep(P(s.second) + Vector2.up)) * .5f;      // two people may stand on two levels
+            depth = Look != null || ringed ? want : Mathf.Lerp(depth, want, 1 - Mathf.Exp(-dt * 2.2f)); if (deepVolume) deepVolume.weight = zoom > 60 && s.duo == null ? 0 : depth;
             Embers(dt, tm); Lamps(dt, tm); Fit();
         }
         readonly Vector4[] feet = new Vector4[4];

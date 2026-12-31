@@ -6,18 +6,20 @@ using System.Net.Sockets;
 
 namespace Wyrwa
 {
-    public enum Msg : byte { Hello = 1, Welcome, Refused, Lobby, SetTeam, SetHero, Ready, Start, TerrainFull, Events, NeedTerrain, BackToLobby }
+    public enum Msg : byte { Hello = 1, Welcome, Refused, Lobby, SetTeam, SetHero, Ready, Start, TerrainFull, Events, NeedTerrain, BackToLobby, Inputs, Snapshot }
 
     public struct Slot { public bool used, bot, ready, you; public byte team, hero; public string name; }
 
-    /// <summary>Length-prefixed messages over a non-blocking TCP socket. Used for everything that must arrive, in order.</summary>
+    /// <summary>Length-prefixed messages over a non-blocking TCP socket or a room on the internet. Used for everything that must arrive, in order.</summary>
     public sealed class Pipe
     {
-        public const int Version = 12;
-        readonly Socket s; readonly int maxIn; byte[] inBuf = new byte[8192]; int inLen; byte[] outBuf = new byte[8192]; int outLen;
+        public const int Version = 14;
+        readonly Carrier s; readonly int maxIn; byte[] inBuf = new byte[8192]; int inLen; byte[] outBuf = new byte[8192]; int outLen;
         public bool Dead { get; private set; }
-        public Socket Socket => s;
-        public Pipe(Socket s, int maxIn) { this.s = s; this.maxIn = maxIn; s.Blocking = false; s.NoDelay = true; }
+        /// <summary>True over the internet: there are no loose packets, so states and buttons go through here too.</summary>
+        public bool Relayed => s.Relayed;
+        public Pipe(Socket s, int maxIn) : this(new Wired(s), maxIn) { }
+        public Pipe(Carrier s, int maxIn) { this.s = s; this.maxIn = maxIn; }
 
         public void Send(Msg type, Action<BinaryWriter> body = null)
         {
@@ -32,9 +34,8 @@ namespace Wyrwa
         {
             while (outLen > 0 && !Dead)
             {
-                int n; try { n = s.Send(outBuf, 0, outLen, SocketFlags.None, out var err); if (err == SocketError.WouldBlock) return; if (err != SocketError.Success) { Close(); return; } }
-                catch { Close(); return; }
-                if (n <= 0) return; Buffer.BlockCopy(outBuf, n, outBuf, 0, outLen - n); outLen -= n;
+                int n = s.Send(outBuf, 0, outLen); if (n < 0) { Close(); return; }
+                if (n == 0) return; Buffer.BlockCopy(outBuf, n, outBuf, 0, outLen - n); outLen -= n;
             }
         }
         public void Poll(Action<Msg, BinaryReader> on)
@@ -43,8 +44,7 @@ namespace Wyrwa
             while (!Dead)
             {
                 if (inLen == inBuf.Length) Array.Resize(ref inBuf, inBuf.Length * 2);
-                int n; try { n = s.Receive(inBuf, inLen, inBuf.Length - inLen, SocketFlags.None, out var err); if (err == SocketError.WouldBlock) break; if (err != SocketError.Success || n == 0) { Close(); break; } }
-                catch { Close(); break; }
+                int n = s.Receive(inBuf, inLen, inBuf.Length - inLen); if (n == 0) break; if (n < 0) { Close(); break; }
                 inLen += n; if (inLen > maxIn + 4 && Peek() > maxIn) { Close(); break; }
             }
             int at = 0;
@@ -59,7 +59,16 @@ namespace Wyrwa
             if (at > 0) { Buffer.BlockCopy(inBuf, at, inBuf, 0, inLen - at); inLen -= at; }
         }
         int Peek() => BitConverter.ToInt32(inBuf, 0);
-        public void Close() { Dead = true; try { s.Close(); } catch { } }
+        public void Close() { Dead = true; s.Close(); }
+
+        /// <summary>A socket on the wifi.</summary>
+        sealed class Wired : Carrier
+        {
+            readonly Socket s; public Wired(Socket s) { this.s = s; s.Blocking = false; s.NoDelay = true; }
+            public override int Send(byte[] b, int at, int n) { try { n = s.Send(b, at, n, SocketFlags.None, out var err); return err == SocketError.WouldBlock ? 0 : err != SocketError.Success ? -1 : Math.Max(n, 0); } catch { return -1; } }
+            public override int Receive(byte[] b, int at, int space) { try { int n = s.Receive(b, at, space, SocketFlags.None, out var err); return err == SocketError.WouldBlock ? 0 : err != SocketError.Success || n == 0 ? -1 : n; } catch { return -1; } }
+            public override void Close() { try { s.Close(); } catch { } }
+        }
     }
 
     /// <summary>Compact binary forms of the game state.</summary>
@@ -95,6 +104,7 @@ namespace Wyrwa
             w.Write((byte)(p.team & 1 | p.hero << 1 | (p.flag ? 64 : 0) | (p.slow > 0 ? 128 : 0))); w.Write(p.pos.x); w.Write(p.pos.y); w.Write(p.vel.x); w.Write(p.vel.y); w.Write(S(p.aim, 10000));
             w.Write(B(p.hp, 2)); w.Write(p.weapon); w.Write(p.shots); w.Write(B(p.shield, 40)); w.Write(B(p.respawn, 40)); w.Write(p.kills); w.Write(p.deaths); w.Write(p.caps); w.Write(p.returns); w.Write(p.slam); w.Write(B(p.fire, 100)); w.Write(B(p.silence, 40));
             if (p.Held) { w.Write(p.grip); w.Write(B(p.bind, 40)); w.Write(B(p.drag, 40)); if (own) { w.Write(p.bind); w.Write(p.drag); w.Write(p.dragSpeed); w.Write(p.dragTo.x); w.Write(p.dragTo.y); } }
+            w.Write((byte)(Math.Min(127, (int)Math.Ceiling(p.frenzy * 12)) | (p.armor ? 128 : 0))); if (own) w.Write(p.frenzy);
             if (p.slow > 0) { w.Write(B(p.slow, 40)); w.Write(p.slowTo); if (own) w.Write(p.slow); }
             Heroes.Rules(p.hero)?.Write(w, p, own);
             if (!own) return;
@@ -108,6 +118,7 @@ namespace Wyrwa
             p.pos = new V2(r.ReadSingle(), r.ReadSingle()); p.vel = new V2(r.ReadSingle(), r.ReadSingle()); p.aim = r.ReadInt16() / 10000f;
             p.hp = r.ReadByte() / 2f; p.weapon = (byte)Math.Min(r.ReadByte(), Weapons.Versions - 1); p.shots = r.ReadByte(); p.shield = r.ReadByte() / 40f; p.respawn = r.ReadByte() / 40f; p.kills = r.ReadInt16(); p.deaths = r.ReadInt16(); p.caps = r.ReadByte(); p.returns = r.ReadByte(); p.slam = (byte)Math.Min((int)r.ReadByte(), 2); p.fire = r.ReadByte() / 100f; p.silence = r.ReadByte() / 40f;
             if ((f & 128) != 0) { p.grip = (byte)Math.Min((int)r.ReadByte(), Heroes.All.Length - 1); p.bind = r.ReadByte() / 40f; p.drag = r.ReadByte() / 40f; if (own) { p.bind = r.ReadSingle(); p.drag = r.ReadSingle(); p.dragSpeed = r.ReadSingle(); p.dragTo = new V2(r.ReadSingle(), r.ReadSingle()); } }
+            byte z = r.ReadByte(); p.armor = (z & 128) != 0; p.frenzy = (z & 127) / 12f; if (own) p.frenzy = r.ReadSingle();
             if ((t & 128) != 0) { p.slow = r.ReadByte() / 40f; p.slowTo = r.ReadSingle(); if (own) p.slow = r.ReadSingle(); }
             Heroes.Rules(p.hero)?.Read(r, ref p, own);
             if (!own) return p;

@@ -57,7 +57,7 @@ namespace Wyrwa
         /// <summary>For tests: how many blue and red pointers are on screen.</summary>
         public (int friends, int foes) Count { get { int a = 0, b = 0; foreach (var p in friends) if (p.shown) a++; foreach (var p in foes) if (p.shown) b++; return (a, b); } }
 
-        Vector2 At(V2 w, float up = 0) { var v = cam.WorldToViewportPoint(new Vector3(w.x, w.y + up, 0)); return new Vector2(v.x * layout.width, (1 - v.y) * layout.height); }
+        Vector2 At(V2 w, float up = 0) { w = Through(w); var v = cam.WorldToViewportPoint(new Vector3(w.x, w.y + up, 0)); return new Vector2(v.x * layout.width, (1 - v.y) * layout.height); }
 
         void Tick(float dt)
         {

@@ -24,7 +24,8 @@ namespace Wyrwa
         static VisualElement Pic(VisualElement p, Texture2D t, string cls = "pic") { var e = El(p, cls); e.style.backgroundImage = new StyleBackground(t); return e; }
         static VisualElement Sign(VisualElement p, string n, Color? c = null, string cls = "pic") { var e = Pic(p, Glyph(n), cls); if (c != null) e.style.unityBackgroundImageTintColor = c.Value; return e; }
         static Button Bare(VisualElement p, string t, Action a, string cls) { var b = new Button(() => { Sfx.I.Play("click", .5f); a(); }) { text = t }; b.RemoveFromClassList("unity-button"); return Add(p, b, cls); }
-        static Button Btn(VisualElement p, string t, Action a, string cls = "") => Bare(p, t, a, "btn " + cls);
+        /// <summary>A short button shows a piece of the stone at its own size instead of a squeezed whole.</summary>
+        static Button Btn(VisualElement p, string t, Action a, string cls = "") { var b = Bare(p, t, a, "btn " + cls); b.RegisterCallback<GeometryChangedEvent>(e => b.EnableInClassList("short", e.newRect.width < 250)); return b; }
         static Button Square(VisualElement p, string icon, Action a, out Label cap) { var b = Bare(p, "", a, "square"); Sign(b, icon); cap = Txt(b, "", "cap"); return b; }
         static TextField Field(VisualElement p, string v, int max) { var f = new TextField { value = v, maxLength = max }; return Add(p, f, "field"); }
         /// <summary>Plays an entrance: the element starts in the given state and settles into its normal place.</summary>
@@ -43,7 +44,7 @@ namespace Wyrwa
             skipLevel = Array.IndexOf(v, "-selftest") >= 0 && Array.IndexOf(v, "castles") < 0;
         }
         bool skipLevel;      // the automatic play test does not know the bot level step
-        public void Clear() { root.Clear(); safes.Clear(); root.EnableInClassList("touch", Controls.Touch); screen = hud = flicker = null; tags = null; game = null; joinList = null; lobbyBody = null; select = null; pause = end = null; chips = null; order = null; news = null; ClearDuo(); }
+        public void Clear() { root.Clear(); cross = null; Crosshair.Free(); safes.Clear(); root.EnableInClassList("touch", Controls.Touch); screen = hud = flicker = null; tags = null; game = null; joinList = null; lobbyBody = roomBack = null; select = null; heads.Clear(); pause = end = null; chips = null; order = null; news = null; ClearDuo(); }
         VisualElement Screen(string bg) { Clear(); screen = El(root, "fill"); if (bg != null) El(screen, "fill bg " + bg); return screen; }
 
         // ---------- notch, rounded corners, home bar ----------
@@ -54,14 +55,14 @@ namespace Wyrwa
         {
             int sw = Mathf.Max(1, UnityEngine.Screen.width), sh = Mathf.Max(1, UnityEngine.Screen.height), tall = Mathf.Max((int)High, 700 * sh / sw); if (panel.referenceResolution.y != tall) panel.referenceResolution = new Vector2Int(874, tall);     // a tablet is less wide: shrink until 700 fit
             float k = tall / (float)sh; var r = UnityEngine.Screen.safeArea; var n = Vector4.Max(new Vector4(20, 0, 20, 12), Vector4.Max(fake, new Vector4(r.xMin, UnityEngine.Screen.height - r.yMax, UnityEngine.Screen.width - r.xMax, r.yMin) * k)); if ((n - inset).sqrMagnitude > .1f) { inset = n; foreach (var e in safes) Fit(e); }
-            if (flicker != null) { float f = .90f + .10f * Mathf.PerlinNoise(Time.time * 2.3f, 0) + (Mathf.PerlinNoise(Time.time * .7f, 5) > .72f ? .05f * Mathf.PerlinNoise(Time.time * 11, 9) : 0); flicker.style.unityBackgroundImageTintColor = new Color(.80f * f, .75f * f, .72f * f, 1); }
+            if (flicker != null) { float f = .90f + .10f * Mathf.PerlinNoise(Time.time * 2.3f, 0) + (Mathf.PerlinNoise(Time.time * .7f, 5) > .72f ? .05f * Mathf.PerlinNoise(Time.time * 11, 9) : 0); f = Mathf.Min(1, f + .06f); flicker.style.unityBackgroundImageTintColor = new Color(f, f * .985f, f * .97f, 1); }
         }
 
         // ---------- menu ----------
         VisualElement flicker, choices;
         public void Menu(string error)
         {
-            var s = Screen("menu-bg"); flicker = In(Pic(s, Art.Icon("hero"), "hero menu-hero"), "from-right", 60); var safe = Safe(s); var m = El(safe, "menu"); In(Pic(m, Art.Icon("logo"), "logo"), "from-big", 0);
+            var s = Screen("menu-bg"); var team = El(s, "squad"); In(El(team, "fill squad-back"), "from-right", 160); flicker = In(El(team, "fill squad-front"), "from-right", 40); El(s, "menu-shade"); var safe = Safe(s); var m = El(safe, "menu"); In(Pic(m, Art.Icon("logo"), "logo"), "from-big", 0);
             choices = El(m, "choices"); Choices(true); var r = In(El(m, "set"), "from-left", 260); var box = El(r, "nook named"); var f = Field(box, app.PlayerName, 14); f.RegisterValueChangedCallback(e => app.PlayerName = e.newValue); Txt(box, "Twoja nazwa", "cap");
             Label tc = null, vc = null; Square(r, "pad", () => { Controls.Touch = !Controls.Touch; root.EnableInClassList("touch", Controls.Touch); tc.text = TouchText; }, out tc); tc.text = TouchText; Square(r, "glos", () => { app.CycleVolume(); vc.text = VolText; }, out vc); vc.text = VolText;
             if (!Application.isMobilePlatform && !Web) Btn(safe, "Wyjdź", Application.Quit, "flat leave"); if (!string.IsNullOrEmpty(error)) { var e = Txt(m, error, "alert"); e.style.position = Position.Absolute; e.style.left = 334; e.style.top = 114; e.style.width = 250; }
@@ -69,9 +70,19 @@ namespace Wyrwa
         static string TouchText => Controls.Touch ? "Dotyk" : "Klawiatura"; static string VolText => $"{Mathf.RoundToInt(AudioListener.volume * 100)}%";
         void Choices(bool first = false)
         {
-            choices.Clear(); int d = first ? 90 : 0; var b = In(Btn(choices, "Graj z botami", () => Choose(false), "main left"), "from-left", d); Focus(b); if (Web) return;
-            if (Couch.Possible) { In(Btn(choices, "Graj na 2 pady", () => app.OpenDuo(), "left"), "from-left", d + 50); In(Btn(choices, "Gra po wifi", Wifi, "alt left"), "from-left", d + 100); return; }
-            In(Btn(choices, "Utwórz pokój na wifi", () => Choose(true), "left"), "from-left", d + 50); In(Btn(choices, "Dołącz do pokoju", () => app.OpenJoin(), "alt left"), "from-left", d + 100);
+            choices.Clear(); int d = first ? 90 : 0; Button Put(VisualElement p, string t, Action a, string cls) { var b = In(Btn(p, t, a, cls), "from-left", d); d += 45; return b; }
+            Action host = null, join = null; OnlineActions(ref host, ref join); bool online = host != null && join != null; Focus(Put(choices, "Graj z botami", () => Choose(false), "main left"));
+            if (Web) { if (online) { Put(choices, "Utwórz pokój online", host, "left"); Put(choices, "Dołącz kodem", join, "alt left"); } return; }
+            VisualElement Pair() => El(choices, "pair");
+            if (online) { var r = Pair(); Put(r, "Utwórz pokój online", host, "half"); Put(r, "Dołącz kodem", join, "alt half"); }
+            if (Couch.Possible) { var r = online ? Pair() : choices; string cls = online ? "half" : "left"; Put(r, "Graj na 2 pady", () => app.OpenDuo(), cls); Put(r, "Gra po wifi", Wifi, "alt " + cls); }
+            else if (online) Put(choices, "Gra po wifi", Wifi, "alt left"); else { Put(choices, "Utwórz pokój na wifi", () => Choose(true), "left"); Put(choices, "Dołącz do pokoju", () => app.OpenJoin(), "alt left"); }
+        }
+        /// <summary>Takes the place of the menu buttons: opening a room or joining one.</summary>
+        void Ways(string title, string open, Action host, string enter, Action join)
+        {
+            choices.Clear(); var h = In(El(choices, "level-head"), "from-left", 0); Square(h, "wroc", () => Choices(), out _); Txt(h, title, "h1");
+            var b = In(Btn(choices, open, host, "left"), "from-left", 40); b.style.marginTop = 58; Focus(b); In(Btn(choices, enter, join, "alt left"), "from-left", 80);
         }
         VisualElement joinList; Label joinHint; string shownGames;
         public void Join(string error)
@@ -85,38 +96,31 @@ namespace Wyrwa
             foreach (var g in l) { var r = El(joinList, "line room"); Txt(r, "Pokój gracza " + g.name, "name"); Txt(r, $"{g.players} z {g.max} graczy" + (g.inMatch ? ", trwa mecz" : ""), "state muted"); var b = Btn(r, "Dołącz", () => app.JoinGame(g.address), "main low"); b.SetEnabled(g.players < g.max); }
         }
 
-        VisualElement lobbyBody; string lobbyKey;
-        public void Lobby() { var s = Screen("menu-bg"); El(s, "fill shade soft"); lobbyBody = In(El(Safe(s), "panel wide"), "from-left", 0); lobbyKey = null; }
-        /// <summary>botLevel and arena: what the host chose, for guests; -1 when the room does not say.</summary>
-        public void LobbyState(Slot[] slots, int you, bool host, string hostName, string address, int botLevel = -1, int arena = -1)
-        {
-            if (host) { botLevel = BotLevel; arena = App.Arena; } string key = you + address + botLevel + "," + arena; foreach (var q in slots) key += q.name + q.team + q.ready + q.bot; if (key == lobbyKey || lobbyBody == null) return; lobbyKey = key; var p = lobbyBody; p.Clear();
-            var r = El(p, "row"); Txt(r, host ? "Twój pokój" : "Pokój gracza " + hostName, "h1").style.flexGrow = 1; string bots = botLevel >= 0 ? "Boty: " + LevelName[botLevel] : ""; if (host) { var lv = Btn(r, bots, () => BotLevel = (BotLevel + 1) % 3, "flat"); lv.style.marginTop = lv.style.marginBottom = lv.style.marginRight = -10; } else if (bots != "") Txt(r, bots, "muted");
-            r = El(p, "row"); var say = Txt(r, host ? $"Znajomi w tej samej sieci wifi zobaczą go w „Dołącz do pokoju”. Adres: {address}" : "Mecz zacznie gospodarz, gdy wszyscy będą gotowi.", "muted wrap"); say.style.flexGrow = say.style.flexShrink = 1; say.style.flexBasis = 1; if (arena >= 0) MapCard(r, arena, host ? () => App.Arena = (App.Arena + 1) % Arenas.All.Length : null, host ? "zmień" : ""); r = El(p, "row"); r.style.marginTop = 10; r.style.alignItems = Align.FlexStart;
-            int own = you >= 0 ? slots[you].team : 0;
-            for (int side = 0; side < 2; side++)
-            {
-                int t = side == 0 ? own : 1 - own; var b = El(r, "team" + (side == 0 ? " gap" : "")); Txt(b, SideName(side), "banner " + (side == 0 ? "blue-b" : "red-b"));
-                for (int i = 0; i < slots.Length; i++) if (slots[i].team == t) { var l = El(b, "line"); Txt(l, slots[i].name + (i == you ? " (ty)" : ""), "name"); Txt(l, slots[i].bot ? "bot" : slots[i].ready ? "gotowy" : "czeka", "state " + (slots[i].ready && !slots[i].bot ? "lamp" : "muted")); }
-                int tt = t; if (you >= 0 && slots[you].team != t) { Btn(b, "Przejdź tutaj", () => app.SwitchTeam((byte)tt), "flat hop"); }
-            }
-            bool all = true; foreach (var q in slots) all &= q.ready; r = El(p, "foot"); Btn(r, "Opuść pokój", () => app.ToMenu(), "alt");
-            if (host) Btn(r, all ? "Zacznij mecz" : "Czekam na gotowość graczy", () => app.StartHosted(), "main low grow").SetEnabled(all); else { bool rd = you >= 0 && slots[you].ready; Btn(r, rd ? "Gotowy. Kliknij, żeby cofnąć" : "Gotowy", () => app.ToggleReady(), rd ? "grow" : "main low grow"); }
-        }
-
         // ---------- in the match ----------
         sealed class Skill { public VisualElement box; public Label cd; public Dial dial; public bool ready = true; }
-        sealed class Tag { public VisualElement box, fill, mute; public Label name; public bool low; }
+        sealed class Tag { public VisualElement box, fill, mute, ward; public Label name; public bool low; }
         sealed class Num { public Label l; public Vector3 at; public float t; }
+        /// <summary>What crates gave him, as signs under his health: a shield while he wears armour, a flame with the seconds of frenzy that are left.</summary>
+        sealed class Boons
+        {
+            readonly VisualElement ward, rage; readonly Label left; bool had; int shown;
+            public Boons(VisualElement parent, string cls) { var b = El(parent, "boons " + cls); ward = El(b, "boon"); Sign(ward, "pancerz", Plate); rage = El(b, "boon"); Sign(rage, "szal", Rage); left = Txt(rage, ""); ward.style.display = rage.style.display = DisplayStyle.None; }
+            public void Show(in PlayerState p)
+            {
+                bool on = p.alive && p.armor; if (on != had) { had = on; ward.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; if (on) Blink(ward, "pop"); }
+                int n = p.alive ? Mathf.CeilToInt(p.frenzy) : 0; if (n == shown) return; if (n > shown) Blink(rage, "pop"); shown = n; rage.style.display = n > 0 ? DisplayStyle.Flex : DisplayStyle.None; left.text = n.ToString();
+            }
+        }
+        static readonly Color Plate = new Color32(214, 228, 240, 255), Rage = new Color32(255, 158, 72, 255); Boons boons;
         Session game; Label clock, sa, sb, hpNum, shots, goal, bigT, bigS, selT, doomTime; VisualElement life, aim, feed, under, toast, toastRow, select, layer, end, pause, help, curse, haunt; Blood blood; Fuse fuse; int shownA, shownB, shownGun; byte shownHero; float toastT, helpT, goT, curseIn; string selKey; static bool helped;
         readonly List<Skill> skills = new List<Skill>(); Tag[] tags; readonly List<Num> nums = new List<Num>(); readonly List<(VisualElement e, float t)> kills = new List<(VisualElement, float)>(); public bool Paused => pause != null;
 
         public void Match(Session s, MatchView v, bool canSkip)
         {
-            Clear(); game = s; ClearSmith(); length = Arenas.Get(s.map.arena).rules().Duration; nums.Clear(); kills.Clear(); shownA = shownB = 0; goT = curseIn = 0; curse = toastRow = null; hud = El(root, "fill"); layer = El(hud, "fill"); if (s.second < 0 || Flagged) Arrows(s); haunt = El(hud, "fill haunt"); haunt.style.opacity = 0; tags = new Tag[Tune.MaxPlayers]; var h = Safe(hud);
+            Clear(); game = s; ClearSmith(); length = Arenas.Get(s.map.arena).rules().Duration; nums.Clear(); kills.Clear(); shownA = shownB = 0; goT = curseIn = 0; curse = toastRow = null; hud = El(root, "fill"); layer = El(hud, "fill"); if (s.second < 0 || Flagged) Arrows(s); haunt = El(hud, "fill haunt"); haunt.style.opacity = 0; tags = new Tag[Tune.MaxPlayers]; var h = Safe(hud); if (s.second < 0) cross = Add(root, new Crosshair(), "");
             if (s.second >= 0) { DuoMatch(s, h); return; }
-            life = El(h, "life"); El(life, "bar"); blood = Add(life, new Blood(), "blood"); hpNum = Txt(life, "100", "hp"); avatar = Add(El(h, "avatar"), new Face(false, s.players[s.me].hero), "face"); var pb = Square(h, "pauza", TogglePause, out _); pb.AddToClassList("pause"); pb.focusable = false;
-            var top = El(El(hud, "fill"), "top"); sa = Txt(Add(top, new Wing(0), "wing l"), "0", "hit"); sb = Txt(Add(top, new Wing(1), "wing r"), "0", "hit"); clock = Txt(top, "5:00", "clock"); feed = El(h, "feed"); under = El(hud, "under"); FlagMatch(top); goal = Txt(under, Arenas.Get(s.map.arena).goal, "goal strip");
+            life = El(h, "life"); El(life, "bar"); blood = Add(life, new Blood(), "blood"); hpNum = Txt(life, "100", "hp"); avatar = Add(El(h, "avatar"), new Face(false, s.players[s.me].hero), "face"); boons = new Boons(h, ""); var pb = Square(h, "pauza", TogglePause, out _); pb.AddToClassList("pause"); pb.focusable = false;
+            var top = ScoreBoard(hud, s); feed = El(h, "feed"); under = El(hud, "under"); FlagMatch(top); goal = Txt(under, Arenas.Get(s.map.arena).goal, "goal strip");
             var bg = El(hud, "big"); bigT = Txt(bg, "", "t g hit"); bigS = Txt(bg, "", "sub strip"); toast = El(h, "toast"); Pads(h, s.players[s.me].hero);
             help = null; if (!Controls.Touch && !helped) { helped = true; helpT = 14; help = El(h, "help strip"); foreach (var l in new[] { "A i D: bieg, spacja: skok", "Mysz: celowanie i strzał", "Shift, E, Q: umiejętności" }) Txt(help, l); }
             Select(s, canSkip, true);
@@ -134,25 +138,25 @@ namespace Wyrwa
         void Select(Session s, bool canSkip, bool first)
         {
             skippable = canSkip; select?.RemoveFromHierarchy(); selKey = SelKey(s); var me = s.players[s.me]; var hero = Heroes.All[me.hero]; select = El(root, "fill"); El(select, "fill bg pick-bg"); E M<E>(E e, string f, int wait) where E : VisualElement => first ? In(e, f, wait) : e;
-            M(Pic(El(select, "stand"), Art.Icon(hero.art), "hero"), "from-big", 0); var p = Safe(select); Txt(p, "Wybierz bohatera", "g pick-title"); var l = El(p, "mates"); Txt(l, "Twoja drużyna", "cap " + Ink(0)); string rivals = ""; int d = 80;
+            El(select, "select-shade"); M(Pic(El(El(Safe(select), "fill"), "stand"), Art.Icon(hero.art), "hero"), "from-big", 0); var p = Safe(select); Txt(p, "Wybierz bohatera", "g pick-title"); var l = El(p, "mates"); Txt(l, "Twoja drużyna", "cap " + Ink(0)); string rivals = ""; int d = 80;
             for (int i = 0; i < s.players.Length; i++)
             {
                 if (s.names[i] == null || !s.players[i].used || Boss(s, i)) continue; if (s.Side(s.players[i].team) != 0) { rivals += (rivals == "" ? "" : ", ") + s.names[i].Replace(' ', '\u00a0'); continue; }
-                var b = M(El(l, "mate"), "from-left", d += 50); Sign(El(b, "niche"), "gracz", Side[0]); var w = El(b); Txt(w, s.names[i] + (i == s.me ? " (ty)" : ""), "n"); Txt(w, Heroes.All[s.players[i].hero].name, "s");
+                var b = M(El(l, "seat blue mate"), "from-left", d += 50); Add(El(b, "niche"), new Face(true, s.players[i].hero) { whole = true }, "face"); var w = El(b); Txt(w, s.names[i] + (i == s.me ? " (ty)" : ""), "n"); Txt(w, Heroes.All[s.players[i].hero].name, "s");
             }
-            if (rivals != "") Txt(l, SideName(1) + ": " + rivals, "rivals " + Ink(1)); Button mine = null; var tiles = El(p, "tiles");
-            for (int i = 0; i < Heroes.All.Length; i++) { if (Heroes.All[i].boss) continue; byte n = (byte)i; var b = Bare(tiles, "", () => app.PickHero(n), "tile" + (i == me.hero ? " on" : "")); Add(b, new Face(true, n), "face"); b.tooltip = Heroes.All[i].name; if (i == me.hero) mine = b; }
+            if (rivals != "") { Txt(l, SideName(1), "cap foes " + Ink(1)); Txt(l, rivals, "rivals"); } Button mine = null; var tiles = El(p, "tiles");
+            for (int i = 0; i < Heroes.All.Length; i++) { if (Heroes.All[i].boss) continue; byte n = (byte)i; var b = Bare(tiles, "", () => app.PickHero(n), "tile" + (i == me.hero ? " on" : "")); Add(b, new Face(true, n) { whole = true }, "face"); Txt(b, Heroes.All[i].name, "cap"); b.tooltip = Heroes.All[i].name; if (i == me.hero) mine = b; }
             if (!first) Focus(mine);
-            var fu = El(p, "fuse"); fuse = Add(fu, new Fuse(), "fill"); selT = Txt(fu, Mathf.CeilToInt(Mathf.Max(0, s.timer)).ToString(), "count hit"); var c = M(El(p, "sheet"), "from-right", 120); var h = El(c, "head"); Txt(h, hero.name, "h1"); Txt(h, hero.title, "title");
-            void Row(string icon, string n, string t) { var r = El(c, "skill-row"); Sign(El(r, "niche"), icon); Txt(r, n, "n"); Txt(r, t, "t"); }
-            Row(hero.weaponIcon, hero.weapons[0].name, ""); foreach (var k in hero.skills) Row(k.icon, k.name, k.cooldown > 0 ? $"{k.cooldown:0.#} s" : "bez czekania");
+            var fu = El(p, "fuse"); fuse = Add(fu, new Fuse(), "fill"); selT = Txt(fu, Mathf.CeilToInt(Mathf.Max(0, s.timer)).ToString(), "count hit"); var c = M(El(p, "sheet"), "from-right", 120); Txt(c, hero.name, "h1"); Txt(c, hero.title, "title");
+            void Row(string icon, string n, string t, string about) { var r = El(c, "skill-row" + (about == "" ? " slim" : "")); Sign(El(r, "niche"), icon); var w = El(r, "about"); var o = El(w, "row"); Txt(o, n, "n"); Txt(o, t, "t"); if (about != "") Txt(w, about, "say wrap"); }
+            Row(hero.weaponIcon, hero.weapons[0].name, "", ""); foreach (var k in hero.skills) Row(k.icon, k.name, k.cooldown > 0 ? $"{k.cooldown:0.#} s" : "bez czekania", k.text ?? "");
             if (canSkip) { var go = M(Btn(p, "Graj od razu", () => app.SkipSelect(), "main pick go"), "from-right", 200); if (first) Focus(go); }
         }
         static string SelKey(Session s) { string k = ""; for (int i = 0; i < s.players.Length; i++) if (s.players[i].used) k += s.names[i] + s.players[i].team + "." + s.players[i].hero + (i == s.me ? "!" : "|"); return k; }
 
         public void OnEvent(GameEvent e)
         {
-            if (game == null) return;
+            if (game == null) return; if (e.a != e.b && (e.type == Ev.Hurt && e.b == game.me || e.type == Ev.Kill && e.a == game.me)) cross?.Hit(e.type == Ev.Kill);
             switch (e.type)
             {
                 case Ev.Kill:
@@ -163,8 +167,11 @@ namespace Wyrwa
                 case Ev.Hurt: if (e.b == game.me || e.a == game.me || game.Local(e.b) || game.Local(e.a)) { var l = Txt(layer, Mathf.Max(1, Mathf.RoundToInt(e.value)).ToString(), "dmg"); l.style.color = game.Local(e.a) && !game.Local(e.b) ? Lamp : Color.white; l.style.fontSize = Mathf.Lerp(18, 28, e.value / 60); nums.Add(new Num { l = l, at = new Vector3(e.pos.x + UnityEngine.Random.Range(-.5f, .5f), e.pos.y + 1, 0) }); } break;
                 case Ev.Pickup:
                     if (!game.Local(e.a)) break; int r = Mathf.Min(e.kind, (byte)3);
-                    if (e.b == (sbyte)CrateContent.Weapon) { var own = Heroes.All[game.players[e.a].hero]; Toast(Art.Icon(own.weaponIcon + r), $"{own.weapons[r].name}, strzały: {own.weapons[r].shots}", Color.Lerp(Art.Rarity[r], Color.white, .5f)); } else if (e.b == (sbyte)CrateContent.Medkit) Toast(Art.Icon("medkit"), $"Apteczka, +{Tune.MedkitHeal + 15 * r:0} zdrowia", Bone); else Toast(Art.Icon("bomb"), "To była bomba!", Lamp); break;
+                    if (e.b == (sbyte)CrateContent.Weapon) { var own = Heroes.All[game.players[e.a].hero]; Toast(Art.Icon(own.weaponIcon + r), $"{own.weapons[r].name}, strzały: {own.weapons[r].shots}", Color.Lerp(Art.Rarity[r], Color.white, .5f)); } else if (e.b == (sbyte)CrateContent.Medkit) Toast(Art.Icon("medkit"), $"Apteczka: +{Tune.MedkitHeal:0} zdrowia", Bone);
+                    else if (e.b == (sbyte)CrateContent.Armor) Toast(Art.Icon("armor"), "Pancerz: zatrzyma jeden mocny cios", Bone); else if (e.b == (sbyte)CrateContent.Frenzy) Toast(Art.Icon("frenzy"), $"Szał na {Tune.FrenzyTime:0} s: szybszy bieg i ataki", Bone); else Toast(Art.Icon("bomb"), "To była bomba!", Lamp); break;
+                case Ev.ArmorBreak: if (game.Local(e.a)) Toast(Art.Icon("armor"), "Pancerz przyjął cios i pękł", Bone); break;
                 case Ev.SmithIn: case Ev.SmithDown: SmithEvent(e); break;
+                case Ev.HoardIn: case Ev.HoardOut: case Ev.HoardLoot: case Ev.HoardShut: case Ev.HoardLooted: HoardEvent(e); break;
                 case Ev.FlagTaken: case Ev.FlagDropped: case Ev.FlagHome: case Ev.FlagScored: case Ev.Overtime: FlagEvent(e); break;
                 case Ev.PhaseChange: if (e.kind == (byte)Phase.Playing) { goT = 1.1f; Sfx.I.Play("go", .8f, .3f); } if (e.kind == (byte)Phase.Ended) { Sfx.I.Play(game.winner == game.players[game.me].team || Versus && game.winner < 2 ? "win" : "lose", .9f); } break;
             }
@@ -176,13 +183,14 @@ namespace Wyrwa
         public void Tick(float dt)
         {
             if (game == null) return; var g = game; var p = g.players[g.me]; bool sel = g.phase == Phase.HeroSelect;
+            cross?.Tick(g, cam, (g.phase == Phase.DropIn || g.phase == Phase.Playing) && pause == null && Controls.ByMouse && Application.isFocused && !OverButton, dt);
             if (select != null) { if (!sel) { select.RemoveFromHierarchy(); select = null; } else { if (SelKey(g) != selKey) Select(g, skippable, false); float t = Mathf.Max(0, g.timer); string n = Mathf.CeilToInt(t).ToString(); fuse.Show(t / Tune.HeroSelectTime, t < 5); if (selT.text != n) { selT.text = n; selT.EnableInClassList("late", t < 5); if (t < 5) { Sfx.I.Play("tick", .5f); Blink(selT, "pop"); } } } }
             hud.style.display = sel ? DisplayStyle.None : DisplayStyle.Flex; if (sel) return; if (g.second < 0 && p.hero != shownHero && p.used) { var parent = pads.parent; pads.RemoveFromHierarchy(); Pads(parent, p.hero); avatar.Show(p.hero); }
-            float left = g.phase == Phase.Playing ? Mathf.Max(0, g.timer) : g.phase == Phase.DropIn ? length : 0; Set(clock, $"{(int)left / 60}:{(int)left % 60:00}"); clock.EnableInClassList("late", g.phase == Phase.Playing && left < 30); Pop(sa, g.score[g.Own], ref shownA); Pop(sb, g.score[1 - g.Own], ref shownB);
+            float left = g.phase == Phase.Playing ? Mathf.Max(0, g.timer) : g.phase == Phase.DropIn ? length : 0; Set(clock, $"{(int)left / 60}:{(int)left % 60:00}"); clock.EnableInClassList("late", g.phase == Phase.Playing && left < 30); Pop(sa, g.score[g.Own], ref shownA); Pop(sb, g.score[1 - g.Own], ref shownB); ScoreTick();
             if (g.second >= 0) DuoTick(dt); else {
             // health: the bar gives way to the clock on narrow screens
-            float bar = Mathf.Min(172, root.layout.width * .5f - (chips != null ? 242 : 198) - inset.x), hp = p.alive ? Mathf.Max(0, p.hp) : 0; if (bar > 60) life.style.width = bar + 20; else bar = 172; blood.Show(hp / Tune.MaxHp, dt); Set(hpNum, Mathf.CeilToInt(hp).ToString()); float full = hp / Tune.MaxHp * (bar - 12); hpNum.EnableInClassList("out", full < 36); hpNum.style.left = full < 36 ? 23 + full : 27;
-            if (shownGun != p.weapon) { shownGun = p.weapon; aim.style.unityBackgroundImageTintColor = p.weapon == 0 ? Lamp : Color.Lerp(Art.Rarity[p.weapon], Color.white, .35f); Blink(aim.parent.parent, "pop"); } Set(shots, p.weapon == 0 ? "" : p.shots.ToString());
+            float bar = Mathf.Min(172, root.layout.width * .5f - 232 - inset.x), hp = p.alive ? Mathf.Max(0, p.hp) : 0; if (bar > 60) life.style.width = bar + 20; else bar = 172; blood.Show(hp / Tune.MaxHp, dt); Set(hpNum, Mathf.CeilToInt(hp).ToString()); float full = hp / Tune.MaxHp * (bar - 12); hpNum.EnableInClassList("out", full < 36); hpNum.style.left = full < 36 ? 23 + full : 27; boons.Show(p);
+            if (shownGun != p.weapon) { shownGun = p.weapon; aim.style.unityBackgroundImageTintColor = p.weapon == 0 ? Lamp : Color.Lerp(Art.Rarity[p.weapon], Color.white, .35f); Blink(aim.parent.parent, "pop"); } Set(shots, p.weapon == 0 || p.Golden ? "" : p.shots.ToString());
             Curse(p.alive ? p.silence : 0, dt); var def = Heroes.All[p.hero].skills;
             for (int i = 0; i < skills.Count && i < def.Length; i++) { var k = skills[i]; float cd = p.Cd(i); bool ready = cd <= 0; if (ready != k.ready) { k.ready = ready; k.box.EnableInClassList("wait", !ready); if (ready && p.alive && p.silence <= 0) Blink(k.box, "pop"); } k.dial.Show(def[i].cooldown > 0 ? cd / def[i].cooldown : 0); k.box.EnableInClassList("lit", p.alive && (Heroes.Rules(p.hero)?.Lit(p, def[i].kind) ?? false)); Set(k.cd, ready ? "" : Mathf.CeilToInt(cd).ToString()); k.box.EnableInClassList("locked", p.silence > 0); }
             }
@@ -211,8 +219,8 @@ namespace Wyrwa
             for (int i = 0; i < tags.Length && i < game.players.Length; i++)
             {
                 var p = game.players[i]; if (!p.used || Boss(game, i)) continue; var t = tags[i];
-                if (t == null) { t = tags[i] = new Tag { box = El(layer, "tag") }; t.mute = Sign(t.box, "doom", null, i != game.me && p.team == game.players[game.me].team ? "pic mute high" : "pic mute"); t.name = Txt(t.box, game.names[i], "who"); t.name.style.color = i == game.me ? new Color(1, .97f, .90f) : Side[game.Side(p.team)]; if (game.second >= 0 && game.Local(i)) Badge(t.name, i); t.fill = El(El(t.box, "bar")); t.fill.style.backgroundColor = Side[game.Side(p.team)]; }
-                Set(t.name, game.names[i]); bool on = p.alive && Place(t.box, new Vector3(p.pos.x, p.pos.y + 3.0f, 0)); if (on && game.second >= 0) Dodge(t, p); t.box.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; if (on) { t.fill.style.width = Length.Percent(p.hp); t.mute.style.display = p.silence > 0 ? DisplayStyle.Flex : DisplayStyle.None; }
+                if (t == null) { t = tags[i] = new Tag { box = El(layer, "tag") }; t.mute = Sign(t.box, "doom", null, i != game.me && p.team == game.players[game.me].team ? "pic mute high" : "pic mute"); var line = El(t.box); t.name = Txt(line, game.names[i], "who"); t.name.style.color = i == game.me ? new Color(1, .97f, .90f) : Side[game.Side(p.team)]; if (game.second >= 0 && game.Local(i)) Badge(t.name, i); t.ward = Sign(line, "pancerz", Plate, "pic ward"); t.fill = El(El(t.box, "bar")); t.fill.style.backgroundColor = Side[game.Side(p.team)]; }
+                Set(t.name, game.names[i]); bool on = p.alive && Place(t.box, new Vector3(p.pos.x, p.pos.y + 3.0f, 0)); if (on && game.second >= 0) Dodge(t, p); t.box.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; if (on) { t.fill.style.width = Length.Percent(p.hp); t.mute.style.display = p.silence > 0 ? DisplayStyle.Flex : DisplayStyle.None; t.ward.style.display = p.armor ? DisplayStyle.Flex : DisplayStyle.None; }
             }
         }
 
@@ -224,9 +232,9 @@ namespace Wyrwa
             for (int side = 0; side < 2; side++)
             {
                 int team = side == 0 ? game.Own : 1 - game.Own; var col = El(tl, "col" + (side == 0 ? " gap" : "")); var b = El(col, "sum " + (side == 0 ? "blue-b" : "red-b")); Txt(b, Versus ? "Drużyna gracza " + (side + 1) : SideName(side)); Txt(b, game.score[team].ToString(), "n");
-                Label Tr(string cls, string a, params string[] v) { var r = El(col, "tr " + cls + (flags ? " many" : "")); var n = Txt(r, a, "nm"); foreach (var q in v) Txt(r, q, "num"); return n; }
+                int face = -1; Label Tr(string cls, string a, params string[] v) { var r = El(col, "tr " + cls + (flags ? " many" : "")); if (face >= 0) Add(r, new Face(true, (byte)face) { whole = true }, "face"); var n = Txt(r, a, "nm"); foreach (var q in v) Txt(r, q, "num"); return n; }
                 if (flags) Tr("head", "Gracz", "Flagi", "Zwroty", "Elimin.", "Porażki"); else Tr("head", "Gracz", "Eliminacje", "Porażki"); var o = new List<int>(); for (int i = 0; i < game.players.Length; i++) if (game.players[i].used && game.players[i].team == team) o.Add(i); o.Sort((x, y) => Worth(y) - Worth(x));
-                foreach (var i in o) { var q = game.players[i]; string cls = game.Local(i) ? "me" : ""; (flags ? Tr(cls, game.names[i], q.caps.ToString(), q.returns.ToString(), q.kills.ToString(), q.deaths.ToString()) : Tr(cls, game.names[i], q.kills.ToString(), q.deaths.ToString())).AddToClassList(Ink(side)); }
+                foreach (var i in o) { var q = game.players[i]; face = q.hero; string cls = game.Local(i) ? "me" : ""; (flags ? Tr(cls, game.names[i], q.caps.ToString(), q.returns.ToString(), q.kills.ToString(), q.deaths.ToString()) : Tr(cls, game.names[i], q.kills.ToString(), q.deaths.ToString())).AddToClassList(Ink(side)); }
             }
             var bt = El(s, "foot"); if (app.Offline) { Btn(bt, "Menu", () => app.ToMenu(), "alt"); Focus(Btn(bt, "Jeszcze raz", () => app.Again(), "main low grow")); } else Txt(bt, "Za chwilę wracamy do pokoju", "muted").style.marginLeft = 12;
         }
@@ -238,7 +246,7 @@ namespace Wyrwa
         }
 
         // ---------- shooting stick, jump and one button for each skill on an arc around the thumb ----------
-        VisualElement pads; Face avatar; const float ShootX = 60, ShootY = 84;     // from the lower right corner of the safe area
+        VisualElement pads; Face avatar; Crosshair cross; const float ShootX = 60, ShootY = 84;     // from the lower right corner of the safe area
         void Pads(VisualElement parent, byte hero)
         {
             shownHero = hero; skills.Clear(); pads = new VisualElement { pickingMode = PickingMode.Ignore }; pads.AddToClassList("fill"); parent.Insert(0, pads); var def = Heroes.All[hero].skills;
@@ -278,12 +286,6 @@ namespace Wyrwa
             protected static void Poly(Painter2D p, Color c, params Vector2[] v) { p.fillColor = c; p.BeginPath(); p.MoveTo(v[0]); for (int i = 1; i < v.Length; i++) p.LineTo(v[i]); p.ClosePath(); p.Fill(); }
             protected static Vector2 V(float x, float y) => new Vector2(x, y);
         }
-        /// <summary>Score of one team, leaning away from the clock.</summary>
-        sealed class Wing : Drawn
-        {
-            readonly int t; public Wing(int t) { this.t = t; }
-            protected override void Draw(MeshGenerationContext c, float w, float h) { var p = c.painter2D; float X(float x) => t == 0 ? x : w - x; Poly(p, t == 0 ? new Color32(18, 58, 82, 245) : new Color32(92, 15, 18, 245), V(X(0), 2), V(X(w), 0), V(X(w), h), V(X(6), h - 5)); Poly(p, Side[t], V(X(0), 2), V(X(w), 0), V(X(w), 4), V(X(.6f), 6)); }
-        }
         /// <summary>Health: bone that breaks off. What was just lost stays white for a moment, then turns to dark blood.</summary>
         sealed class Blood : Drawn
         {
@@ -318,11 +320,12 @@ namespace Wyrwa
         sealed class Face : Drawn
         {
             static readonly Rect Head = new Rect(0, 0, 1, 1);     // part of <hero>_face.png, from its lower left corner
-            readonly bool big; byte hero; public Face(bool big, byte hero) { this.big = big; this.hero = hero; }
+            /// <summary>Nothing broken off: for faces that sit in a frame of their own.</summary>
+            public bool whole; readonly bool big; byte hero; public Face(bool big, byte hero) { this.big = big; this.hero = hero; }
             public void Show(byte h) { if (h == hero) return; hero = h; MarkDirtyRepaint(); }
             protected override void Draw(MeshGenerationContext c, float w, float h)
             {
-                var t = Art.Icon(Heroes.All[hero].art + "_face"); if (!t) return; var q = big ? new[] { V(0, 1), V(0, 0), V(.60f, 0), V(.72f, .27f), V(1, .36f), V(1, 1) } : new[] { V(0, 1), V(0, .02f), V(.55f, 0), V(.60f, .20f), V(1, .33f), V(1, 1) }; var m = c.Allocate(6, 12, t); var v = new Vertex[6];
+                var t = Art.Icon(Heroes.All[hero].art + "_face"); if (!t) return; var q = whole ? new[] { V(0, 1), V(0, 0), V(.5f, 0), V(1, 0), V(1, .5f), V(1, 1) } : big ? new[] { V(0, 1), V(0, 0), V(.60f, 0), V(.72f, .27f), V(1, .36f), V(1, 1) } : new[] { V(0, 1), V(0, .02f), V(.55f, 0), V(.60f, .20f), V(1, .33f), V(1, 1) }; var m = c.Allocate(6, 12, t); var v = new Vertex[6];
                 for (int i = 0; i < 6; i++) v[i] = new Vertex { position = new Vector3(q[i].x * w, q[i].y * h, Vertex.nearZ), tint = Color.white, uv = new Vector2(Head.x + q[i].x * Head.width, Head.y + (1 - q[i].y) * Head.height) }; m.SetAllVertices(v); m.SetAllIndices(new ushort[] { 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5 });
             }
         }

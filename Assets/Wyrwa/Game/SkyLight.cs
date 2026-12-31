@@ -31,7 +31,7 @@ namespace Wyrwa
         public void Free() { if (Shader.GetGlobalTexture("_SkyMap") == tex) Shader.SetGlobalTexture("_SkyMap", Texture2D.whiteTexture); UnityEngine.Object.Destroy(tex); }
         public void Changed() { if (step < 0) step = 0; else again = true; }
         /// <summary>Share of open sky seen from a point, 0 to 1.</summary>
-        public float At(float x, float y) => curA[Mathf.Clamp((int)(y * 2), 0, H - 1) * W + Mathf.Clamp((int)(x * 2), 0, W - 1)];
+        public float At(float x, float y) => y > Terrain.Loft ? .15f : curA[Mathf.Clamp((int)(y * 2), 0, H - 1) * W + Mathf.Clamp((int)(x * 2), 0, W - 1)];
 
         public void Tick(float dt)
         {

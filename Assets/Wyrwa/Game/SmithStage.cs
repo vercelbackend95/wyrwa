@@ -94,23 +94,5 @@ namespace Wyrwa
                 case Ev.SmithDown: for (int i = 0; i < SmithTune.Seat; i++) if (s.Local(i) && s.players[i].alive && (s.players[i].pos - e.pos).Len < 16) shake(i, .6f, .6f, .40f); break;
             }
         }
-        public override void Sounds(Sfx sfx)
-        {
-            // Iron, bellows and a deep voice. The gold is the only bright thing
-            sfx.Add("smithblow", 1.9f, .97f, true, 2, (g, v) => { g.Noise(0, .05f, 1.2f, .010f, 4800, 1800, .5f, 1); g.Tone(0, .9f, 2.2f, .22f, 108 - v * 6, 28); g.Noise(0, .5f, 1.8f, .10f, 1300, 130, .7f, 0); g.Ring(0, .55f, .34f, 131, 1, 219, .8f, 353, .6f, 587, .45f, 971, .3f, 1553, .2f); g.Drive(1.9f); g.Stones(.10f, 1.2f, 22, .16f, 300, 1700); });
-            sfx.Add("smithraise", 1.0f, .75f, true, 2, (g, v) => { g.Growl(0, .75f, .9f, 62 - v * 5, 92, 380, 820); g.Noise(.08f, .7f, .9f, .22f, 220, 900, .5f, 2, .16f); g.Ring(.02f, .10f, .08f, 740, 1, 1190, .6f); g.Drive(1.4f); });
-            sfx.Add("smithreach", .8f, .65f, true, 1, (g, v) => { g.Growl(0, .5f, .7f, 74, 58, 420, 760); g.Noise(.05f, .7f, .8f, .16f, 900, 3000, .4f, 2, .08f); g.Drive(1.3f); });
-            sfx.Add("smiththrow", .6f, .70f, true, 2, (g, v) => { g.Noise(0, .45f, 1.4f, .10f, 500 + v * 60, 1900, .5f, 2, .03f); g.Tone(0, .25f, .9f, .06f, 130, 56); g.Noise(.04f, .5f, .4f, .12f, 2800, 4400, .5f, 2, .02f); });
-            sfx.Add("smithburst", 1.0f, .85f, true, 2, (g, v) => { g.Noise(0, .04f, 1.0f, .008f, 5200, 2200, .5f, 1); g.Tone(0, .5f, 1.5f, .11f, 150 - v * 12, 38); g.Noise(0, .5f, 1.6f, .09f, 1700, 200, .7f, 0); g.Ring(0, .22f, .12f, 617, 1, 1013, .6f, 1607, .4f); g.Noise(.05f, .8f, .5f, .22f, 3200, 5200, .5f, 2, .03f); g.Drive(1.5f); });
-            sfx.Add("smithstep", .5f, .72f, true, 3, (g, v) => { g.Tone(0, .3f, 1.5f, .07f, 78 + v * 5, 32); g.Noise(0, .2f, .8f, .03f, 700, 160, .8f, 0); g.Ring(.01f, .09f, .05f, 890 + v * 70, 1, 1470, .6f); g.Stones(.03f, .2f, 6, .10f, 500, 1800); });
-            sfx.Add("anvil", 1.6f, .62f, true, 1, (g, v) => { g.Noise(0, .02f, .5f, .004f, 6000, 3000, .5f, 1); g.Ring(0, .60f, .34f, 523, 1, 1319, .7f, 2217, .5f, 3322, .3f); g.Tone(0, .12f, .8f, .03f, 140, 70); g.Ring(.21f, .16f, .20f, 530, 1, 1335, .7f, 2240, .4f); });
-            sfx.Add("coin", .5f, .42f, false, 3, (g, v) => { g.Ring(0, .5f, .06f, 2093 + v * 170, 1, 3520 + v * 110, .7f, 5274, .4f); g.Ring(.07f, .22f, .04f, 2217 + v * 150, 1, 3729, .6f); });
-            sfx.Add("smithin", 3.0f, .90f, true, 1, (g, v) => { g.Drum(0, 1.2f, 48); g.Ring(0, .5f, .5f, 98, 1, 163, .8f, 261, .5f, 437, .4f, 720, .25f); g.Drum(.42f, 1.4f, 42); g.Ring(.42f, .6f, .7f, 82, 1, 139, .8f, 220, .5f, 370, .4f); g.Growl(.55f, 1.7f, .9f, 52, 66, 330, 720); g.Horn(.45f, 1.6f, .8f, 73.4f); g.Drive(1.3f); });
-            sfx.Add("smithsoon", 2.2f, .75f, true, 1, (g, v) => { for (int i = 0; i < 3; i++) { g.Ring(i * .48f, .5f, .32f, 392, 1, 989, .7f, 1662, .4f); g.Tone(i * .48f, .15f, .9f, .04f, 120, 62); } g.Horn(.5f, 1.2f, .45f, 98); });
-            sfx.Add("smithdown", 3.0f, .98f, true, 1, (g, v) => { g.Growl(0, 1.3f, 1.1f, 88, 34, 520, 320); g.Tone(.02f, 1.2f, 1.8f, .30f, 96, 26); g.Noise(0, .9f, 1.4f, .20f, 900, 90, .8f, 0); g.Drive(1.6f); for (int i = 0; i < 26; i++) g.Ring(.12f + g.Rnd(0, 1.5f), g.Rnd(.05f, .22f), .05f, g.Rnd(1800, 2700), 1, g.Rnd(3300, 4700), .6f); });
-            sfx.Add("smithash", 1.4f, .60f, true, 1, (g, v) => { g.Noise(0, 1.2f, 1.0f, .30f, 1900, 380, .6f, 2, .03f); g.Stones(0, .9f, 30, .20f, 500, 2600); g.Tone(0, .4f, 1.1f, .09f, 84, 34); });
-            sfx.Add("smithwon", 3.0f, .85f, false, 1, (g, v) => { g.Drum(0, 1, 62); g.Horn(0, .3f, .8f, 146.8f); g.Drum(.32f, 1.1f, 55); g.Horn(.32f, 1.4f, 1, 220); g.Horn(.32f, 1.4f, .6f, 293.7f); g.Bell(.32f, .5f, 146.8f, .9f); for (int i = 0; i < 12; i++) g.Ring(.4f + i * .07f, .14f, .05f, 2100 + i * 60, 1, 3600, .6f); });
-            sfx.Add("smithlost", 2.4f, .75f, true, 1, (g, v) => { g.Drum(0, 1, 54); g.Horn(0, .4f, .8f, 130.8f); g.Horn(.45f, 1.3f, .9f, 110); g.Bell(.45f, .45f, 77.8f, .9f); });
-        }
     }
 }

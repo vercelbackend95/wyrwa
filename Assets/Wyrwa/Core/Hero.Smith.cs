@@ -72,7 +72,7 @@ namespace Wyrwa
         {
             int n = 0; for (int i = 0; i < SmithTune.Seat; i++) if (players[i].used) n++; float hp = SmithTune.Hp + SmithTune.HpEach * n; ref var p = ref players[SmithTune.Seat]; var at = map.anvil;
             p = new PlayerState { used = true, alive = true, team = SmithTune.Team, hero = SmithRules.Number, facing = 1, lastHitBy = -1, deaths = p.deaths, kills = p.kills, pos = at, hp = hp, fullHp = hp, grounded = true, does = SmithDoes.Arrive, lastHitTime = time };
-            smithIn = 0; smithFoe = -1; smithThink = smithLost = 0; smithRest = 0.4f; Emit(Ev.SmithIn, SmithTune.Seat, -1, at);
+            if (hoardOpen) HoardShuts(false, true); smithIn = 0; smithFoe = -1; smithThink = smithLost = 0; smithRest = 0.4f; Emit(Ev.SmithIn, SmithTune.Seat, -1, at);
         }
 
         internal void StepSmith(float dt)
@@ -179,10 +179,10 @@ namespace Wyrwa
                 }
             }
         }
-        /// <summary>He is beaten. It counts for nobody's eliminations: what he is worth is still to be decided.</summary>
+        /// <summary>He is beaten. It counts for nobody's eliminations: what he is worth lies behind him, and the way is free now (Hoard).</summary>
         internal void SmithFalls(int by, Cause cause)
         {
-            ref var p = ref players[SmithTune.Seat]; int who = by >= 0 && by < SmithTune.Seat ? by : p.lastHitBy; smithIn = SmithTune.Back; quakes.Clear(); Do(ref p, SmithDoes.Walk); Emit(Ev.SmithDown, who, who >= 0 ? players[who].team : -1, p.pos, p.facing, (byte)cause);
+            ref var p = ref players[SmithTune.Seat]; int who = by >= 0 && by < SmithTune.Seat ? by : p.lastHitBy; smithIn = SmithTune.Back; quakes.Clear(); Do(ref p, SmithDoes.Walk); Emit(Ev.SmithDown, who, who >= 0 ? players[who].team : -1, p.pos, p.facing, (byte)cause); HoardOpens();
         }
     }
 
@@ -202,7 +202,7 @@ namespace Wyrwa
 
         public override bool Safe(in PlayerState p) => p.does == SmithDoes.Arrive;
         public override bool Firm(in PlayerState p) => true;
-        public override void WorldStep(World w, float dt) => w.StepSmith(dt);
+        public override void WorldStep(World w, float dt) { w.StepSmith(dt); w.StepHoard(dt); }
 
         public override void Write(BinaryWriter w, in PlayerState p, bool own) { w.Write((ushort)M.Clamp((int)Math.Ceiling(p.hp), 0, 65535)); w.Write((ushort)M.Clamp((int)p.fullHp, 0, 65535)); w.Write((byte)p.does); w.Write((ushort)M.Clamp((int)(p.doesT * 1000), 0, 65535)); }
         public override void Read(BinaryReader r, ref PlayerState p, bool own) { p.hp = r.ReadUInt16(); p.fullHp = r.ReadUInt16(); p.does = (SmithDoes)Math.Min((int)r.ReadByte(), (int)SmithDoes.Forge); p.doesT = r.ReadUInt16() / 1000f; }

@@ -62,12 +62,5 @@ namespace Wyrwa
                 case Ev.TridentLand: shake(e.a, .20f, .15f, .10f); break;
             }
         }
-        public override void Sounds(Sfx sfx)
-        {
-            sfx.Add("trident", .75f, .80f, true, 2, (g, v) => { g.Noise(0, .55f, 1.7f, .10f, 420 + v * 60, 2300, .45f, 2, .02f); g.Tone(0, .3f, 1.2f, .06f, 150, 48); g.Growl(0, .32f, .35f, 96 - v * 8, 70, 480, 980); g.Ring(.01f, .14f, .10f, 587, 1, 911, .7f, 1433, .4f); g.Drive(1.3f); });
-            sfx.Add("tridenthit", .8f, .92f, true, 2, (g, v) => { g.Noise(0, .04f, 1.2f, .008f, 5200, 2200, .5f, 1); g.Tone(0, .3f, 1.7f, .07f, 135 - v * 8, 40); g.Noise(0, .35f, 1.5f, .06f, 1300, 220, .5f, 0); g.Ring(0, .28f, .14f, 311, 1, 523, .7f, 839, .5f, 1361, .3f); g.Noise(.03f, .6f, .6f, .16f, 700, 2100, .5f, 2, .02f); g.Drive(1.6f); });
-            sfx.Add("tridentland", 1.5f, .93f, true, 2, (g, v) => { g.Noise(0, .05f, 1.1f, .010f, 5600, 2300, .5f, 1); g.Tone(0, .8f, 1.8f, .20f, 122, 33 + v * 3); g.Noise(.002f, .7f, 2.0f, .11f, 1700 - v * 250, 140, .8f, 0); g.Ring(.004f, .34f, .30f, 233, 1, 379, .7f, 617, .5f, 1009, .3f); g.Noise(.05f, 1.2f, .9f, .30f, 600, 1700, .7f, 2, .05f); g.Drive(1.8f); g.Stones(.12f, 1.0f, 20, .18f, 320, 1700); });
-            sfx.Add("tridentash", .8f, .55f, false, 2, (g, v) => { g.Noise(0, .7f, .9f, .16f, 1500 + v * 200, 4200, .6f, 2, .04f); for (int i = 0; i < 9; i++) g.Noise(g.Rnd(0, .45f), .02f, g.Rnd(.2f, .6f), .004f, 4200, 2200, .5f, 1); });
-        }
     }
 }

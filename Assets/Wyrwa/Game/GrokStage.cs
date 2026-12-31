@@ -156,34 +156,5 @@ namespace Wyrwa
                 case Ev.BiteMiss: shake(e.a, 0, .3f, .06f); break;
             }
         }
-
-        public override void Sounds(Sfx sfx)
-        {
-            sfx.Add("scatter", 1.25f, .96f, true, 3, (g, v) =>
-            {   // a blast out of two rusty pipes, a handful of iron flying off, and the next load rattling down
-                g.Noise(0, .04f, 1.2f, .007f, 6800, 2600, .5f, 1); g.Tone(0, .5f, 2.1f, .095f, 172 - v * 9, 36); g.Noise(0, .5f, 2.4f, .085f, 2100 - v * 160, 150, .7f, 0); g.Noise(.03f, .9f, .8f, .22f, 700, 90, .8f, 0); g.Drive(2.1f);
-                for (int i = 0; i < 9; i++) g.Ring(.012f + i * .011f + g.Rnd(0, .008f), .22f, .020f, g.Rnd(2100, 4300), 1, g.Rnd(4400, 6100), .5f);
-                for (int i = 0; i < 9; i++) g.Ring(.36f + i * .030f + g.Rnd(0, .012f), .20f, .013f, g.Rnd(1500, 3300), 1, g.Rnd(3400, 5200), .5f); g.Ring(.70f, .5f, .022f, 640 + v * 40, 1, 1320, .7f, 2240, .5f); g.Tone(.70f, .08f, .5f, .02f, 150, 80);
-            });
-            sfx.Add("riddled", .40f, .90f, false, 3, (g, v) => { g.Tone(0, .18f, 1.2f, .042f, 138 - v * 8, 46); for (int i = 0; i < 9; i++) g.Noise(i * .009f + g.Rnd(0, .006f), .06f, 1.0f - i * .07f, .011f, g.Rnd(1500, 3100), g.Rnd(320, 620), .3f, 2); for (int i = 0; i < 4; i++) g.Ring(i * .014f, .14f, .012f, g.Rnd(1900, 3300), 1, g.Rnd(3600, 5000), .5f); g.Drive(1.5f); });
-            sfx.Add("scrapwall", .34f, .62f, true, 4, (g, v) => { for (int i = 0; i < 4; i++) { float at = i * .016f + g.Rnd(0, .010f); g.Noise(at, .02f, .7f, .005f, 5600, 2700, .6f, 1); g.Ring(at, .4f, .030f, g.Rnd(1100, 2600), 1, g.Rnd(2700, 4600), .6f); } g.Stones(.01f, .28f, 12, .25f, 500, 2300); });
-            sfx.Add("hookthrow", .80f, .72f, true, 2, (g, v) => { g.Growl(0, .26f, .45f, 96 - v * 8, 72, 480, 1000); g.Noise(.02f, .5f, 1.1f, .13f, 420, 1500, .5f, 2, .06f); for (int i = 0; i < 15; i++) g.Ring(.06f + i * .042f + g.Rnd(0, .015f), .30f, .016f, g.Rnd(1300, 2500), 1, g.Rnd(2900, 4300), .6f); });
-            sfx.Add("hookhit", .85f, .92f, true, 2, (g, v) => { g.Noise(0, .03f, 1.0f, .007f, 5200, 2500, .5f, 1); g.Tone(0, .3f, 1.5f, .06f, 150 - v * 12, 46); g.Noise(0, .25f, 1.5f, .04f, 1400, 260, .35f, 2); g.Ring(.005f, .35f, .10f, 412 + v * 30, 1, 987, .7f, 1630, .5f, 2710, .3f); g.Drive(1.6f); for (int i = 0; i < 6; i++) g.Ring(.09f + i * .05f, .16f, .02f, g.Rnd(1400, 2600), 1, g.Rnd(3000, 4200), .5f); });
-            sfx.Add("hookwall", .75f, .80f, true, 2, (g, v) => { g.Noise(0, .03f, .9f, .006f, 5600, 2800, .6f, 1); g.Ring(0, .55f, .16f, 523 + v * 47, 1, 1240, .8f, 2110, .6f, 3370, .4f); g.Tone(0, .15f, .9f, .035f, 160, 70); g.Stones(.03f, .45f, 14, .2f, 500, 2200); });
-            sfx.Add("hookback", .32f, .50f, false, 2, (g, v) => { for (int i = 0; i < 6; i++) g.Ring(i * .028f + g.Rnd(0, .01f), .4f, .018f, g.Rnd(1100, 2200), 1, g.Rnd(2500, 3900), .6f); g.Tone(.10f, .12f, .7f, .03f, 130, 70); });
-            // Loops for Sfx.Hold: they breathe out at both ends, so the seam is not heard
-            sfx.Add("chain", .50f, .42f, false, 1, (g, v) => { for (int i = 0; i < 11; i++) g.Ring(.02f + i * .042f + g.Rnd(0, .008f), .35f, .012f, g.Rnd(1200, 2300), 1, g.Rnd(2600, 4000), .6f); });
-            sfx.Add("stench", 2.8f, .40f, false, 1, (g, v) =>
-            {   // gas and mud bubbles
-                for (int i = 0; i < 4; i++) g.Noise(i * .64f + .02f, .85f, .5f, .22f, 1700 + i % 2 * 500, 800, .5f, 2, .16f); for (int i = 0; i < 17; i++) { float t = g.Rnd(.05f, 2.5f), f = g.Rnd(110, 260); g.Tone(t, .12f, g.Rnd(.25f, .7f), .030f, f, f * 1.9f); } g.Growl(.3f, 2.0f, .22f, 44, 38, 210, 520);
-            });
-            sfx.Add("roton", 1.15f, .80f, true, 2, (g, v) => { g.Growl(0, .60f, 1.0f, 62 - v * 7, 41, 240, 560); g.Tone(0, .3f, .7f, .09f, 82, 40); g.Drive(1.5f); g.Noise(.12f, 1.0f, 1.0f, .26f, 2600, 900, .5f, 2, .08f); for (int i = 0; i < 6; i++) { float f = g.Rnd(120, 240); g.Tone(.3f + i * .11f, .1f, .4f, .03f, f, f * 1.8f); } });
-            sfx.Add("cough", .42f, .60f, false, 3, (g, v) => { g.Noise(0, .06f, .9f, .02f, 1500, 700, .4f, 2); g.Growl(.01f, .16f, .9f, 150 - v * 14, 96, 620, 1300); g.Growl(.19f, .20f, .7f, 132 - v * 12, 84, 560, 1200); });
-            sfx.Add("bite", .46f, .92f, false, 4, (g, v) =>
-            {   // teeth, gristle, something wet
-                g.Noise(0, .02f, 1.0f, .005f, 4800, 2400, .5f, 1); g.Ring(0, .35f, .012f, 760 + v * 60, 1, 1490, .7f, 2380, .5f); g.Tone(0, .16f, 1.1f, .04f, 128, 48); for (int i = 0; i < 8; i++) g.Noise(.012f + i * i * .0036f, .05f, 1.1f - i * .1f, .010f, g.Rnd(1600, 3000), g.Rnd(500, 900), .3f, 2); g.Stones(.01f, .14f, 9, .35f, 700, 2600); for (int i = 0; i < 4; i++) g.Noise(.14f + i * .045f, .09f, .55f, .022f, g.Rnd(700, 1200), 300, .25f, 2); g.Growl(.05f, .34f, .30f, 74, 60, 400, 900); g.Drive(1.4f);
-            });
-            sfx.Add("snap", .30f, .62f, false, 2, (g, v) => { g.Noise(0, .02f, .8f, .005f, 5200, 2600, .5f, 1); g.Ring(0, .6f, .016f, 820 + v * 70, 1, 1610, .7f, 2550, .5f); g.Tone(0, .1f, .7f, .025f, 140, 70); });
-        }
     }
 }

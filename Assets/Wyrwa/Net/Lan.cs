@@ -141,10 +141,10 @@ namespace Wyrwa
         }
     }
 
-    /// <summary>Host side of the wifi game: lobby, joining players, and state broadcast.</summary>
+    /// <summary>Host side of a game on the wifi or over the internet: lobby, joining players, and state broadcast.</summary>
     public sealed class HostServer : IDisposable
     {
-        sealed class Peer { public Pipe pipe; public IPEndPoint udp; public uint token; public int slot = -1; public bool hello; public double born; public uint lastSeq; public readonly SortedDictionary<uint, PlayerInput> queue = new SortedDictionary<uint, PlayerInput>(); public PlayerInput last; public bool needTerrain; }
+        sealed class Peer { public Pipe pipe; public IPEndPoint udp; public uint token; public int slot = -1; public bool hello; public double born; public uint lastSeq; public readonly SortedDictionary<uint, PlayerInput> queue = new SortedDictionary<uint, PlayerInput>(); public PlayerInput last; public bool needTerrain; public double heard; public int idle, calm, least; }
         readonly TcpListener tcp; readonly UdpClient udp; readonly Lan.Beacon beacon; readonly List<Peer> peers = new List<Peer>(); readonly Random rnd = new Random();
         public readonly Slot[] slots; public readonly int port; public readonly string name; public bool inMatch; public bool lobbyDirty; double now;
         World current; int botLevel = BotLevels.Medium, arena;
@@ -153,11 +153,18 @@ namespace Wyrwa
         /// <summary>Which map and mode comes next. Guests see it in the room.</summary>
         public int Arena { get => arena; set { if (value == arena) return; arena = value; lobbyDirty = true; } }
 
-        public HostServer(string hostName, int teamSize)
+        /// <summary>The room on the internet, null on the wifi.</summary>
+        public readonly Online room; double flushed;
+        /// <summary>Why the room on the internet is gone. A running match goes on, with bots in place of the guests.</summary>
+        public string Error => room?.error;
+        const double Lost = 30;     // seconds without a word from a guest in a match over the internet, for instance a phone put away
+
+        public HostServer(string hostName, int teamSize, Online room = null)
         {
             name = hostName; slots = new Slot[Math.Min(teamSize * 2, Tune.MaxPlayers)];
             for (int i = 0; i < slots.Length; i++) slots[i] = Bot(i);
             slots[0] = new Slot { used = true, team = 0, name = hostName, ready = true };
+            if (room != null) { this.room = room; room.came = c => peers.Add(new Peer { pipe = new Pipe(c, 4096), token = (uint)rnd.Next(1, int.MaxValue), born = now, heard = now }); return; }
             for (port = Lan.Port + 1; ; port++)
             {
                 try { udp = Lan.OpenUdp(port, false); } catch (SocketException) when (port < Lan.Port + 20) { continue; }
@@ -197,23 +204,25 @@ namespace Wyrwa
         public void Update(double time)
         {
             now = time; beacon?.Update(name, port, Humans, slots.Length, inMatch);
-            while (tcp.Pending() && peers.Count < 24) { try { peers.Add(new Peer { pipe = new Pipe(tcp.AcceptSocket(), 4096), token = (uint)rnd.Next(1, int.MaxValue), born = now }); } catch (SocketException) { } }
+            room?.Update(now); while (tcp != null && tcp.Pending() && peers.Count < 24) { try { peers.Add(new Peer { pipe = new Pipe(tcp.AcceptSocket(), 4096), token = (uint)rnd.Next(1, int.MaxValue), born = now }); } catch (SocketException) { } }
             for (int i = peers.Count - 1; i >= 0; i--)
             {
-                var p = peers[i]; p.pipe.Poll((m, r) => On(p, m, r)); if (!p.hello && now - p.born > 5) p.pipe.Close();
+                var p = peers[i]; p.pipe.Poll((m, r) => On(p, m, r)); if (!p.hello && now - p.born > (p.pipe.Relayed ? 15 : 5)) p.pipe.Close(); if (p.pipe.Relayed && p.slot >= 0) { if (!inMatch) p.heard = now; else if (now - p.heard > Lost) p.pipe.Close(); }
                 if (!p.pipe.Dead) continue;
                 peers.RemoveAt(i);
                 if (p.slot >= 0) { int team = slots[p.slot].team; slots[p.slot] = Bot(p.slot); slots[p.slot].team = (byte)team; current?.ReplaceWithBot(p.slot); lobbyDirty = true; }
             }
-            for (int k = 0; k < 400 && udp.Available > 0; k++)
+            for (int k = 0; udp != null && k < 400 && udp.Available > 0; k++)
             {
                 IPEndPoint from = null; byte[] d; try { d = udp.Receive(ref from); } catch (SocketException) { continue; }
                 if (d.Length < 5) continue; uint tok = BitConverter.ToUInt32(d, 0); var p = peers.Find(q => q.token == tok); if (p == null || p.slot < 0) continue;
                 p.udp = from; using var r = new BinaryReader(new MemoryStream(d, 4, d.Length - 4));
-                try { int n = Math.Min((int)r.ReadByte(), 8); for (int i = 0; i < n; i++) { var inp = Wire.ReadInput(r); if (inp.seq > p.lastSeq && inp.seq < p.lastSeq + 600) p.queue[inp.seq] = inp; } } catch (EndOfStreamException) { }
+                try { Take(p, r); } catch (EndOfStreamException) { }
             }
             if (lobbyDirty) { lobbyDirty = false; foreach (var p in peers) if (p.slot >= 0) p.pipe.Send(Msg.Lobby, w => WriteLobby(w, p.slot)); }
+            if (room != null && now - flushed > 0.05) { flushed = now; room.Flush(); }     // in a match AfterTick does it, right after a new state
         }
+        static void Take(Peer p, BinaryReader r) { int n = Math.Min((int)r.ReadByte(), p.pipe.Relayed ? 32 : 8); for (int i = 0; i < n; i++) { var inp = Wire.ReadInput(r); if (inp.seq > p.lastSeq && inp.seq < p.lastSeq + 600) p.queue[inp.seq] = inp; } }
         void WriteLobby(BinaryWriter w, int you) { w.Write((byte)botLevel); w.Write((byte)arena); w.Write((byte)slots.Length); for (int i = 0; i < slots.Length; i++) { var s = slots[i]; w.Write((byte)((s.bot ? 1 : 0) | (s.ready ? 2 : 0) | (i == you ? 4 : 0))); w.Write(s.team); w.Write(s.hero); w.Write(s.name); } }
 
         void On(Peer p, Msg m, BinaryReader r)
@@ -237,6 +246,7 @@ namespace Wyrwa
                 case Msg.SetHero: { byte h = Heroes.Playable(r.ReadByte()); slots[p.slot].hero = h; current?.Choose(p.slot, h); lobbyDirty = true; break; }
                 case Msg.Ready: slots[p.slot].ready = r.ReadBoolean(); lobbyDirty = true; break;
                 case Msg.NeedTerrain: p.needTerrain = true; break;
+                case Msg.Inputs: p.heard = now; if (inMatch) Take(p, r); break;
             }
         }
 
@@ -244,10 +254,17 @@ namespace Wyrwa
         {
             foreach (var p in peers)
             {
-                if (p.slot < 0) continue; Btn pressed = 0; int take = p.queue.Count > 5 ? p.queue.Count - 2 : Math.Min(1, p.queue.Count);   // catch up after a wifi hiccup
+                if (p.slot < 0) continue; Btn pressed = 0; int take = p.pipe.Relayed ? Steps(p) : p.queue.Count > 5 ? p.queue.Count - 2 : Math.Min(1, p.queue.Count);   // catch up after a wifi hiccup
                 while (take-- > 0) { uint key = 0; foreach (var k in p.queue) { key = k.Key; p.last = k.Value; break; } p.queue.Remove(key); p.lastSeq = key; pressed |= p.last.buttons; }
                 var inp = p.last; inp.buttons |= pressed; w.inputs[p.slot] = inp;
             }
+        }
+        /// <summary>How many of a guest's steps to take now. Over the internet they come in clumps: a few may wait, so that the hero runs evenly, but when some always wait, one is skipped now and then.</summary>
+        static int Steps(Peer p)
+        {
+            int n = p.queue.Count; if (n == 0) { if (++p.idle == 30) { p.last.buttons = 0; p.last.move = 0; } p.least = 0; return 0; }     // half a second without news: he stops
+            p.idle = 0; if (n > 14) { p.calm = p.least = 0; return n - 3; }
+            p.least = p.calm == 0 ? n : Math.Min(p.least, n); if (++p.calm < 45) return 1; p.calm = 0; return p.least > 2 ? 2 : 1;
         }
         public void AfterTick(World w)
         {
@@ -257,18 +274,21 @@ namespace Wyrwa
                 if (p.slot < 0) continue;
                 if (w.events.Count > 0 || hash) p.pipe.Send(Msg.Events, o => { o.Write((ushort)w.events.Count); foreach (var e in w.events) Wire.Write(o, e); o.Write(hash); if (hash) o.Write(h); });
                 if (p.needTerrain) { p.needTerrain = false; p.pipe.Send(Msg.TerrainFull, o => Wire.WriteTerrain(o, w.terrain)); }
+                if (p.pipe.Relayed) { if (w.tick % 2 == 0 && !room.Behind) p.pipe.Send(Msg.Snapshot, o => Snapshot.Write(o, w, p.slot)); continue; }
                 if (p.udp == null || w.tick % 2 != 0) continue;
                 using var ms = new MemoryStream(1400); using var b = new BinaryWriter(ms); Snapshot.Write(b, w, p.slot); b.Flush();
                 try { udp.Send(ms.GetBuffer(), (int)ms.Length, p.udp); } catch (SocketException) { }
             }
+            if (room != null && w.tick % 2 == 0) { flushed = now; room.Flush(); }
         }
-        public void Dispose() { foreach (var p in peers) p.pipe.Close(); try { tcp.Stop(); } catch { } udp.Dispose(); beacon?.Dispose(); }
+        public void Dispose() { if (room != null) { room.Dispose(); return; } foreach (var p in peers) p.pipe.Close(); try { tcp.Stop(); } catch { } udp.Dispose(); beacon?.Dispose(); }
     }
 
-    /// <summary>A player who joined over wifi. Predicts its own hero and shows everyone else slightly in the past.</summary>
+    /// <summary>A player who joined over wifi or the internet. Predicts its own hero and shows everyone else slightly in the past.</summary>
     public sealed class ClientSession : Session
     {
-        const double Delay = 0.075;
+        const double Delay = 0.075; double behind = Delay, late; readonly Online room; readonly List<PlayerInput> unsent = new List<PlayerInput>();      // over the internet the delay follows how unevenly the states come
+        public Online Room => room;
         readonly Pipe pipe; readonly UdpClient udp; readonly IPEndPoint host; uint token, seq; float acc; Btn latch; double now, clock = double.NaN;
         public Slot[] lobby = new Slot[0]; public string hostName = ""; /// <summary>How good the bots are in this room, -1 until the host says.</summary>
         public int botLevel = -1; /// <summary>The map and mode of this room, a place in Arenas.All.</summary>
@@ -282,6 +302,8 @@ namespace Wyrwa
             var ar = s.BeginConnect(host, null, null); if (!ar.AsyncWaitHandle.WaitOne(2000) || !s.Connected) { s.Close(); throw new IOException("Nie udało się połączyć z pokojem."); }
             s.EndConnect(ar); pipe = new Pipe(s, 1_000_000); udp = Lan.OpenUdp(0, false); pipe.Send(Msg.Hello, w => { w.Write(Pipe.Version); w.Write(name); });
         }
+        /// <summary>Joins over the internet. Nothing waits here: "connected" turns true or "error" is set during the next updates.</summary>
+        public ClientSession(Online room, string name) { this.room = room; pipe = new Pipe(room.Up, 1_000_000); pipe.Send(Msg.Hello, w => { w.Write(Pipe.Version); w.Write(name); }); }
         public void SetTeam(byte t) => pipe.Send(Msg.SetTeam, w => w.Write(t));
         public void SetHero(byte h) => pipe.Send(Msg.SetHero, w => w.Write(h));
         public void Ready(bool r) => pipe.Send(Msg.Ready, w => w.Write(r));
@@ -295,18 +317,19 @@ namespace Wyrwa
                 case Msg.Lobby: { botLevel = Math.Min((int)r.ReadByte(), 2); arena = Math.Min((int)r.ReadByte(), Arenas.All.Length - 1); var l = new Slot[Math.Min((int)r.ReadByte(), Tune.MaxPlayers)]; for (int i = 0; i < l.Length; i++) { byte f = r.ReadByte(); l[i] = new Slot { used = true, bot = (f & 1) != 0, ready = (f & 2) != 0, you = (f & 4) != 0, team = (byte)(r.ReadByte() & 1), hero = r.ReadByte(), name = Wire.Text(r, 24) }; names[i] = l[i].name; } lobby = l; break; }
                 case Msg.Start:
                     me = Math.Min((int)r.ReadByte(), Tune.MaxPlayers - 1); arena = Math.Min((int)r.ReadByte(), Arenas.All.Length - 1); int n = Math.Min((int)r.ReadByte(), Tune.MaxPlayers); for (int i = 0; i < n; i++) names[i] = Wire.Text(r, 24);
-                    Arenas.Get(arena).Build(out map); terrain = new Terrain(); snaps.Clear(); history.Clear(); fx.Clear(); haveMine = terrainReady = false; lastTick = 0; seq = 0; clock = double.NaN; phase = Phase.HeroSelect; timer = Tune.HeroSelectTime; winner = -1; score[0] = score[1] = 0; Array.Clear(players, 0, players.Length); real = players; inMatch = justStarted = true; break;
+                    Arenas.Get(arena).Build(out map); terrain = new Terrain(); snaps.Clear(); history.Clear(); fx.Clear(); haveMine = terrainReady = false; unsent.Clear(); lastTick = 0; seq = 0; clock = double.NaN; phase = Phase.HeroSelect; timer = Tune.HeroSelectTime; winner = -1; score[0] = score[1] = 0; Array.Clear(players, 0, players.Length); real = players; inMatch = justStarted = true; break;
                 case Msg.TerrainFull: if (terrain != null) { Wire.ReadTerrain(r, terrain); terrainReady = true; } break;
                 case Msg.Events:
                     { int c = r.ReadUInt16(); for (int i = 0; i < c; i++) { var e = Wire.ReadEvent(r); if (e.type == Ev.TerrainOp && terrainReady) terrain.Apply(e.op); fx.Add(e); } if (r.ReadBoolean() && terrainReady && r.ReadUInt32() != terrain.Hash()) { resyncs++; pipe.Send(Msg.NeedTerrain); } break; }
                 case Msg.BackToLobby: inMatch = false; backToLobby = true; break;
+                case Msg.Snapshot: if (inMatch) OnSnapshot(Snapshot.Read(r)); break;
             }
         }
 
         public override void Update(double time, float dt, PlayerInput input)
         {
-            now = time; pipe.Poll(On); if (pipe.Dead && error == null) error = "Połączenie z gospodarzem zostało przerwane."; if (pipe.Dead) return;
-            for (int k = 0; k < 200 && udp.Available > 0; k++)
+            now = time; room?.Update(now); pipe.Poll(On); if (pipe.Dead && error == null) error = room?.error ?? "Połączenie z gospodarzem zostało przerwane."; if (pipe.Dead) return;
+            for (int k = 0; udp != null && k < 200 && udp.Available > 0; k++)
             {
                 IPEndPoint from = null; byte[] d; try { d = udp.Receive(ref from); } catch (SocketException) { continue; }
                 if (!from.Address.Equals(host.Address) || !inMatch) continue;
@@ -319,17 +342,25 @@ namespace Wyrwa
                 acc -= Tune.Dt; input.seq = ++seq; input.buttons = latch; input.aim = Wire.RoundAim(input.aim); latch = held; stepped = true; history.Add(input); if (history.Count > 120) history.RemoveAt(0);
                 if (haveMine && mine.alive && phase == Phase.Playing) Movement.Step(terrain, map, ref mine, input, Tune.Dt);
                 if (DropEvery > 0 && seq % DropEvery == 0) continue;
+                if (room != null) { unsent.Add(input); continue; }
                 using var ms = new MemoryStream(); using var w = new BinaryWriter(ms); int n = Math.Min(5, history.Count); w.Write(token); w.Write((byte)n); for (int i = history.Count - n; i < history.Count; i++) Wire.Write(w, history[i]); w.Flush();
                 try { udp.Send(ms.GetBuffer(), (int)ms.Length, host); } catch (SocketException) { }
             }
+            if (unsent.Count > 1) { if (unsent.Count > 32) unsent.RemoveRange(0, unsent.Count - 32); pipe.Send(Msg.Inputs, w => { w.Write((byte)unsent.Count); foreach (var i in unsent) Wire.Write(w, i); }); unsent.Clear(); }
             if (stepped) latch = 0; Publish(dt);
+        }
+        /// <summary>Over the internet nothing is lost, but states come late and in clumps. The clock follows the quickest of them, and everybody else is shown as far behind as the slowest of the last seconds needed.</summary>
+        void Follow(double offset)
+        {
+            if (double.IsNaN(clock) || Math.Abs(offset - clock) > 1.5) { clock = offset; late = 0; return; }
+            clock += (offset - clock) * (offset > clock ? 0.3 : 0.004); late = Math.Max(late * 0.992, clock - offset);
         }
 
         void OnSnapshot(Snapshot s)
         {
             if (s.tick <= lastTick) return; lastTick = s.tick; s.at = s.tick * (double)Tune.Dt;
             // Host clock estimate: jump on the first packet, then drift gently
-            double offset = s.at - now; if (double.IsNaN(clock) || Math.Abs(offset - clock) > 0.25) clock = offset; else clock += (offset - clock) * 0.05;
+            double offset = s.at - now; if (room != null) Follow(offset); else if (double.IsNaN(clock) || Math.Abs(offset - clock) > 0.25) clock = offset; else clock += (offset - clock) * 0.05;
             snaps.Add(s); if (snaps.Count > 30) snaps.RemoveAt(0);
             phase = s.phase; timer = s.timer; score[0] = s.s0; score[1] = s.s1; winner = s.winner;
             var p = s.players[me]; var before = mine; bool had = haveMine && before.alive && p.alive; mine = p; haveMine = p.used;
@@ -341,7 +372,8 @@ namespace Wyrwa
         void Publish(float dt)
         {
             smooth = smooth * (float)Math.Exp(-dt * 18); if (snaps.Count == 0) return;
-            double t = now + clock - Delay; int b = snaps.Count - 1; while (b > 0 && snaps[b - 1].at > t) b--;
+            if (room != null) { double want = Math.Min(0.05 + late, 0.25); behind += Math.Max(-dt * 0.05, Math.Min(dt * 0.25, want - behind)); }      // changes slowly, so that nobody seems to jump
+            double t = now + clock - behind; int b = snaps.Count - 1; while (b > 0 && snaps[b - 1].at > t) b--;
             var s1 = snaps[b]; var s0 = snaps[Math.Max(0, b - 1)]; float a = s1.at > s0.at ? M.Clamp((float)((t - s0.at) / (s1.at - s0.at)), 0, 1.5f) : 1;
             for (int i = 0; i < players.Length; i++)
             {
@@ -356,6 +388,6 @@ namespace Wyrwa
             crates.Clear(); foreach (var c in s1.crates) { var q = c; foreach (var o in s0.crates) if (o.id == c.id) { q.pos = V2.Lerp(o.pos, c.pos, Math.Min(a, 1)); break; } crates.Add(q); }
             foreach (var h in HeroThings.All) h.Show(s0, s1, a, lead, this);
         }
-        public override void Dispose() { pipe.Close(); udp.Dispose(); }
+        public override void Dispose() { pipe.Close(); udp?.Dispose(); room?.Dispose(); }
     }
 }

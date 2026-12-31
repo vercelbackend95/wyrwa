@@ -292,7 +292,7 @@ namespace Wyrwa
                     if (sky && t.mat[i] == (byte)Mat.Dirt && t.dens[i + NX] < 128) for (int k = -2; k <= 1; k++) map.moss[i + k * NX] = 1;
                 }
             }
-            t.MarkAllDirty();
+            HoardRoom(p, map); t.MarkAllDirty();
             return t;
         }
     }

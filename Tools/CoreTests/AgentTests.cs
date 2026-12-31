@@ -15,7 +15,7 @@ static partial class Program
             for (int i = 0; i < l.Count; i++) { var s = l[i]; s.hero = i == 0 ? his : (byte)0; l[i] = s; }
             var w = new World(l, 5); for (int i = 0; i < 10; i++) w.ReplaceIdle(i); w.timer = 0.01f; w.Step(); w.timer = 0.01f; w.Step(); w.crates.Clear();
             for (int k = 0; k < w.terrain.dens.Length; k++) { w.terrain.dens[k] = (byte)(k / Terrain.NX < 80 ? 255 : 0); w.terrain.mat[k] = (byte)Mat.Dirt; }
-            for (int i = 0; i < 10; i++) { w.players[i].shield = 0; w.players[i].pos = new V2(100 + i * .1f, 20.2f); } w.players[0].pos = a; for (int i = 0; i < foes.Length; i++) w.players[1 + 2 * i].pos = foes[i];
+            for (int i = 0; i < 10; i++) { w.players[i].shield = 0; w.players[i].vel = default; w.players[i].pos = new V2(100 + i * .1f, 20.2f); } w.players[0].pos = a; for (int i = 0; i < foes.Length; i++) w.players[1 + 2 * i].pos = foes[i];
             for (int i = 0; i < 30; i++) w.Step(); return w;
         }
         int Do(World w, Btn b, float aim, int ticks, Ev count, int who = 0, sbyte move = 0) { int n = 0; for (int i = 0; i < ticks; i++) { w.inputs[who] = new PlayerInput { buttons = b, aim = aim, move = move }; w.Step(); foreach (var e in w.events) if (e.type == count) n++; } w.inputs[who] = default; return n; }
@@ -71,7 +71,7 @@ static partial class Program
         for (int foe = 0; foe < Heroes.All.Length; foe++)
         {
             if (foe == his) continue; int k0 = 0, k1 = 0;
-            for (uint seed = 1; seed <= 6; seed++)
+            for (uint seed = 1; seed <= 12; seed++)      // six gave 1.27 to 1.45 for the same hero, by luck
             {
                 int side = (int)(seed % 2); var l = Four(); for (int i = 0; i < 4; i++) { var s = l[i]; s.hero = i % 2 == side ? his : (byte)foe; l[i] = s; } var w = new World(l, seed, new TeamDeathmatch { target = 999 }); w.timer = .01f;
                 for (int i = 0; i < 60 * 150; i++) { w.Step(); foreach (var e in w.events) { used[(int)e.type]++; if (e.type == Ev.Kill && e.a >= 0 && w.players[e.a].hero == his) by[e.kind]++; } if (w.phase == Phase.Ended) break; foreach (var p in w.players) if (p.used && p.alive && ++ticks > 0 && Movement.Overlaps(w.terrain, p.pos.x, p.pos.y)) bad++; }

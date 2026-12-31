@@ -26,7 +26,7 @@ namespace Wyrwa
             map.keep = new byte[NX * NY];
             for (int y = 0; y < NY; y++) for (int x = 0; x <= NX / 2; x++) { float ax = x * C, ay = y * C, top = ax > 47.4f ? 14 : Ceil(ax) + 1.8f, d = Math.Max(Math.Max(ay - top, 2 - ay), 41.4f - ax); map.keep[Terrain.Idx(x, y)] = (byte)M.Clamp(128 - d * 508, 0, 255); }
             map.lamps.RemoveAll(l => l.x > 41 && l.y < 14); map.crystals.RemoveAll(l => l.x > 41 && l.y < 14);
-            map.lamps.Add(new V2(48.9f, 6.9f));
+            map.lamps.Add(new V2(45.7f, 6.9f));      // clear of the door when it has rolled aside
         }
     }
 }

@@ -106,7 +106,7 @@ static partial class Program
             w.timer = 0.01f; w.Step(); w.timer = 0.01f; w.Step(); w.crates.Clear();
             for (int k = 0; k < w.terrain.dens.Length; k++) { bool floor = k / Terrain.NX < 20 * 4; w.terrain.dens[k] = (byte)(floor ? 255 : 0); w.terrain.mat[k] = (byte)Mat.Dirt; }
             int foe = w.players[1].team != w.players[0].team ? 1 : 2;
-            for (int i = 0; i < 4; i++) { w.players[i].shield = 0; w.players[i].pos = new V2(100, 21); }
+            for (int i = 0; i < 4; i++) { w.players[i].shield = 0; w.players[i].vel = default; w.players[i].pos = new V2(100, 21); }
             w.players[0].pos = a; w.players[foe].pos = b; for (int i = 0; i < 30; i++) w.Step(); return w;
         }
         int Foe(World w) => w.players[1].team != w.players[0].team ? 1 : 2;

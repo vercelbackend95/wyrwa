@@ -38,11 +38,11 @@ Shader "Wyrwa/Terrain"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-            static const float2 GRID = float2(449, 257);
+            static const float2 GRID = float2(449, 353);
             #define LUM half3(.30, .55, .15)
 
             #define ICE 7                       // tile 6 is moss, so ice, which has no tile, moves up by one
-            int Node(int2 p) { int m = (int)(LOAD_TEXTURE2D(_Grid, clamp(p, int2(0, 0), int2(448, 256))).g * 255 + .5); return m == 6 ? ICE : m; }
+            int Node(int2 p) { int m = (int)(LOAD_TEXTURE2D(_Grid, clamp(p, int2(0, 0), int2(448, 352))).g * 255 + .5); return m == 6 ? ICE : m; }
             bool Built(int m) { return m >= 2 && m <= 4; }
             half4 Relief(int m, float2 uv, float2 dx, float2 dy) { return SAMPLE_TEXTURE2D_ARRAY_GRAD(_TilesN, sampler_TilesN, uv, m, dx, dy); }
             float4 _IceEnd[4];                  // walls about to break: middle, reach, how far cracked (FrostStage)
@@ -80,7 +80,7 @@ Shader "Wyrwa/Terrain"
                     cb = lerp(dot(cb, LUM) * half3(.90, .99, 1.12), cb, .45); half wash = smoothstep(.50, .62, Noise2(ws.xy * .31 + 21) * .7 + Noise2(ws.xy * 1.7 + 4) * .3 - rb.b * .10); cb = lerp(cb * lerp(.62, 1.14, rb.b), dot(cb, LUM) * half3(.98, 1.0, 1.02) * 1.10, wash * .55);      // old plaster still sticks to it here and there
                     half2 tb = (rb.rg * 2 - 1) * lerp(.9, .25, wash); cb *= .40 * lerp(.70, 1.16, big); half run = smoothstep(.55, .85, Noise2(float2(ws.x * 2.7, ws.y * .22)) * .75 + Noise2(ws.xy * 1.1) * .25); cb *= 1 - .38 * run;      // rain has run down it
                     float away = max(0, .5 - SAMPLE_TEXTURE2D(_Grid, sampler_Grid, ((ws.xy + float2(-.30, .60)) * 4 + .5) / GRID).r) * 255 / 36, near = max(0, .5 - SAMPLE_TEXTURE2D(_Grid, sampler_Grid, (ws.xy * 4 + .5) / GRID).r) * 255 / 36;
-                    cb *= lerp(.30, 1, smoothstep(0, 1.7, away)) * lerp(.45, 1, smoothstep(0, .7, near)); half3 nb = normalize(n + au * tb.x + av * tb.y); cb = Stain(cb, ws, nb); return half4(Lit(cb, nb, ws, 1.25) + stainGlow, 1);
+                    cb *= lerp(.30, 1, smoothstep(0, 1.7, away)) * lerp(.45, 1, smoothstep(0, .7, near)); half3 nb = normalize(n + au * tb.x + av * tb.y); if (ws.y > 72) cb = dot(cb, LUM) * half3(2.9, 1.85, .95); cb = Stain(cb, ws, nb); return half4(Lit(cb, nb, ws, 1.25) + stainGlow, 1);
                 }
                 if (_Back > .5)
                 {   // Back wall: another plane, never to be mistaken for ground. Big soft shapes, dark, cool, almost without contrast
@@ -128,7 +128,7 @@ Shader "Wyrwa/Terrain"
                 {   // stones and blocks throw small shadows on what lies lower, away from the light at the upper left
                     static const float D[4] = { .035, .08, .15, .25 }; float2 to = float2(-.56, .83) * .125; half up = 0; [unroll] for (int k = 0; k < 4; k++) up = max(up, Relief(ma, uv + to * D[k], dx, dy).b - r.b - D[k] * 1.1); c *= 1 - .38 * smoothstep(.02, .30, up);
                 }
-                c *= seam * lerp(.86, 1.10, r.b);
+                c *= seam * lerp(.86, 1.10, r.b); if (ws.y > 72 && ma == 4) c = lerp(c, dot(c, LUM) * half3(2.35, 1.42, .46), smoothstep(1.10, 1.02, inside));      // the vault: iron, plated with gold where one can touch it
 
                 bool isFront = n.z < -.5; half onTop = smoothstep(.35, .7, n.y); half2 tn = (r.rg * 2 - 1) * (1.15 + fresh) * (ma == 0 ? 1 - .35 * far : 1); half under = smoothstep(34, 26, ws.y);
                 // Moss: a thick skin on the old surface that hangs over the edge in uneven tongues

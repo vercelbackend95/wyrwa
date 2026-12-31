@@ -13,7 +13,7 @@ static partial class Program
             var l = Four(); for (int i = 0; i < 6; i++) l.Add(new PlayerSetup { bot = true, team = (byte)(i % 2), name = "C" + i }); for (int i = 0; i < l.Count; i++) { var s = l[i]; s.hero = 0; l[i] = s; }
             var w = new World(l, 5); for (int i = 0; i < 10; i++) w.ReplaceIdle(i); w.timer = 0.01f; w.Step(); w.timer = 0.01f; w.Step(); w.crates.Clear();
             for (int k = 0; k < w.terrain.dens.Length; k++) { w.terrain.dens[k] = (byte)(k / Terrain.NX < 80 ? 255 : 0); w.terrain.mat[k] = (byte)Mat.Dirt; }
-            for (int i = 0; i < 10; i++) { w.players[i].shield = 0; w.players[i].pos = new V2(100 + i * .1f, 20.2f); } w.players[0].pos = a; for (int i = 0; i < foes.Length; i++) w.players[1 + 2 * i].pos = foes[i];
+            for (int i = 0; i < 10; i++) { w.players[i].shield = 0; w.players[i].vel = default; w.players[i].pos = new V2(100 + i * .1f, 20.2f); } w.players[0].pos = a; for (int i = 0; i < foes.Length; i++) w.players[1 + 2 * i].pos = foes[i];
             for (int i = 0; i < 30; i++) w.Step(); return w;
         }
         int Do(World w, Btn b, float aim, int ticks, Ev count, int who = 0) { int n = 0; for (int i = 0; i < ticks; i++) { w.inputs[who] = new PlayerInput { buttons = b, aim = aim }; w.Step(); foreach (var e in w.events) if (e.type == count) n++; } w.inputs[who] = default; return n; }

@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Wyrwa
 {
     public enum Phase : byte { HeroSelect, DropIn, Playing, Ended }
-    public enum CrateContent : byte { Weapon, Medkit, Bomb }
+    /// <summary>What a crate holds. World.Drop says which of them lie in the ground: weapons and bombs do not any more, but still work when something puts them into the world.</summary>
+    public enum CrateContent : byte { Weapon, Medkit, Bomb, Armor, Frenzy }
     public enum Ev : byte
     {
         TerrainOp, Boom, Shot, Kill, Pickup, IslandFall, Reveal, Spawn, Hurt, Drill, Foam, PhaseChange, Pad, Fire, Doom, Doomed, DoomEnd, SlamUp, Slam,
@@ -18,6 +19,8 @@ namespace Wyrwa
         TridentThrow = 90, TridentHit = 91, TridentLand = 92, TridentBlast = 93, TridentEnd = 94,
         Bullet = 110, BulletHit = 111, Launch = 112, Knife = 113, KnifeHit = 114, Needle = 115,
         SmithIn = 120, SmithDown = 121, SmithRaise = 122, SmithBlow = 123, SmithReach = 124, SmithThrow = 125, SmithBurst = 126,      // SmithDown: a who, b his team
+        HoardOpen = 130, HoardShut = 131, HoardIn = 132, HoardOut = 133, HoardLoot = 134, HoardLooted = 135,      // HoardLoot: team b begins. HoardLooted: a who has the golden weapon, b his team. HoardShut: kind 1 looted, 0 too late
+        ArmorBreak = 140,      // a: whose armour took the hit, b: who hit him, value: how much it would have hurt
         // heroes: events
         FlagTaken = 100, FlagDropped = 101, FlagHome = 102, FlagScored = 103, Overtime = 104,      // a: who, b: whose flag (FlagScored: which team)
     }
@@ -174,7 +177,7 @@ namespace Wyrwa
         void StepPlayer(int i, PlayerInput inp, float dt, bool live)
         {
             ref var p = ref players[i];
-            p.shield = Math.Max(0, p.shield - dt); p.fireCd = Math.Max(0, p.fireCd - dt); p.fire = Math.Max(0, p.fire - dt);
+            p.shield = Math.Max(0, p.shield - dt); p.fireCd = Math.Max(0, p.fireCd - dt * p.Haste); p.fire = Math.Max(0, p.fire - dt);
             if (!p.alive)
             {
                 p.lastSeq = inp.seq; p.prev = inp.buttons;
@@ -225,7 +228,7 @@ namespace Wyrwa
             ref var p = ref players[i]; var w = Weapons.Of(p);
             var dir = V2.FromAngle(p.aim); var from = p.Center + new V2(0, 0.1f);
             p.fireCd = w.cooldown; p.shield = 0; Heroes.Rules(p.hero)?.Shoot(this, i, w, from, dir);
-            if (w.shots > 0 && --p.shots == 0) p.weapon = 0;
+            if (w.shots > 0 && !p.Golden && --p.shots == 0) p.weapon = 0;
         }
 
         void Spawn(int i)
@@ -244,7 +247,7 @@ namespace Wyrwa
                 }
             }
             p.alive = true; p.pos = best; p.vel = default; p.hp = Tune.MaxHp; p.shield = phase == Phase.Playing ? Tune.SpawnShield : Tune.DropInTime + Tune.SpawnShield;
-            p.weapon = 0; p.shots = 0; p.cd1 = p.cd2 = p.cd3 = p.fire = p.silence = p.fireCd = p.stun = 0; p.slam = 0; p.airJumps = Tune.AirJumps; p.lastHitBy = -1; p.grounded = false; Loose(ref p);
+            p.weapon = 0; p.shots = 0; p.cd1 = p.cd2 = p.cd3 = p.fire = p.silence = p.fireCd = p.stun = 0; p.slam = 0; p.airJumps = Tune.AirJumps; p.lastHitBy = -1; p.grounded = false; p.armor = false; p.frenzy = 0; Loose(ref p);
             events.Add(new GameEvent { type = Ev.Spawn, a = (sbyte)i, pos = best });
         }
 
@@ -319,10 +322,11 @@ namespace Wyrwa
             else if (by >= 0) { if (players[by].team == p.team) amount = 0; else { p.lastHitBy = by; p.lastHitTime = time; } }
             if (push && p.slam == 0 && !p.Held && !(rules?.Firm(p) ?? false)) { p.vel = p.vel * 0.35f + knock; p.grounded = false; p.coyote = 0; p.stun = Math.Max(p.stun, by == victim ? 0.05f : 0.16f); }
             if (amount <= 0 || phase != Phase.Playing) return;
+            if (p.armor && amount >= Tune.ArmorFrom) { p.armor = false; events.Add(new GameEvent { type = Ev.ArmorBreak, a = (sbyte)victim, b = (sbyte)by, value = amount, pos = p.Center }); return; }
             p.hp -= amount; events.Add(new GameEvent { type = Ev.Hurt, a = (sbyte)victim, b = (sbyte)by, value = amount, pos = p.Center });
             if (p.hp > 0) return;
             if (IsBoss(victim)) { p.hp = 0; p.alive = false; p.slow = p.silence = 0; p.deaths++; SmithFalls(by, cause); return; }
-            p.hp = 0; p.alive = false; p.fire = p.silence = 0; p.slam = 0; Loose(ref p); p.respawn = mode.Respawn; p.deaths++;
+            p.hp = 0; p.alive = false; p.fire = p.silence = p.frenzy = 0; p.armor = false; p.slam = 0; Loose(ref p); p.respawn = mode.Respawn; p.deaths++;
             int killer = by >= 0 && by != victim ? by : (p.lastHitBy >= 0 && time - p.lastHitTime < Tune.CreditTime ? p.lastHitBy : -1);
             if (killer >= 0) players[killer].kills++;
             events.Add(new GameEvent { type = Ev.Kill, a = (sbyte)killer, b = (sbyte)victim, kind = (byte)cause, pos = p.Center });
@@ -418,18 +422,11 @@ namespace Wyrwa
 
         // ---------- crates ----------
 
-        /// <summary>Three rarities drop: common, rare, legendary. About 46, 45 and 9 of 100 buried crates; hidden rooms are kinder. Epic stays in the lists but is never rolled.</summary>
-        Rarity RollRarity(CrateContent c, bool vault)
-        {
-            float v = rng.Value, best, good;
-            if (c == CrateContent.Weapon) { best = vault ? .38f : .15f; good = 1; }        // never common: that one everybody has already
-            else { best = vault ? .20f : .02f; good = vault ? .55f : .05f; }
-            return v < best ? Rarity.Legendary : v < good ? Rarity.Rare : Rarity.Common;
-        }
+        /// <summary>What lies in a new crate. v: random, 0 to 1. Of 100 buried crates 40 hold a medkit, 35 armour and 25 frenzy; hidden rooms never hold a mere medkit.</summary>
+        public static CrateContent Drop(float v, bool vault) => vault ? (v < 0.5f ? CrateContent.Armor : CrateContent.Frenzy) : v < 0.40f ? CrateContent.Medkit : v < 0.75f ? CrateContent.Armor : CrateContent.Frenzy;
         void AddCrate(V2 at, bool vault)
         {
-            float v = rng.Value; var c = v < 0.5f ? CrateContent.Weapon : v < 0.78f ? CrateContent.Medkit : CrateContent.Bomb;
-            crates.Add(new Crate { id = nextId++, pos = at, content = c, rarity = RollRarity(c, vault) });
+            crates.Add(new Crate { id = nextId++, pos = at, content = Drop(rng.Value, vault) });
         }
         void BuryCrate()
         {
@@ -455,7 +452,7 @@ namespace Wyrwa
                     if (open < 3) continue;
                     // A crate in a sealed vault stays hidden until the room is opened
                     if (VaultSealed(terrain, map, c.pos)) continue;
-                    c.revealed = true; crates[i] = c; events.Add(new GameEvent { type = Ev.Reveal, pos = c.pos, kind = (byte)c.rarity }); continue;
+                    c.revealed = true; crates[i] = c; events.Add(new GameEvent { type = Ev.Reveal, pos = c.pos, b = (sbyte)c.content, kind = (byte)c.rarity }); continue;
                 }
                 c.age += dt; c.vel.y = Math.Max(c.vel.y - 38 * dt, -20); c.vel.x = M.Approach(c.vel.x, 0, (c.grounded ? 30 : 4) * dt); c.grounded = false;
                 float nx = c.pos.x + c.vel.x * dt; if (!terrain.Solid(nx + Math.Sign(c.vel.x) * 0.45f, c.pos.y)) c.pos.x = M.Clamp(nx, 1.5f, Terrain.Width - 1.5f); else c.vel.x *= -0.4f;
@@ -496,7 +493,9 @@ namespace Wyrwa
             switch (c.content)
             {
                 case CrateContent.Weapon: p.weapon = (byte)c.rarity; p.shots = (byte)Weapons.Of(p).shots; p.fireCd = 0; break;
-                case CrateContent.Medkit: p.hp = Math.Min(Tune.MaxHp, p.hp + Tune.MedkitHeal + 15 * (int)c.rarity); break;
+                case CrateContent.Medkit: p.hp = Math.Min(Tune.MaxHp, p.hp + Tune.MedkitHeal); break;
+                case CrateContent.Armor: p.armor = true; break;
+                case CrateContent.Frenzy: p.frenzy = Tune.FrenzyTime; p.fireCd = 0; break;
                 case CrateContent.Bomb: Explode(c.pos, 2.8f, 38, 20, -1, Cause.Bomb); break;
             }
         }

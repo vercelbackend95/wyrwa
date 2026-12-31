@@ -56,7 +56,7 @@ namespace Wyrwa
         public static void Mode(bool together) { if (Together == together) return; Together = together; ready[0] = ready[1] = false; Sfx.I.Play("click", .5f); }
 
         // ---------- in the match ----------
-        public static void Start(HostSession h) { match = h; told = -1; aim[0] = 0; aim[1] = Mathf.PI; }
+        public static void Start(HostSession h) { match = h; foreach (var q in stages) q.Know(h); told = -1; aim[0] = 0; aim[1] = Mathf.PI; }
         public static void Stop() { match = null; Quiet(); }
         public static PlayerInput Read(int i) => Controls.ReadPad(pads[i], ref aim[i], match != null && Controls.Steered(match.players[i == 0 ? match.me : match.second]));
         /// <summary>Which hero each of them plays. The last choice is remembered.</summary>

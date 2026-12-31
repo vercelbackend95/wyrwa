@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odsłuch dźwięków Wyrwy</title>
+<meta name="claude:search" content="Private listening page for a game's sound effects, in Polish. Sounds are grouped by hero and event; each has a play button, several takes and an optional cave echo. The listener can mark sounds that need changing and copy the list.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--soot:#15130f;--slab:#211e19;--line:#3b362d;--bone:#eadfc8;--dust:#b9ae98;--brass:#c79a4b;--blood:#9e2b21;--ember:#ff8a4d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scrollbar-color:var(--line) var(--soot)}
+body{margin:0;background:var(--soot);color:var(--bone);font:16px/1.5 Inter,system-ui,sans-serif;padding-bottom:104px;overflow-x:clip}
+::selection{background:var(--blood);color:var(--bone)}
+button{font:600 15px/1.2 Inter,system-ui,sans-serif;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.w{max-width:1160px;margin:0 auto;padding:0 20px}
+header{padding:32px 0 20px}
+h1,h2{font-family:"Grenze Gotisch",serif;font-weight:700;margin:0;line-height:1.05;text-wrap:balance}
+h1{font-size:44px}h2{font-size:32px}
+header p{max-width:62ch;margin:10px 0 0;color:var(--dust)}
+nav{position:sticky;top:0;z-index:2;background:var(--soot);border-bottom:1px solid var(--line)}
+nav div{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;color:var(--dust);text-decoration:none;font-weight:600;font-size:15px;padding:14px 8px}nav a:first-child{padding-left:0}
+nav a:hover{color:var(--bone)}nav a.on{color:var(--bone);box-shadow:inset 0 -3px var(--brass)}
+section{padding:44px 0 0}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.top img{width:60px;height:60px;object-fit:contain}
+.top h2{flex:1}
+.all{min-height:44px;padding:0 16px;border:1px solid var(--brass);color:var(--brass)}
+.all:hover{background:var(--brass);color:var(--soot)}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 28px}
+li{display:flex;align-items:center;border-top:1px solid var(--line)}
+.p{flex:1;display:flex;align-items:center;gap:14px;text-align:left;padding:10px 0;min-height:64px}
+.p svg{flex:none;width:36px;height:36px;padding:9px;background:var(--slab);fill:var(--bone);transition:background .15s}
+.p:hover svg{background:var(--line)}
+.p b{display:block;font-size:16px;font-weight:600}.p span span{display:block;font-weight:400;font-size:14px;color:var(--dust);line-height:1.35}
+.p i{font-style:normal;font-weight:400;font-size:13px;color:var(--dust);margin-left:6px;font-variant-numeric:tabular-nums}
+li.on .p svg{background:var(--brass);fill:var(--soot)}li.on b{color:#f3cf91}
+.f{flex:none;width:44px;height:44px;display:grid;place-items:center;color:#8d8370}
+.f svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.f:hover{color:var(--bone)}.f[aria-pressed=true]{color:var(--ember)}.f[aria-pressed=true] svg{fill:var(--ember)}
+footer{position:fixed;inset:auto 0 0;background:var(--slab);border-top:1px solid var(--line)}
+footer .w{display:flex;align-items:center;gap:8px 18px;min-height:76px;padding-block:10px}
+#now{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:15px}
+input{accent-color:var(--brass);width:20px;height:20px;margin:0}
+.b{min-height:44px;padding:0 16px;background:var(--line)}.b:hover{background:#4c4639}.b:disabled{color:#8d8370;cursor:default;background:none}
+#copy:not(:disabled){background:var(--brass);color:var(--soot)}
+#out{width:100%;min-height:120px;margin-top:12px;background:var(--slab);color:var(--bone);border:1px solid var(--line);padding:12px;font:16px/1.5 Inter,sans-serif}
+@media(max-width:640px){h1{font-size:36px}.w{padding-inline:16px}body{padding-bottom:150px}footer .w{flex-wrap:wrap}#now{flex-basis:100%}#copy{margin-left:auto}.top{flex-wrap:wrap}.top h2{font-size:28px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="w"><header><h1>Nowe dźwięki Wyrwy</h1>
+<p>Naciśnij nazwę, żeby posłuchać. Dźwięki z liczbą mają kilka nagrań i każde naciśnięcie gra następne, tak jak w grze. Jeśli coś brzmi źle, zaznacz flagę obok, a na końcu skopiuj listę i wklej ją w rozmowie. Najlepiej słuchać w słuchawkach, a na iPhonie z wyłączonym trybem cichym.</p></header></div>
+<nav aria-label="Grupy dźwięków"><div class="w" id="nav"></div></nav>
+<main class="w" id="main"></main>
+<div class="w"><textarea id="out" hidden readonly aria-label="Lista dźwięków do poprawy"></textarea></div>
+<footer><div class="w"><span id="now" role="status">Nic nie gra</span>
+<label><input type="checkbox" id="cave">Echo jaskini</label>
+<button class="b" id="stop" disabled>Zatrzymaj</button>
+<button class="b" id="copy" disabled>Kopiuj listę</button></div></footer>
+<script>
+{
+const groups = /*GROUPS*/[];
+const sounds = /*SOUNDS*/{};
+const $ = i => document.getElementById(i), play = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2l12 7-12 7z"/></svg>', flag = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h13l-3 4.5L18 13H5"/></svg>';
+const all = {}, last = {}, ready = {}; let ctx, live = [], turn = 0, bad = new Set();
+try { bad = new Set(JSON.parse(localStorage.getItem('wyrwa-flags') || '[]')); } catch {}
+$('nav').innerHTML = groups.map(g => `<a href="#${g.id}">${g.t}</a>`).join('');
+$('main').innerHTML = groups.map(g => `<section id="${g.id}"><div class="top">${g.i ? `<img src="${g.i}" alt="">` : ''}<h2>${g.t}</h2><button class="all" data-g="${g.id}">Odtwórz wszystkie</button></div><ul>${g.r.map(r => { all[r[0]] = r; return `<li id="s-${r[0]}"><button class="p" data-s="${r[0]}">${play}<span><b>${r[1]}${r[3].length > 1 ? `<i>${r[3].length} nagrania</i>`.replace('5 nagrania', '5 nagrań') : ''}</b><span>${r[2]}</span></span></button><button class="f" data-f="${r[0]}" aria-pressed="${bad.has(r[0])}" aria-label="Do poprawy: ${r[1]}" title="Do poprawy">${flag}</button></li>`; }).join('')}</ul></section>`).join('');
+const start = () => { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); };
+const load = async n => ready[n] ||= await new Promise((ok, no) => { const s = atob(sounds[n]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); ctx.decodeAudioData(a.buffer, ok, no); });
+const quiet = () => { for (const s of live) try { s.stop(); } catch {} live = []; document.querySelectorAll('li.on').forEach(e => e.classList.remove('on')); $('now').textContent = 'Nic nie gra'; $('stop').disabled = true; };
+const voice = (b, at, from, to, vol) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g).connect(ctx.destination); g.gain.setValueAtTime(from ? 0 : vol, at); if (from) g.gain.linearRampToValueAtTime(vol, at + from); if (to) { g.gain.setValueAtTime(vol, at + b.duration - to); g.gain.linearRampToValueAtTime(0, at + b.duration); } s.start(at); live.push(s); };
+// plays one sound and tells how long it lasts
+async function one(n, id) {
+  const r = all[n], k = last[n] = ((last[n] ?? -1) + 1) % r[3].length, b = await load(r[3][k]), c = $('cave').checked && r[4] ? await load(r[4]) : null; if (id !== turn) return 0; quiet();
+  const t = ctx.currentTime + .03; let len = b.duration;
+  if (n.startsWith('loop_')) { const x = .45, times = Math.max(1, Math.ceil(6 / (b.duration - x))); for (let i = 0; i < times; i++) voice(b, t + i * (b.duration - x), x, x, .8); len = times * (b.duration - x) + x; }
+  else { voice(b, t, 0, 0, .9); if (c) { voice(c, t, 0, 0, .75); len = Math.max(len, c.duration); } }
+  $('s-' + n).classList.add('on'); $('now').textContent = r[1] + (r[3].length > 1 ? `, nagranie ${k + 1} z ${r[3].length}` : ''); $('stop').disabled = false; return len;
+}
+const wait = s => new Promise(r => setTimeout(r, s * 1000)), fail = () => { $('now').textContent = 'Ta przeglądarka nie odtworzyła dźwięku. Otwórz stronę w Chrome albo Safari.'; };
+async function run(list) { const id = ++turn; start(); try { for (const n of list) { const len = await one(n, id); if (id !== turn) return; if (list.length > 1) $('s-' + n).scrollIntoView({ block: 'nearest' }); await wait(len + .35); if (id !== turn) return; } quiet(); } catch (e) { console.error(e); fail(); } }
+const mark = () => { $('copy').disabled = !bad.size; $('copy').textContent = bad.size ? `Kopiuj listę (${bad.size})` : 'Kopiuj listę'; try { localStorage.setItem('wyrwa-flags', JSON.stringify([...bad])); } catch {} };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.s) run([b.dataset.s]); else if (b.dataset.g) run(groups.find(g => g.id === b.dataset.g).r.map(r => r[0]));
+  else if (b.dataset.f) { const n = b.dataset.f; bad.has(n) ? bad.delete(n) : bad.add(n); b.setAttribute('aria-pressed', bad.has(n)); mark(); }
+  else if (b.id === 'stop') { turn++; quiet(); }
+  else if (b.id === 'copy') { const t = 'Dźwięki do poprawy:\n' + groups.flatMap(g => g.r.filter(r => bad.has(r[0])).map(r => `${g.t}: ${r[1]} (${r[0]})`)).join('\n'); try { await navigator.clipboard.writeText(t); b.textContent = 'Skopiowano'; setTimeout(mark, 1600); } catch { $('out').hidden = false; $('out').value = t; $('out').focus(); $('out').select(); } }
+});
+const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) document.querySelectorAll('nav a').forEach(a => { const on = a.hash === '#' + e.target.id; a.classList.toggle('on', on); if (on) $('nav').scrollTo({ left: a.offsetLeft - 40 }); }); }), { rootMargin: '-80px 0px -75% 0px' });
+document.querySelectorAll('section').forEach(s => seen.observe(s)); mark();
+}
+</script></body></html>

@@ -7,7 +7,7 @@ using Wyrwa;
 
 static partial class Program
 {
-    static partial void Extra(string what, string[] a) { if (what == "all" || what == "sight") SightTests(); if (what == "all" || what == "net") NetTests(); if (what == "all" || what == "join") { int n = a.Length > 1 ? int.Parse(a[1]) : 12; JoinTests(n); JoinTests(n, true); } if (what == "stats") SightStats(a.Length > 1 ? int.Parse(a[1]) : 12, a.Length > 2 ? int.Parse(a[2]) : 0); }
+    static partial void Extra(string what, string[] a) { if (what == "all" || what == "sight") SightTests(); if (what == "all" || what == "net") NetTests(); if (what == "all" || what == "join") { int n = a.Length > 1 ? int.Parse(a[1]) : 12; JoinTests(n); JoinTests(n, true); } if (what == "all" || what == "online") OnlineTests(a.Length > 1 ? a[1] : null); if (what == "stats") SightStats(a.Length > 1 ? int.Parse(a[1]) : 12, a.Length > 2 ? int.Parse(a[2]) : 0); }
 
     /// <summary>A real host and three real clients over sockets on this computer, in real time.</summary>
     static void NetTests()
@@ -47,7 +47,7 @@ static partial class Program
             }
             worst = Math.Max(worst, T() - t);
             if (!leaver && t > end - 4 && t < longest && (marks <= 50 || h.world.score[0] + h.world.score[1] == 0)) end = t + 4;      // the bots have to find each other first
-            if (!leaver && t > end - 4) { leaver = true; int s = cl[2].me; cl[2].Dispose(); cl.RemoveAt(2); Check(Until(() => h.world.players[s].bot), "a guest who drops out is replaced by a bot"); prev = T(); }
+            else if (!leaver && t > end - 4) { leaver = true; int s = cl[2].me; cl[2].Dispose(); cl.RemoveAt(2); Check(Until(() => h.world.players[s].bot), "a guest who drops out is replaced by a bot"); prev = T(); }
             Thread.Sleep(3);
         }
         for (int i = 0; i < 40; i++) { srv.Update(T()); foreach (var c in cl) c.Update(T(), 0, default); Thread.Sleep(5); }

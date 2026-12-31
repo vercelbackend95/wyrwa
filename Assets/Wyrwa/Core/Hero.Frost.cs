@@ -162,7 +162,7 @@ namespace Wyrwa
         /// <summary>Icicles come from high up, through thin floors. Under thick ground they break out of the ceiling.</summary>
         float RainTop(float x, float ground)
         {
-            float solid = 0, y = ground + 0.6f, end = Math.Min(ground + FrostTune.RainHeight, Terrain.HeightU - 1); bool started = !terrain.Solid(x, y);
+            float solid = 0, y = ground + 0.6f, end = Math.Min(ground + FrostTune.RainHeight, (ground > Terrain.Loft ? Terrain.Top : Terrain.HeightU) - 1); bool started = !terrain.Solid(x, y);
             for (; y < end; y += 0.2f) { if (!terrain.Solid(x, y)) { solid = 0; started = true; continue; } if (!started) continue; solid += 0.2f; if (solid > FrostTune.IcicleThrough) return y - solid; }
             return end - solid;
         }
@@ -256,7 +256,7 @@ namespace Wyrwa
         /// <summary>Only ice is in the way here.</summary>
         static bool Icy(Terrain t, V2 p)
         {
-            if (p.x < 1 || p.x > Terrain.Width - 1 || p.y < 0.5f || p.y > Terrain.HeightU) return false; bool ice = false;
+            if (p.x < 1 || p.x > Terrain.Width - 1 || p.y < 0.5f || p.y > Terrain.Top) return false; bool ice = false;
             for (int k = 0; k < 24; k++) { float x = p.x + (k % 3 - 1) * Tune.HalfW * (k < 3 || k > 20 ? 0.6f : 1), y = p.y + 0.04f + k / 3 * 0.235f;
                 if (!t.Solid(x, y)) continue; int node = Terrain.Idx((int)(x / Terrain.Cell + 0.5f), (int)(y / Terrain.Cell + 0.5f)); if (t.mat[node] == (byte)Mat.Ice) ice = true; else if (k > 2 && t.dens[node] >= 128) return false; }      // the feet may touch the ground the ice stands on
             return ice;

@@ -179,23 +179,5 @@ namespace Wyrwa
                 case Ev.IcicleHit: if (e.a >= 0) shake(e.a, .55f, .45f, .18f); break;
             }
         }
-
-        // ---------- sounds: glass, not iron ----------
-
-        static void Glass(Synth g, float at, int count, float len, float amp, float lo, float hi) { for (int i = 0; i < count; i++) { float u = g.Rnd(0, 1); u *= u; float f = lo * Mathf.Pow(hi / lo, g.Rnd(0, 1)); g.Ring(at + u * len, amp * g.Rnd(.25f, 1) * (1 - u * .6f), g.Rnd(.018f, .075f), f, 1, f * g.Rnd(1.45f, 1.62f), .55f, f * g.Rnd(2.3f, 2.8f), .3f); } }
-        static void Crack(Synth g, float at, float amp) { g.Noise(at, .03f, amp, .005f, 7000, 3500, .5f, 1); g.Noise(at, .12f, amp * .8f, .022f, 2600, 700, .4f, 2); g.Tone(at, .1f, amp * .5f, .022f, 230, 90); }
-        public override void Sounds(Sfx sfx)
-        {
-            sfx.Add("spear", .55f, .75f, true, 2, (g, v) => { g.Noise(0, .4f, 1.3f, .07f, 900 + v * 150, 4200, .28f, 2, .012f); Crack(g, 0, .45f); Glass(g, .01f, 7, .25f, .16f, 2100, 5200); g.Tone(0, .16f, .6f, .04f, 150, 60); });
-            sfx.Add("icehit", .5f, .85f, true, 2, (g, v) => { Crack(g, 0, 1.1f); g.Tone(0, .2f, 1.1f, .05f, 140, 50); Glass(g, .015f, 12, .28f, .24f, 1500, 4600); });
-            sfx.Add("icebreak", .8f, .80f, true, 3, (g, v) => { Crack(g, 0, 1); Crack(g, .035f + v * .01f, .5f); Glass(g, .01f, 22, .55f, .26f, 1300 - v * 100, 5200); });
-            sfx.Add("icecrack", .35f, .55f, false, 3, (g, v) => { Crack(g, 0, .8f); Glass(g, .01f, 5, .2f, .16f, 900, 2600); });
-            sfx.Add("icewall", 1.3f, .95f, true, 1, (g, v) => { g.Tone(0, .9f, 1.5f, .22f, 62, 38); g.Noise(0, .8f, 1.3f, .22f, 420, 90, .7f, 0, .01f); for (int i = 0; i < 9; i++) Crack(g, i * .032f + g.Rnd(0, .012f), .75f - i * .04f); Glass(g, .05f, 26, .8f, .17f, 700, 3400); g.Drive(1.4f); });
-            sfx.Add("shatter", 1.4f, .90f, true, 2, (g, v) => { Crack(g, 0, 1.2f); Crack(g, .05f, .8f); g.Tone(0, .3f, .9f, .07f, 110, 45); Glass(g, 0, 60, 1.0f, .24f, 1200, 6000); g.Noise(0, .6f, .35f, .16f, 6500, 3000, .7f, 1); });
-            sfx.Add("freeze", .8f, .85f, true, 1, (g, v) => { for (int i = 0; i < 6; i++) Crack(g, i * i * .006f, .9f - i * .1f); g.Noise(0, .6f, .8f, .13f, 5200, 1100, .35f, 2); g.Ring(.06f, .35f, .20f, 830, 1, 1307, .7f, 2090, .5f); g.Tone(.02f, .3f, .9f, .08f, 95, 50); });
-            sfx.Add("froststep", 1.0f, .85f, true, 1, (g, v) => { g.Noise(0, .9f, 1.1f, .20f, 4800, 600, .25f, 2, .02f); Glass(g, 0, 26, .7f, .14f, 1900, 6200); g.Ring(.02f, .25f, .24f, 622, 1, 933, .8f, 1397, .6f); g.Tone(0, .3f, .8f, .08f, 190, 60); });
-            sfx.Add("icemark", 1.5f, .80f, true, 1, (g, v) => { g.Bell(0, .45f, 207.7f, .55f); g.Bell(.10f, .35f, 311.1f, .5f); g.Bell(.20f, .30f, 466.2f, .45f); g.Noise(0, 1.3f, .55f, .5f, 700, 3200, .3f, 2, .35f); Glass(g, .2f, 18, 1.0f, .08f, 2400, 6000); });
-            sfx.Add("icicle", .6f, .80f, true, 3, (g, v) => { g.Tone(0, .25f, 1.2f, .055f, 120 + v * 10, 45); Crack(g, 0, .9f); Glass(g, .01f, 14, .35f, .20f, 1100 + v * 150, 4400); g.Stones(.03f, .3f, 6, .16f, 400, 1600); });
-        }
     }
 }

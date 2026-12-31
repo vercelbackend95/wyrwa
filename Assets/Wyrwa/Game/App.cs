@@ -10,16 +10,24 @@ namespace Wyrwa
     /// <summary>Starts everything and moves between menu, lobby and match.</summary>
     public sealed class App : MonoBehaviour
     {
-        enum At { Menu, Join, HostLobby, GuestLobby, Duo, Match }
+        enum At { Menu, Join, JoinCode, Opening, HostLobby, GuestLobby, Duo, Match }
         At at; Camera cam; Ui ui; MatchView view; Session session; HostServer server; ClientSession client; Lan.Finder finder; bool skipped; string playerName;
         public int Humans => server?.Humans ?? 1; public bool Offline => server == null && client == null; double Now => Time.realtimeSinceStartupAsDouble;
         public string PlayerName { get => playerName; set { playerName = string.IsNullOrWhiteSpace(value) ? "Gracz" : value.Trim(); PlayerPrefs.SetString("name", playerName); } }
 
+        /// <summary>On a computer the game always opens on the whole screen, whatever was remembered from the last time. Alt+Enter gives a window until it is closed.
+        /// "-screen-fullscreen 0" on the command line starts it in a window, for instance to run it twice side by side.</summary>
+        static void WholeScreen()
+        {
+            if (Application.isEditor || Application.isBatchMode || Application.isMobilePlatform || Application.platform == RuntimePlatform.WebGLPlayer || Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith("-screen-"))) return;
+            var d = Display.main; UnityEngine.Screen.SetResolution(d.systemWidth, d.systemHeight, FullScreenMode.FullScreenWindow);
+        }
         void Awake()
         {
+            WholeScreen(); Online.Address = Relay();
             Application.targetFrameRate = Application.isMobilePlatform ? 60 : 144; Application.runInBackground = true; UnityEngine.Screen.sleepTimeout = SleepTimeout.NeverSleep; Controls.Touch = Application.isMobilePlatform;
             playerName = PlayerPrefs.GetString("name", "Gracz"); AudioListener.volume = PlayerPrefs.GetFloat("volume", .7f); RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            new GameObject("Sound").AddComponent<Sfx>(); cam = MatchView.MakeCamera(); ui = new GameObject("Interface").AddComponent<Ui>(); ui.Init(this, cam); ToMenu(); gameObject.AddComponent<Sharpness>(); gameObject.AddComponent<SelfTest>().Begin(this, cam, ui);
+            new GameObject("Sound").AddComponent<Sfx>(); cam = MatchView.MakeCamera(); ui = new GameObject("Interface").AddComponent<Ui>(); ui.Init(this, cam); string invited = Invited(); if (invited != "") JoinCode(invited); else ToMenu(); gameObject.AddComponent<Sharpness>(); gameObject.AddComponent<SelfTest>().Begin(this, cam, ui);
         }
         public void CycleVolume() { float v = AudioListener.volume; v = v > .85f ? 0 : v > .55f ? 1 : v > .2f ? .7f : .35f; AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); }
 
@@ -65,6 +73,28 @@ namespace Wyrwa
         {
             try { Drop(true); server = new HostServer(playerName, Teams.Size); server.slots[0].hero = Hero; Backdrop(); at = At.HostLobby; ui.Lobby(); } catch (System.Net.Sockets.SocketException e) { ToMenu("Nie udało się otworzyć pokoju: " + e.Message); }
         }
+        // ---------- over the internet ----------
+        /// <summary>Address of the server that joins players: Resources/online.txt, or "-relay" on the command line for tests. It is no secret. Empty turns playing over the internet off.</summary>
+        static string Relay() { var v = Environment.GetCommandLineArgs(); int i = Array.IndexOf(v, "-relay"); if (i >= 0 && i + 1 < v.Length) return v[i + 1]; var t = Resources.Load<TextAsset>("online"); return t ? t.text.Trim() : ""; }
+        /// <summary>In a browser the page can be opened with a code: ...?pokoj=ABCDE goes straight to that room.</summary>
+        static string Invited() { if (Online.Address == "" || Application.platform != RuntimePlatform.WebGLPlayer) return ""; string u = Application.absoluteURL; int i = u.IndexOf("pokoj=", StringComparison.Ordinal); if (i < 0) return ""; u = u.Substring(i + 6); i = u.IndexOfAny(new[] { '&', '#' }); u = Online.Clean(i >= 0 ? u.Substring(0, i) : u); return u.Length == Online.CodeLength ? u : ""; }
+        /// <summary>The code of the room on the internet, "" on the wifi and alone.</summary>
+        public string RoomCode => server?.room?.code ?? client?.Room?.code ?? "";
+        public void HostOnline() { Drop(true); server = new HostServer(playerName, Teams.Size, new Online()); server.slots[0].hero = Hero; Backdrop(); at = At.Opening; ui.Waiting("Zakładam pokój"); }
+        public void OpenJoinCode() => OpenJoinCode(null);
+        void OpenJoinCode(string error, string typed = "") { Drop(true); Backdrop(); at = At.JoinCode; ui.JoinCode(error, typed); }
+        public void JoinCode(string text)
+        {
+            string code = Online.Clean(text); if (code.Length != Online.CodeLength) { OpenJoinCode($"Kod ma {Online.CodeLength} znaków.", code); return; }
+            Drop(true); client = new ClientSession(new Online(code), playerName); client.SetHero(Hero); Backdrop(); at = At.Opening; ui.Waiting("Szukam pokoju");
+        }
+        /// <summary>Waits until the room is there. True: something changed.</summary>
+        bool Opened()
+        {
+            if (server != null) { if (server.Error != null) ToMenu(server.Error); else if (RoomCode != "") { at = At.HostLobby; ui.Lobby(); } else return false; return true; }
+            client.Update(Now, 0, default); if (client.error != null) { OpenJoinCode(client.error, client.Room.code); return true; } if (!client.connected || client.lobby.Length == 0) return false; at = At.GuestLobby; ui.Lobby(); return true;
+        }
+
         public void OpenJoin() => OpenJoin(null);
         void OpenJoin(string error) { Drop(true); Backdrop(); at = At.Join; try { finder = new Lan.Finder(); } catch (System.Net.Sockets.SocketException) { error = "Nie można szukać pokoi w tej sieci. Wpisz adres ręcznie."; } ui.Join(error); }
         public void JoinAddress(string text)
@@ -87,8 +117,10 @@ namespace Wyrwa
             if (at == At.Duo) { ui.DuoState(); if (Couch.Pick()) { PlayDuo(); return; } if (Couch.left) { ToMenu(); return; } }
             if (at == At.Match && session != null && session.second >= 0) Couch.Tick(ui); else if (at == At.Match && Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame) ui.TogglePause();
             if (at == At.Join) { finder?.Update(Now); if (finder != null) ui.Games(finder.games); }
-            if (at == At.HostLobby && server != null) { server.BotLevel = Ui.BotLevel; server.Arena = Arena; var ip = Lan.LocalAddresses(); ui.LobbyState(server.slots, 0, true, playerName, (ip.Count > 0 ? ip[0].ToString() : "127.0.0.1") + ":" + server.port); }
-            if (client != null)
+            if (at == At.Opening && Opened()) return;
+            if (at == At.HostLobby && server?.Error != null) { ToMenu(server.Error); return; }
+            if (at == At.HostLobby && server != null) { server.BotLevel = Ui.BotLevel; server.Arena = Arena; var ip = server.room != null ? null : Lan.LocalAddresses(); ui.LobbyState(server.slots, 0, true, playerName, ip == null ? "" : (ip.Count > 0 ? ip[0].ToString() : "127.0.0.1") + ":" + server.port); }
+            if (client != null && at != At.Opening)
             {
                 if (at == At.GuestLobby) { client.Update(Now, 0, default); int you = -1; for (int i = 0; i < client.lobby.Length; i++) if (client.lobby[i].you) you = i; if (client.lobby.Length > 0) ui.LobbyState(client.lobby, you, false, client.hostName, "", client.botLevel, client.arena); if (client.justStarted && client.players.Length > 0) { client.justStarted = false; Drop(false); Enter(client); } }
                 if (client.error != null) { ToMenu(client.error); return; }

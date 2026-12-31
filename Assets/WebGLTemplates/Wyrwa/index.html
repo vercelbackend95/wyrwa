@@ -10,25 +10,39 @@
 html, body { margin: 0; height: 100%; background: #15130F; color: #E9DFC9; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font: 600 18px/1.4 system-ui, sans-serif; }
 #stage { position: fixed; inset: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 canvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
-#load, #turn { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; background: #15130F; }
+#load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; background: #15130F; }
 #bar { width: min(420px, 70vw); height: 10px; background: #2B2620; } #fill { height: 100%; width: 100%; background: #9E2B21; transform: scaleX(0); transform-origin: left; }
-#turn { display: none; z-index: 2; } #msg { max-width: 34em; }
-@media (orientation: portrait) and (max-width: 600px) { #turn { display: flex; } }
+#msg { max-width: 34em; }
+/* A phone whose screen does not turn (locked, or inside an app): the game lies on its side, and one simply holds the phone sideways */
+.side #stage, .side #load { inset: auto; left: 0; top: 0; box-sizing: border-box; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); padding: 0 env(safe-area-inset-bottom) 0 env(safe-area-inset-top); }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
 <div id="load"><div id="msg">Wczytuję grę</div><div id="bar"><div id="fill"></div></div></div>
-<div id="turn">Obróć telefon poziomo</div>
 <script>
 var phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 var msg = document.getElementById("msg"), fill = document.getElementById("fill"), load = document.getElementById("load");
 // Some phones have three pixels per point; two are enough and keep the picture smooth
 var config = { dataUrl: "Build/{{{ DATA_FILENAME }}}", frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}", codeUrl: "Build/{{{ CODE_FILENAME }}}", streamingAssetsUrl: "StreamingAssets", companyName: "{{{ COMPANY_NAME }}}", productName: "{{{ PRODUCT_NAME }}}", productVersion: "{{{ PRODUCT_VERSION }}}", matchWebGLToCanvasSize: true, devicePixelRatio: phone ? Math.min(2, window.devicePixelRatio || 1) : (window.devicePixelRatio || 1),
   showBanner: function (t, type) { if (type === "error") { load.style.display = "flex"; msg.textContent = "Gra się zatrzymała: " + t; } } };
+var canvas = document.getElementById("unity-canvas"), side = false, tall = window.matchMedia("(orientation: portrait)");
+function lie() { side = phone && tall.matches && window.innerWidth < 600; document.documentElement.className = side ? "side" : ""; }
+lie(); tall.addEventListener("change", lie); window.addEventListener("resize", lie);
+// Lying on its side the canvas has other coordinates than the screen: the game gets its touches turned round
+var box = canvas.getBoundingClientRect.bind(canvas);
+canvas.getBoundingClientRect = function () { return side ? new DOMRect(0, 0, canvas.clientWidth, canvas.clientHeight) : box(); };
+["touchstart", "touchmove", "touchend", "touchcancel"].forEach(function (n) {
+  window.addEventListener(n, function (e) {
+    if (!side || !e.isTrusted) return; e.stopImmediatePropagation(); e.preventDefault(); if (e.target !== canvas) return;
+    function turn(list) { return Array.prototype.map.call(list, function (t) { var x = t.clientY - canvas.offsetLeft, y = window.innerWidth - t.clientX - canvas.offsetTop; return { identifier: t.identifier, target: canvas, clientX: x, clientY: y, pageX: x, pageY: y, screenX: x, screenY: y, force: t.force, radiusX: t.radiusX, radiusY: t.radiusY, rotationAngle: 0 }; }); }
+    var f = new Event(n, { bubbles: true, cancelable: true }); f.touches = turn(e.touches); f.targetTouches = turn(e.targetTouches); f.changedTouches = turn(e.changedTouches); f.ctrlKey = f.shiftKey = f.altKey = f.metaKey = false; canvas.dispatchEvent(f);
+  }, { capture: true, passive: false });
+});
 function fail(e) { load.style.display = "flex"; msg.textContent = "Nie udało się uruchomić gry. Odśwież stronę. Szczegóły: " + e; }
 // The first touch tries to pause the game code from inside a touch event, which newer browsers forbid. Unity then uses its older path, the one it has for browsers without this feature.
-try { WebAssembly.promising = undefined; WebAssembly.Suspending = undefined; } catch (e) { }
+// They have to be deleted: Safari does not let anybody overwrite Suspending, and with only one of the two gone the game stops at once.
+try { delete WebAssembly.promising; delete WebAssembly.Suspending; } catch (e) { }
 var s = document.createElement("script"); s.src = "Build/{{{ LOADER_FILENAME }}}"; s.onerror = function () { fail("brak pliku gry"); };
 s.onload = function () { createUnityInstance(document.getElementById("unity-canvas"), config, function (p) { fill.style.transform = "scaleX(" + p + ")"; }).then(function (u) { window.game = u; load.style.display = "none"; }).catch(fail); };
 document.body.appendChild(s);

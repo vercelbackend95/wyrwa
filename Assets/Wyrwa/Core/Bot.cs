@@ -107,7 +107,7 @@ namespace Wyrwa
             inp.aim = aim;
             if (jump && jumpHold < -0.05f) jumpHold = 0.24f;
             if (jumpHold > 0) inp.buttons |= Btn.Jump;
-            inp.move = (sbyte)(M.Clamp(mx, -1, 1) * 100);
+            inp.move = (sbyte)(M.Clamp(mx, -1, 1) * 100); HoardKey(w, p, ref inp);
             return inp;
         }
 
@@ -127,15 +127,15 @@ namespace Wyrwa
             float best = 1e9f; target = -1;
             for (int k = 0; k < w.players.Length; k++)
             {
-                if (w.players[k].team == p.team || !eyes.Knows(k)) continue; var e = eyes.Seen(k);
+                if (w.players[k].team == p.team || !eyes.Knows(k)) continue; var e = eyes.Seen(k); if (e.InHoard != p.InHoard) continue;
                 var d = e.Center - p.Center; float s = d.Len + e.hp * 0.05f; if (w.IsBoss(k)) { if (p.hp < 45 || d.Len > 13) continue; s = d.Len + 12; }      // the smith only when he is near, there is nobody else, and one is well
                 if (!eyes.Sees(k)) s += 10;
                 if (s < best) { best = s; target = k; }
             }
             hasCrate = false; float cb = p.hp < 50 ? 26 : 15;
-            foreach (var c in w.crates) if (c.revealed) { float d = (c.pos - p.pos).Len; if (d < cb) { cb = d; goal = c.pos; hasCrate = true; } }
+            foreach (var c in w.crates) if (c.revealed && !(c.content == CrateContent.Medkit && p.hp > 85 || c.content == CrateContent.Armor && p.armor)) { float d = (c.pos - p.pos).Len; if (d < cb) { cb = d; goal = c.pos; hasCrate = true; } }
             if (!hasCrate) goal = target >= 0 ? eyes.Seen(target).pos : eyes.Wander(w, p);
-            FlagGoal(w, p);
+            FlagGoal(w, p); HoardGoal(w, p);
         }
 
         static void Scan(World w)
@@ -152,7 +152,7 @@ namespace Wyrwa
 
         void Plan(World w, in PlayerState p, V2 to)
         {
-            Scan(w); path.Clear(); step = 0; bool far = w.mode.Flags; int most = far ? 26000 : 9000; float digUp = far ? 18 : 0, digAny = far ? 6.5f : 4.5f;      // castles have doors and stairs: worth a longer search and a detour
+            if (HoardPath(p, to)) return; Scan(w); path.Clear(); step = 0; bool far = w.mode.Flags; int most = far ? 26000 : 9000; float digUp = far ? 18 : 0, digAny = far ? 6.5f : 4.5f;      // castles have doors and stairs: worth a longer search and a detour
             int sx = M.Clamp((int)p.pos.x, 1, W - 2), sy = M.Clamp((int)(p.pos.y + 0.3f), 1, H - 3), gx = M.Clamp((int)to.x, 1, W - 2), gy = M.Clamp((int)(to.y + 0.3f), 1, H - 3);
             seenId++; heap.Clear(); int start = (sy * W + sx) * Air, end = -1; cost[start] = 0; from[start] = -1; seen[start] = seenId; Push(0, start);
             float bestH = 1e9f; int bestS = start, n = 0;

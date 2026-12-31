@@ -23,7 +23,7 @@ namespace Wyrwa
             foreach (var r in s.rubble) { var t = Get(1 << 17 | r.id, "Chunk", Rock((Mat)r.mat, r.pos.y), r.radius * 2.1f); t.position = new Vector3(r.pos.x, r.pos.y, 0); t.Rotate(50 * dt, 90 * dt, 130 * dt); }
             foreach (var c in s.crates)
             {
-                if (!crates.TryGetValue(c.id, out var q)) { q.view = CrateView.Create(c, live); var (power, range) = CrateView.Lamp(c.rarity); if (power > 0) { q.lamp = Glow(default, Art.Rarity[(int)c.rarity], range, power, .5f); q.lamp.yields = true; } crates[c.id] = q; }
+                if (!crates.TryGetValue(c.id, out var q)) { q.view = CrateView.Create(c, live); var (power, range) = CrateView.Lamp(c.content); if (power > 0) { q.lamp = Glow(default, CrateView.Light(c.content), range, power, .5f); q.lamp.yields = true; } crates[c.id] = q; }
                 q.view.Pose(c.pos, dt); if (q.lamp != null) q.lamp.l.transform.position = new Vector3(c.pos.x, c.pos.y + .25f, -1.1f); open.Add(c.id);
             }
             gone.Clear(); foreach (var k in crates.Keys) if (!open.Contains(k)) gone.Add(k); foreach (var k in gone) { if (crates[k].view) Destroy(crates[k].view.gameObject); if (crates[k].lamp != null) crates[k].lamp.dead = true; crates.Remove(k); } open.Clear();

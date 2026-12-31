@@ -57,17 +57,19 @@ namespace Wyrwa
             new DevilStage(),
             new AgentStage(),
             new SmithStage(),
+            new HoardStage(),
+            new CrateStage(),      // not a hero: what crates give to any of them
             // heroes: stages
         };
         protected MatchView view; protected Session s; protected Effects fx;
         public void Enter(MatchView v, Session session, Effects effects) { view = v; s = session; fx = effects; Begin(); }
+        /// <summary>Only for Rumble: the pads (Couch.cs) have stages of their own, without a picture.</summary>
+        public void Know(Session session) => s = session;
         protected virtual void Begin() { }
         /// <summary>Every frame, after the heroes have been posed.</summary>
         public virtual void Tick(float dt) { }
         /// <summary>Every event of the game, before anybody else sees it. True: it has been dealt with.</summary>
         public virtual bool Event(in GameEvent e, Sfx sfx) => false;
-        /// <summary>Adds his sounds, see Sfx.Make. Called once at the start of the program, before there is any match.</summary>
-        public virtual void Sounds(Sfx sfx) { }
         /// <summary>With two pads: who feels what. shake(player, deep, high, seconds).</summary>
         public virtual void Rumble(in GameEvent e, Action<int, float, float, float> shake) { }
     }

@@ -14,20 +14,14 @@ namespace Wyrwa
         void Choose(bool room)
         {
             void Go() { if (room) app.HostRoom(); else app.PlayBots(); } if (skipLevel) { Go(); return; }
-            var s = Screen("menu-bg"); El(s, "fill shade soft"); var p = In(El(Safe(s), "panel wide"), "from-left", 0); var h = El(p, "row choose-head"); Square(h, "wroc", () => app.ToMenu(), out _); Txt(h, "Wybierz mapę", "h1");
-            var maps = El(p, "row"); var cards = new Button[Arenas.All.Length]; Label goalText = null; var stones = new Button[3];
-            void Mark() { for (int i = 0; i < cards.Length; i++) cards[i].EnableInClassList("on", i == App.Arena); Set(goalText, Arenas.Get(App.Arena).goal + "."); for (int i = 0; i < 3; i++) stones[i].EnableInClassList("on", i == BotLevel); }
-            for (int i = 0; i < cards.Length; i++) { int n = i; var a = Arenas.All[i]; var b = cards[i] = Bare(maps, "", () => { App.Arena = n; Mark(); }, "map" + (i > 0 ? " next" : "")); Pic(b, MapPicture(i), "map-pic"); var t = El(b, "map-name"); Txt(t, a.name, "g"); Txt(t, a.mode, "small"); }
-            goalText = Txt(p, "", "map-goal"); var f = El(p, "row choose-foot"); var lv = El(f, "row"); Txt(lv, "Boty", "g choose-bots");
+            var p = MapScreen(App.Arena); var h = El(p, "room-head"); Square(h, "wroc", () => app.ToMenu(), out _); Txt(h, "Wybierz mapę", "h1 room-title");
+            var maps = El(p, "row maps"); var cards = new Button[Arenas.All.Length]; Label goalText = null; var stones = new Button[3];
+            void Mark() { for (int i = 0; i < cards.Length; i++) cards[i].EnableInClassList("on", i == App.Arena); Set(goalText, Arenas.Get(App.Arena).goal + "."); for (int i = 0; i < 3; i++) stones[i].EnableInClassList("on", i == BotLevel); Behind(App.Arena); }
+            for (int i = 0; i < cards.Length; i++) { int n = i; var a = Arenas.All[i]; var b = cards[i] = Bare(maps, "", () => { App.Arena = n; Mark(); }, "map" + (i > 0 ? " next" : "")); Pic(b, MapPicture(i), "map-pic"); var t = El(b, "map-name"); Txt(t, a.name, "g"); Txt(t, a.mode, "small"); El(b, "rim"); }
+            goalText = Txt(p, "", "map-goal"); var f = El(p, "row room-foot"); var lv = El(f, "row"); Txt(lv, "Boty", "g choose-bots");
             for (int i = 0; i < 3; i++) { int n = i; var b = stones[i] = Bare(lv, "", () => { BotLevel = n; Mark(); }, "level"); Txt(b, LevelName[i]); var k = El(b, "row"); for (int j = 0; j <= i; j++) Sign(k, "czaszka", null, "pic"); }
             Mark(); Focus(Btn(f, room ? "Utwórz pokój" : "Do walki", Go, "main grow"));
         }
-        /// <summary>The chosen map in a room: small picture, name and mode. With an action it is a button that goes on to the next one.</summary>
-        static VisualElement MapCard(VisualElement p, int arena, Action next, string hint)
-        {
-            var a = Arenas.Get(arena); VisualElement b = next != null ? Bare(p, "", next, "map-small") : El(p, "map-small"); Pic(b, MapPicture(arena), "map-pic"); var t = El(b, "map-name"); Txt(t, a.name, "g"); Txt(t, a.mode, "small"); if (hint != "") Txt(b, hint, "map-hint small lamp"); return b;
-        }
-
         // ---------- in the match ----------
 
         sealed class Chip { public VisualElement box, pic; public Label word; public FlagState state; }
@@ -38,8 +32,8 @@ namespace Wyrwa
         void FlagMatch(VisualElement top)
         {
             chips = null; order = null; news = null; newsT = shoutT = 0; wasOvertime = false; if (!Flagged) return; chips = new Chip[2];
-            for (int side = 0; side < 2; side++) { var c = chips[side] = new Chip(); c.box = El(top, "chip " + (side == 0 ? "l blue-b" : "r red-b") + " hit"); c.pic = Sign(c.box, "flaga", Side[side]); c.word = Txt(top, "", "chip-word " + (side == 0 ? "l" : "r")); }
-            order = Txt(under, "", "order strip"); order.style.display = DisplayStyle.None;
+            for (int side = 0; side < 2; side++) { var c = chips[side] = new Chip(); c.box = El(top, "chip " + (side == 0 ? "l" : "r") + " hit"); c.pic = Sign(c.box, "flaga", Side[side]); c.word = Txt(top, "", "chip-word " + (side == 0 ? "l" : "r")); }
+            under.AddToClassList("flags"); order = Txt(under, "", "order strip"); order.style.display = DisplayStyle.None;
         }
         /// <summary>By side, not by team: 0 is the flag of the player at this screen.</summary>
         ref Flag FlagOf(int side) => ref game.flags[side == 0 ? game.Own : 1 - game.Own];

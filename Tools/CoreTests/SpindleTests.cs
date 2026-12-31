@@ -13,7 +13,7 @@ static partial class Program
         {
             var w = new World(new[] { new PlayerSetup { hero = Spindle.Number, name = "S" }, new PlayerSetup { team = 1, name = "a" }, new PlayerSetup { hero = Spindle.Number, name = "m" }, new PlayerSetup { team = 1, name = "b" } }, 5);
             w.timer = 0.01f; w.Step(); w.timer = 0.01f; w.Step(); w.crates.Clear(); for (int k = 0; k < w.terrain.dens.Length; k++) { w.terrain.dens[k] = (byte)(k / Terrain.NX < 80 ? 255 : 0); w.terrain.mat[k] = (byte)floor; }
-            for (int i = 0; i < 4; i++) { w.players[i].shield = 0; w.players[i].pos = new V2(100 + i, Floor); } w.players[0].pos = new V2(40, Floor); w.players[1].pos = new V2(foe, Floor); w.players[3].pos = new V2(5, Floor); Go(w, 30); return w;
+            for (int i = 0; i < 4; i++) { w.players[i].shield = 0; w.players[i].vel = default; w.players[i].pos = new V2(100 + i, Floor); } w.players[0].pos = new V2(40, Floor); w.players[1].pos = new V2(foe, Floor); w.players[3].pos = new V2(5, Floor); Go(w, 30); return w;
         }
         void Go(World w, int ticks, Action each = null) { for (int i = 0; i < ticks; i++) { w.Step(); each?.Invoke(); } }
         void Press(World w, Btn b, float aim = 0) { w.inputs[0] = new PlayerInput { buttons = b, aim = aim }; w.Step(); w.inputs[0].buttons = 0; }

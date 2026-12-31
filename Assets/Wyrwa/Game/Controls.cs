@@ -9,6 +9,10 @@ namespace Wyrwa
         public static bool Touch;                        // show on-screen sticks (always on phones, optional on Windows)
         public static Vector2 stickMove, stickAim; public static bool tJump, tDrill, tFoam, tSkill3;         // tDrill, tFoam: skills 1 and 2
         static float aim; static bool pad; static Vector2 lastMouse;
+        /// <summary>The one player holds a gamepad.</summary>
+        public static bool Padded => pad;
+        /// <summary>He aims with the mouse: no gamepad in use, no sticks on the screen.</summary>
+        public static bool ByMouse => !Touch && !pad && Mouse.current != null;
 
         /// <summary>One gamepad. Without the right stick the hero aims where he runs.</summary>
         static Btn Pad(Gamepad g, ref float mx, ref float aim, bool steer)

@@ -46,11 +46,18 @@ Sky: top 2F5C7E, middle 8FB3B5, horizon F0B77A. Interface: soot 15130F to 1E1B16
 - Ember orange (FF5A16): fire, heat, the torn edge. It never means a team.
 - Bone (EADFC8): main action, own health.
 
-## Crates (Bartko: three rarities, told apart at once)
-- Common: nailed plank box, zinc corners, padlock; bone light EDE0C2, no pillar.
-- Rare: cobalt chest with silver bands and crystals through the lid; azure 29A8FF, short pillar. The one exception to "blue is only our team", so it leans to cyan and never has a blue rim on a hero-like shape.
-- Legendary: horned gold and oxblood chest, skull lock, lid ajar; gold FFB224, tall pillar and turning rays.
-- Shape and size differ first, colour second, so they also read for colour-blind players. What is inside is decided later by Bartko.
+## Interface
+- Backgrounds are pictures of the game world itself (vault, cave, the chosen map out of focus), never painted scenery.
+- Plates are dark slate in riveted iron, quiet enough for text. Brass marks what is chosen and what matters most; the one bone button on a screen starts the match.
+- Heroes are always shown with their own heads, never as a generic person. Enemy heroes stay secret until the match starts, enemy names do not.
+- The score hangs from the upper edge: clock in a keystone, a blue wing on the left, a red one on the right. The groove in a wing fills on the way to victory; heads under it go dark and count down while their heroes are dead.
+
+## Crates (three contents, told apart at once)
+- Medkit: nailed plank box, zinc corners, padlock; a cross, green light 38EB73, low pillar. Green means healing and nothing else.
+- Armour: cobalt chest with silver bands and crystals through the lid; a steel shield, azure 29A8FF, short pillar. The one exception to "blue is only our team", so it leans to cyan and never has a blue rim on a hero-like shape.
+- Frenzy: horned gold and oxblood chest, skull lock, lid ajar; a flame, ember light FF751F, tall pillar and turning rays.
+- Shape, size and the floating sign differ first, colour second, so they also read for colour-blind players.
+- On the hero: three steel shields circle him while he wears armour, their middle in the colour of his side; they burst when they stop a blow. In a frenzy he burns, behind him, so face and hands stay clear.
 
 ## Level of detail (Bartko on the effects proposal: fine, but more detailed, higher quality, "like 4K")
 Finer detail everywhere it is seen: crisp textures at 1440p and on a phone's full resolution, small secondary shapes on models, leaves, cracks, splinters, sparks and thin smoke wisps instead of big smooth blobs, clean anti-aliased edges. Still a clear big shape first, and still smooth: 60 frames on a modern phone.

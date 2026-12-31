@@ -8,7 +8,7 @@ import m_hero as T_
 PAINT.update({'brick': ('4a342b', '120b09', '80665a', .9, 0, .7, .5), 'block': ('45423f', '100f0f', '7d7872', .88, 0, .6, .6), 'oak': ('4b301e', '130a06', '86603d', .72, 0, .6, .7), 'dull': ('6d6a66', '1c1b1c', 'a5a29d', .42, 1, .5, .9)}); T_.PAINT.update(PAINT)
 FWD = (math.pi / 2, 0, 0)                                                        # a disc turned towards the camera (-Y)
 
-def coins(n, where, seed=1, r=.036):
+def coins(n, where, seed=1, r=.036, hook=None):
     """Loose coins as small discs. where(g) gives a place and the way the ground leans there."""
     g = np.random.default_rng(seed); V, N, T = [], [], []; K = 7
     for _ in range(n):
@@ -17,26 +17,26 @@ def coins(n, where, seed=1, r=.036):
             for j in range(K): t = j / K * math.tau; e = a * math.cos(t) + b * math.sin(t); V.append(p + e * q * (.9 if s else 1) + u * z); N.append(unit(u * (1.2 if s else .15) + e * .7))
         V.append(p + u * h); N.append(u)
         for j in range(K): i = (j + 1) % K; T += [(k + j, k + i, k + 2 * K), (k + K + j, k + i, k + j), (k + K + j, k + K + i, k + i)]
-    return add(Piece(np.array(V, F), np.array(T), np.array(N, F), 'gold', None, .3), hook=lambda C, M, P, N: (np.clip(C * A(1.55, 1.5, 1.35), 0, 1), M))
+    return add(Piece(np.array(V, F), np.array(T), np.array(N, F), 'gold', None, .3), hook=hook or (lambda C, M, P, N: (np.clip(C * A(1.55, 1.5, 1.35), 0, 1), M)))
 def bar_(p, yaw=0, m='gold', s=.62, tilt=0):
     f0 = ingot_f(); R = rotm((tilt, 0, yaw)); c = A(*p); f = lambda P: f0(((P - c) @ R) / s) * s; e = .20 * s + .02; return solid(f, m, 60, c - e, c + e, .009, line=.6)
 def bounds(x, y, z0, z1): return (-x, -y, z0), (x, y, z1)
 
-def heap(name, w, h, seed, n, extra=True):
+def heap(name, w, h, seed, n, extra=True, gems=4, bed=.30, back=.35):
     """A heap of gold with cups, bars and stones stuck in it."""
     g = np.random.default_rng(seed); hs = [(0, h, w * .62)] + [(g.uniform(-.55, .55) * w, h * g.uniform(.35, .62), w * g.uniform(.25, .4)) for _ in range(4)]
     H = lambda x, y: np.maximum.reduce([a * np.exp(-(((x - c) / r) ** 2 + (y / (r * .72)) ** 2) * 1.5) for c, a, r in hs]) * ss(1.0, .72, np.abs(x) / w)
     f = lambda P: smax((P[:, 2] - H(P[:, 0], P[:, 1]) - .010 * (vn(P, 42, seed) - .5) * 2) * .62, P[:, 2] * 0 + .012 - H(P[:, 0], P[:, 1]), .004)
-    f0_ = f; f = lambda P: smax(f0_(P), -P[:, 2] - .02, .004); solid(f, 'gold', 620, (-w * 1.05, -w * .62, -.05), (w * 1.05, w * .62, h * 1.15), max(.011, w * .017), line=.5, hook=lambda C, M, P, N: (C * (.30 + .5 * vn(P, 34, 6))[:, None], M))
+    f0_ = f; f = lambda P: smax(f0_(P), -P[:, 2] - .02, .004); solid(f, 'gold', 620, (-w * 1.05, -w * .62, -.05), (w * 1.05, w * .62, h * 1.15), max(.011, w * .017), line=.5, hook=lambda C, M, P, N: (C * (bed + .5 * vn(P, 34, 6))[:, None], M))
     def on_(g):
         while True:
-            x, y = g.uniform(-w, w), g.uniform(-w * .5, w * .35); z = float(H(A(x), A(y))[0])
+            x, y = g.uniform(-w, w), g.uniform(-w * .5, w * back); z = float(H(A(x), A(y))[0])
             if z > .014 or g.random() < .04: break
         e = .02; dx, dy = (float(H(A(x + e), A(y))[0]) - z) / e, (float(H(A(x), A(y + e))[0]) - z) / e; return A(x, y, z - .002), (-dx, -dy, 1)
     coins(n, on_, seed + 9)
     if extra:
         for i in range(3): p, u = on_(g); bar_(p + A(0, 0, .012), g.uniform(0, 3), 'gold', .60, g.uniform(-.4, .4))
-        for i in range(4):
+        for i in range(gems):
             p, u = on_(g); c = [('ff3a3a', 'b0121c'), ('3ac47a', '0e6a3a'), ('4a8cff', '1a3aa8'), ('c070ff', '5c1c9a')][i]; k = rotm((g.uniform(-.6, .6), g.uniform(-.6, .6), 0)); q = A(*p) + A(0, 0, .016); gem = cy(tuple(q), .034, .022, .001, (g.uniform(-.7, .7), g.uniform(-.7, .7), 0), r2=.018, n=6); solid(gem, 'stone', 40, q - .05, q + .05, .0075, line=.4, hook=lambda C, M, P, N, c=c: (mix(rgb(c[1]), rgb(c[0]), np.clip(N[:, 2] * .5 + .4, 0, 1)[:, None]), M * 0 + A(.08, .35)))
         p, u = on_(g); q = A(p[0], -w * .20, float(H(A(p[0]), A(-w * .20))[0]) + .055); R = (g.uniform(-.5, .5), g.uniform(-.7, .7), 0)
         pr = np.array([(-.115, .058), (-.100, .055), (-.085, .020), (-.04, .014), (-.01, .022), (.02, .058), (.07, .070), (.115, .074)]); cup = lambda P: Cut(lambda P: smax(np.hypot(P[:, 0], P[:, 1]) - np.interp(P[:, 2], pr[:, 0], pr[:, 1]), np.abs(P[:, 2]) - .115, .004) * .8, ell((0, 0, .125), (.060, .060, .095)), k=.004)(P); solid(At(cup, tuple(q), R, .8), 'gold', 220, q - .13, q + .13, .008, line=.6)

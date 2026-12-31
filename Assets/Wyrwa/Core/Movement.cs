@@ -14,7 +14,7 @@ namespace Wyrwa
         public static bool Overlaps(Terrain t, float x, float y)
         {
             const float w = Tune.HalfW, h = Tune.Height;
-            if (x < w + 0.3f || x > Terrain.Width - w - 0.3f || y < 0.2f || y > Terrain.HeightU + 5f) return true;
+            if (x < w + 0.3f || x > Terrain.Width - w - 0.3f || y < 0.2f || y > Terrain.HeightU + 5f && y < Terrain.Loft) return true;
             // Rounded corners at the feet and head keep movement smooth over rubble.
             if (Block(t, x, y + 0.02f) || Block(t, x - w * 0.6f, y + 0.05f) || Block(t, x + w * 0.6f, y + 0.05f)) return true;
             for (float yy = 0.25f; yy < h - 0.2f; yy += 0.24f)
@@ -31,7 +31,7 @@ namespace Wyrwa
             float ca = (float)Math.Cos(p.aim);
             if (Math.Abs(ca) > 0.08f) p.facing = (sbyte)(ca > 0 ? 1 : -1);
 
-            p.cd1 = Math.Max(0, p.cd1 - dt); p.cd2 = Math.Max(0, p.cd2 - dt); p.cd3 = Math.Max(0, p.cd3 - dt); p.silence = Math.Max(0, p.silence - dt); p.stun = Math.Max(0, p.stun - dt); p.slow = Math.Max(0, p.slow - dt);
+            p.cd1 = Math.Max(0, p.cd1 - dt); p.cd2 = Math.Max(0, p.cd2 - dt); p.cd3 = Math.Max(0, p.cd3 - dt); p.silence = Math.Max(0, p.silence - dt); p.stun = Math.Max(0, p.stun - dt); p.slow = Math.Max(0, p.slow - dt); p.frenzy = Math.Max(0, p.frenzy - dt);
             var rules = Heroes.Rules(p.hero); if (p.Held) { Haul(t, ref p, dt); p.prev = inp.buttons; p.lastSeq = inp.seq; return; }
             p.jumpBuffer = jumpHit ? Tune.JumpBuffer : Math.Max(0, p.jumpBuffer - dt);
             p.coyote = p.grounded ? Tune.Coyote : Math.Max(0, p.coyote - dt);
@@ -52,7 +52,7 @@ namespace Wyrwa
             else
             {
                 Unstick(t, ref p);
-                float target = mx * Tune.Run * (rules?.Run(p) ?? 1) * (p.slow > 0 ? p.slowTo : 1) * (p.flag ? Tune.FlagRun : 1);
+                float target = mx * Tune.Run * (rules?.Run(p) ?? 1) * (p.slow > 0 ? p.slowTo : 1) * (p.frenzy > 0 ? Tune.FrenzyRun : 1) * (p.flag ? Tune.FlagRun : 1);
                 if (p.stun <= 0)
                 {
                     if (p.grounded)

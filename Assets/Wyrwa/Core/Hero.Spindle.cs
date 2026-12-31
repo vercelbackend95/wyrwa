@@ -66,7 +66,7 @@ namespace Wyrwa
         /// <summary>Metal and the edges of the map are all that stops the drill. It must not ask for other ground: on a guest the tunnel appears a moment later than on the host.</summary>
         static bool Stops(Terrain t, V2 c)
         {
-            const float r = 0.62f; if (c.x < 1 || c.x > Terrain.Width - 1 || c.y < 1.1f || c.y > Terrain.HeightU + 4) return true;
+            const float r = 0.62f; if (c.x < 1 || c.x > Terrain.Width - 1 || c.y < 1.1f || c.y > Terrain.HeightU + 4 && c.y < Terrain.Loft) return true;
             foreach (var d in around) if (t.SolidMetal(c.x + d.x * r, c.y + d.y * r)) return true; return t.SolidMetal(c.x, c.y);
         }
         /// <summary>True when there is ground close enough for the drill to pull itself along: also the walls of the tunnel it has just made.</summary>
@@ -170,7 +170,7 @@ namespace Wyrwa
         {
             ref var p = ref players[i]; p.tap = Math.Max(0, p.tap - dt); if (p.chain > 0 && (p.chain -= dt) <= 0) { p.chain = 0; p.combo = 0; }
             if (inp.Has(Btn.Fire) && (before.prev & Btn.Fire) == 0 && p.fireCd > 0) p.tap = Spindle.FistTap;
-            if (p.blow > 0) { float was = p.blowT, hit = Spindle.FistHit[p.blow - 1]; p.blowT += dt; if (was < hit && p.blowT >= hit) { int n = p.blow; p.blow = 0; Land(i, n); if (!p.alive) return; } }
+            if (p.blow > 0) { float was = p.blowT, hit = Spindle.FistHit[p.blow - 1]; p.blowT += dt * p.Haste; if (was < hit && p.blowT >= hit) { int n = p.blow; p.blow = 0; Land(i, n); if (!p.alive) return; } }
             if (p.tap > 0 && p.fireCd <= 0 && !inp.Has(Btn.Fire) && !p.Busy) Fire(i);
         }
 
@@ -317,7 +317,7 @@ namespace Wyrwa
 
         // ---------- finding a way through the tunnels, on squares of one unit ----------
 
-        const int WX = 112, WY = 64; static readonly float[] cost = new float[WX * WY]; static readonly int[] from = new int[WX * WY], mark = new int[WX * WY]; static readonly byte[] free = new byte[WX * WY]; static readonly List<(float f, int c)> heap = new List<(float, int)>(); static int markId;
+        const int WX = 112, WY = 88; static readonly float[] cost = new float[WX * WY]; static readonly int[] from = new int[WX * WY], mark = new int[WX * WY]; static readonly byte[] free = new byte[WX * WY]; static readonly List<(float f, int c)> heap = new List<(float, int)>(); static int markId;
         /// <summary>Shortest way to the first place that is a goal. body: for the feet of a hero, who needs room; otherwise for the spider, who likes to stay on walls and ceilings.</summary>
         bool Way(V2 a, bool body, float reach, List<V2> way, Func<V2, bool> goal)
         {

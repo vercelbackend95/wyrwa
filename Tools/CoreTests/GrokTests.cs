@@ -14,7 +14,7 @@ static partial class Program
         {
             var w = new World(Cast(all), 5); for (int i = 0; i < 4; i++) w.ReplaceIdle(i); w.timer = 0.01f; w.Step(); w.timer = 0.01f; w.Step(); w.crates.Clear();
             for (int k = 0; k < w.terrain.dens.Length; k++) { bool floor = k / Terrain.NX < 20 * 4; w.terrain.dens[k] = (byte)(floor ? 255 : 0); w.terrain.mat[k] = (byte)Mat.Dirt; }
-            for (int i = 0; i < 4; i++) { w.players[i].shield = 0; w.players[i].pos = new V2(100, 21); } w.players[0].pos = a; w.players[Foe(w)].pos = b; for (int i = 0; i < 30; i++) w.Step(); return w;
+            for (int i = 0; i < 4; i++) { w.players[i].shield = 0; w.players[i].vel = default; w.players[i].pos = new V2(100, 21); } w.players[0].pos = a; w.players[Foe(w)].pos = b; for (int i = 0; i < 30; i++) w.Step(); return w;
         }
         int Foe(World w) => w.players[1].team != w.players[0].team ? 1 : 2;
         int Do(World w, Btn b, float aim, int ticks, Ev count = Ev.HookThrow, int who = 0, Action each = null) { int n = 0; for (int i = 0; i < ticks; i++) { w.inputs[who] = new PlayerInput { buttons = b, aim = aim }; w.Step(); foreach (var e in w.events) if (e.type == count) n++; each?.Invoke(); } w.inputs[who] = default; return n; }

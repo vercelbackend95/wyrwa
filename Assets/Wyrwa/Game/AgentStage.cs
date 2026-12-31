@@ -85,20 +85,5 @@ namespace Wyrwa
                 case Ev.Needle: shake(e.a, .10f, .35f, .10f); break;
             }
         }
-
-        public override void Sounds(Sfx sfx)
-        {
-            // one round: a hard crack, the thump of the powder, the bolt. Short, because ten of them follow each other in a second
-            sfx.Add("rifle", .34f, .80f, true, 5, (g, v) => { g.Noise(0, .012f, 1.6f, .004f, 6800, 3000, .5f, 1); g.Noise(.001f, .14f, 1.7f, .024f, 2600 - v * 120, 420, .7f, 0); g.Tone(0, .12f, 1.5f, .030f, 210 - v * 9, 58); g.Ring(.030f, .05f, .030f, 1900 + v * 90, 1, 3150, .7f, 4400, .4f); g.Noise(.036f, .03f, .35f, .008f, 3800, 2200, .5f, 1); g.Noise(.02f, .3f, .45f, .07f, 900, 260, .7f, 0); g.Drive(2.0f); });
-            sfx.Add("bulletwall", .30f, .55f, true, 4, (g, v) => { g.Noise(0, .025f, 1.1f, .006f, 4800, 1700, .6f, 1); g.Tone(0, .07f, .7f, .016f, 260, 90); if (v % 2 == 0) g.Tone(.01f, .24f, .22f, .07f, 2900 - v * 300, 1200); g.Stones(.01f, .25f, 9, .22f, 500, 2400); });
-            sfx.Add("bullethit", .20f, .62f, false, 3, (g, v) => { g.Tone(0, .08f, 1.2f, .020f, 230 - v * 18, 80); g.Noise(0, .07f, 1.0f, .016f, 1500, 380, .6f, 0); g.Noise(0, .01f, .6f, .003f, 5200, 3200, .5f, 1); });
-            // a cork out of a deep pipe
-            sfx.Add("launch", .85f, .92f, true, 2, (g, v) => { g.Tone(0, .28f, 2.0f, .070f, 176 - v * 10, 52); g.Noise(0, .05f, 1.3f, .012f, 2100, 700, .7f, 0); g.Noise(.004f, .45f, 1.1f, .10f, 520, 190, .8f, 0); g.Ring(.002f, .16f, .06f, 196, 1, 322, .6f); g.Noise(.05f, .6f, .5f, .18f, 1900, 900, .6f, 2, .03f); g.Drive(1.6f); g.Ring(.46f, .13f, .03f, 1240, 1, 2210, .6f); g.Noise(.46f, .03f, .5f, .008f, 3600, 1600, .5f, 1); });
-            // out of the sheath and through the air
-            sfx.Add("knife", .45f, .72f, true, 2, (g, v) => { g.Ring(0, .10f, .16f, 3150 + v * 160, 1, 4720, .7f, 6300, .5f); g.Noise(0, .10f, .8f, .030f, 5200, 7600, .4f, 2, .01f); g.Noise(.05f, .26f, 1.6f, .055f, 700, 2900, .5f, 2, .03f); });
-            sfx.Add("stab", .70f, .95f, true, 2, (g, v) => { g.Tone(0, .20f, 1.9f, .050f, 165 - v * 12, 44); g.Noise(0, .14f, 1.7f, .035f, 1100, 240, .6f, 0); g.Noise(.01f, .24f, 1.1f, .06f, 2600, 700, .6f, 2, .01f); g.Ring(0, .10f, .07f, 2380, 1, 3640, .6f); g.Noise(.12f, .4f, .9f, .10f, 600, 1700, .5f, 2, .03f); g.Drive(1.7f); });
-            // a click, a hiss, and one warm breath
-            sfx.Add("needle", 1.1f, .66f, false, 1, (g, v) => { g.Ring(.02f, .10f, .020f, 1650, 1, 2900, .6f); g.Noise(.18f, .02f, 1.0f, .005f, 4200, 2000, .5f, 1); g.Ring(.18f, .12f, .024f, 980, 1, 1730, .6f); g.Noise(.20f, .34f, .9f, .10f, 5200, 3400, .5f, 2, .02f); g.Tone(.42f, .6f, .35f, .24f, 330, 440); g.Tone(.50f, .6f, .26f, .24f, 495, 660); });
-        }
     }
 }

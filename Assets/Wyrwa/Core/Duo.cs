@@ -56,6 +56,8 @@ namespace Wyrwa
             // A dead hero stays in the picture where he fell until he is back, unless the other one walks away from there
             if (p.alive) lastA = u; else u = lastA; if (q.alive) lastB = v; else v = lastB;
             if (!p.alive && q.alive) u = v; else if (!q.alive && p.alive) v = u;
+            // In the vault the picture shows all of it and stands still. In and out it jumps with them
+            if (HoardTune.Inside(u) || HoardTune.Inside(v)) { at = HoardTune.Eye; half = HoardTune.Half(aspect); started = false; return; }
             // Whoever ran too far is let out of the picture, the other one never is
             var d = v - u; var h = new V2(M.Clamp(d.x, -Duo.Wide, Duo.Wide), M.Clamp(d.y, -Duo.High, Duo.High)); if (duo.leaver == duo.a) u = v - h; else v = u + h; d = h;
             float want = Need(d, aspect); var mid = (u + v) * 0.5f + new V2(0, 1.2f);

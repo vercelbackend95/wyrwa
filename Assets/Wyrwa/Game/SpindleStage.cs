@@ -156,30 +156,6 @@ namespace Wyrwa
                 case Ev.SpiderGlue: shake(e.a, .7f, .3f, .20f); break;
             }
         }
-
-        // ---------- sounds ----------
-
-        /// <summary>One stroke of a piston: valve, air, and the stop at the end.</summary>
-        static void Piston(Synth g, float at, float amp) { g.Noise(at, .03f, amp, .006f, 5200, 2400, .5f, 1); g.Noise(at, .16f, amp * .9f, .04f, 3400, 900, .4f, 2, .004f); g.Ring(at + .03f, amp * .35f, .016f, 610, 1, 1130, .7f, 2210, .4f); }
-        public override void Sounds(Sfx sfx)
-        {
-            sfx.Add("jab", .34f, .70f, false, 3, (g, v) => { Piston(g, 0, .9f); g.Noise(.01f, .16f, 1.0f, .05f, 420 + v * 60, 1500, .35f, 2, .02f); g.Tone(.02f, .12f, .7f, .035f, 170, 80); });
-            sfx.Add("whirl", .62f, .80f, false, 2, (g, v) => { Piston(g, 0, .6f); g.Noise(0, .46f, 1.5f, .16f, 260 + v * 40, 1300, .30f, 2, .10f); g.Noise(.10f, .3f, .8f, .09f, 1700, 500, .35f, 2, .05f); g.Growl(0, .42f, .35f, 70, 210, 900, 2300); for (int i = 0; i < 8; i++) g.Ring(.03f + i * .034f, .20f, .006f, 1900 + i * 90, 1, 3300, .5f); });
-            sfx.Add("charge", .42f, .80f, false, 2, (g, v) => { g.Growl(0, .17f, .8f, 60, 260 + v * 20, 700, 2100); for (int i = 0; i < 6; i++) g.Ring(i * .024f, .24f, .007f, 1300 + i * 190, 1, 2700 + i * 200, .5f); Piston(g, .155f, 1.4f); g.Tone(.16f, .2f, 1.1f, .05f, 190, 52); });
-            sfx.Add("thud", .40f, .90f, true, 3, (g, v) => { g.Tone(0, .22f, 1.5f, .05f, 150 + v * 14, 48); g.Noise(0, .10f, 1.2f, .016f, 1900, 420, .4f, 2); g.Ring(0, .32f, .035f, 330 + v * 25, 1, 742, .8f, 1390, .5f); g.Noise(0, .012f, .9f, .003f, 6000, 3000, .5f, 1); g.Drive(1.5f); });
-            sfx.Add("clank", .70f, .85f, true, 2, (g, v) => { g.Ring(0, .7f, .11f, 415 + v * 30, 1, 977, .8f, 1721, .6f, 2890, .4f); g.Noise(0, .02f, 1, .004f, 6500, 3500, .5f, 1); g.Tone(0, .14f, .9f, .03f, 170, 70); });
-            sfx.Add("ram", 1.5f, 1.0f, true, 2, (g, v) => { g.Tone(0, .9f, 2.0f, .16f, 105, 32); g.Noise(0, .9f, 1.6f, .13f, 900, 110, .6f, 0); g.Noise(0, .10f, 1.4f, .014f, 4200, 900, .4f, 2); g.Ring(0, .5f, .13f, 210 + v * 12, 1, 463, .9f, 911, .7f, 1630, .4f); g.Stones(.05f, .7f, 16, .24f, 300, 1700); g.Noise(.14f, .6f, .35f, .16f, 5200, 2600, .4f, 2, .05f); g.Drive(1.9f); });
-            sfx.Add("mine", .34f, .45f, false, 2, (g, v) => { g.Ring(0, .5f, .020f, 820 + v * 60, 1, 1490, .7f, 2610, .4f); g.Tone(0, .15f, .7f, .03f, 130, 62); g.Ring(.10f, .6f, .011f, 1650, 1, 2780, .6f); g.Tone(.17f, .05f, .25f, .03f, 1480, 1480); });
-            sfx.Add("armed", .62f, .80f, true, 1, (g, v) => { g.Ring(0, .5f, .03f, 640, 1, 1180, .7f, 2050, .5f); g.Stones(0, .16f, 8, .18f, 500, 2000); for (int i = 0; i < 6; i++) { float t = .04f + .088f * i * (1 - i * .035f); g.Tone(t, .05f, .55f, .022f, 1320 + i * 150, 1300 + i * 150); g.Tone(t, .05f, .22f, .018f, 2640 + i * 300, 2600 + i * 300); } });
-            sfx.Add("morph", .62f, .85f, true, 1, (g, v) => { for (int i = 0; i < 5; i++) g.Ring(i * .035f, .55f - i * .06f, .03f, 420 + i * 130, 1, 910 + i * 210, .7f, 1730, .4f); g.Growl(.04f, .55f, .9f, 40, 118, 600, 1500); g.Noise(.02f, .5f, .7f, .16f, 500, 2400, .5f, 2, .08f); g.Drive(1.5f); });
-            sfx.Add("borer", 1.2f, .75f, false, 1, (g, v) => { g.Growl(0, 2.4f, 1.0f, 92, 92, 760, 1750); g.Noise(0, 1.2f, .55f, 9, 2100, 2000, .45f, 2); g.Noise(0, 1.2f, 1.3f, 9, 240, 230, .5f, 0); g.Stones(0, 1.15f, 55, .30f, 350, 2400); g.Drive(1.7f); });
-            sfx.Add("robot", .72f, .55f, false, 1, (g, v) => { g.Tone(0, .2f, .4f, .09f, 420, 880); g.Tone(.10f, .2f, .35f, .07f, 760, 1180); for (int i = 0; i < 7; i++) g.Ring(.18f + i * .055f, .28f, .008f, g.Rnd(1500, 2300), 1, g.Rnd(2700, 3900), .5f); g.Noise(.02f, .4f, .25f, .10f, 1500, 3000, .4f, 2, .04f); });
-            sfx.Add("skitter", .8f, .5f, false, 1, (g, v) => { for (int i = 0; i < 22; i++) g.Ring(i * .0355f + g.Rnd(0, .012f), g.Rnd(.15f, .5f), .005f, g.Rnd(1700, 3300), 1, g.Rnd(3400, 5200), .5f); g.Noise(0, .8f, .10f, 3, 2600, 2600, .3f, 2); });
-            sfx.Add("web", .85f, .85f, true, 1, (g, v) => { g.Noise(0, .20f, 1.2f, .035f, 900, 5200, .35f, 2, .012f); for (int i = 0; i < 9; i++) g.Noise(.07f + i * .034f, .09f, .8f - i * .05f, .018f, 1300 + i * 210, 2700 + i * 240, .28f, 2, .006f); g.Growl(.05f, .4f, .25f, 210, 340, 900, 2100); g.Tone(.38f, .2f, .9f, .05f, 140, 62); });
-            sfx.Add("glue", .55f, .80f, true, 1, (g, v) => { g.Tone(0, .3f, 1.2f, .06f, 120, 44); g.Noise(0, .2f, .9f, .03f, 1500, 320, .3f, 2); g.Noise(.05f, .4f, .5f, .12f, 480, 1500, .25f, 2, .05f); });
-            sfx.Add("tear", .42f, .55f, false, 2, (g, v) => { for (int i = 0; i < 9; i++) g.Noise(i * .024f + g.Rnd(0, .012f), .05f, 1 - i * .08f, .009f, g.Rnd(2400, 4200), g.Rnd(900, 1500), .4f, 2); });
-            sfx.Add("scrap", .8f, .75f, true, 1, (g, v) => { g.Noise(0, .04f, .8f, .008f, 5200, 2200, .5f, 1); for (int i = 0; i < 9; i++) g.Ring(i * i * .006f, .6f - i * .05f, .025f, g.Rnd(500, 1300), 1, g.Rnd(1500, 2600), .7f, g.Rnd(2800, 4200), .4f); g.Tone(.05f, .5f, .5f, .13f, 900, 160); });
-        }
     }
 
     /// <summary>The robot spider: runs on floors, walls and ceilings on eight legs that keep their place on the ground until it is time for the next step.</summary>

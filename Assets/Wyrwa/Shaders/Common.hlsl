@@ -6,7 +6,8 @@
 // How much light reaches each point of the map (SkyLight.cs, half a unit per texel).
 // r: open sky, g: direct sun, b: inside the original hill, dug out or not, a: ground mist, thick just above floors
 TEXTURE2D(_SkyMap); SAMPLER(sampler_SkyMap);
-half4 SkyMap(float2 p) { return SAMPLE_TEXTURE2D_LOD(_SkyMap, sampler_SkyMap, p / float2(112, 64), 0); }
+half4 SkyMap(float2 p) { if (p.y > 72) return half4(.12, 0, 1, 0); return SAMPLE_TEXTURE2D_LOD(_SkyMap, sampler_SkyMap, p / float2(112, 64), 0); }
+// Above 72 (Terrain.Loft) lies the vault of the smith, a closed room with its own light.
 // 1 = open to the sky, 0 = deep in a closed tunnel
 half SkyVis(float3 ws) { return SkyMap(ws.xy).r; }
 

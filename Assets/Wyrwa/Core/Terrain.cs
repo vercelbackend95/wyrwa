@@ -33,9 +33,11 @@ namespace Wyrwa
     /// <summary>Destructible terrain: a grid of density values. 128 and above is solid.</summary>
     public sealed class Terrain
     {
-        public const int NX = 449, NY = 257;
+        public const int NX = 449, NY = 353;
         public const float Cell = 0.25f;
-        public const float Width = (NX - 1) * Cell, HeightU = (NY - 1) * Cell;   // 112 x 64
+        public const float Width = (NX - 1) * Cell, HeightU = 64;               // 112 x 64: the map
+        /// <summary>Above Loft, far over the sky and out of everybody's sight, lies the vault of the smith (Hoard). Top is the end of the grid.</summary>
+        public const float Loft = 72, Top = (NY - 1) * Cell;
         public const int Chunk = 32, CX = (NX - 1) / Chunk, CY = (NY - 1) / Chunk;
         const int IslandLimit = 900, HoldsItself = 28;      // that many nodes of ice (1.75 square units) hang in the air by magic
 

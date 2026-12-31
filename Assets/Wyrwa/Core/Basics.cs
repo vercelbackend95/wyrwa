@@ -70,7 +70,9 @@ namespace Wyrwa
         // Capture the flag: how far one can reach for it, how fast one runs with it, when a fallen one and a carried one go home by themselves, how long one waits for the next life, extra time
         public const float FlagReachX = 1.0f, FlagReachY = 1.5f, FlagRun = 0.95f, FlagReturn = 15f, FlagHold = 60f, FlagRespawn = 5f, FlagOvertime = 120f;
         public const float SelfDamage = 0.4f, CreditTime = 6f;
-        public const float MedkitHeal = 50f;
+        // What crates hold. Armour takes one hit of at least ArmorFrom completely and is gone; weaker ones (a bullet, a drop of water, a tick of fire) go past it
+        public const float MedkitHeal = 50f, ArmorFrom = 15f;
+        public const float FrenzyTime = 10f, FrenzyRun = 1.35f, FrenzyAttack = 1.5f;      // seconds, how much faster he runs, how much faster his normal attack comes back
     }
 
     public enum Rarity : byte { Common, Rare, Epic, Legendary }
@@ -83,7 +85,7 @@ namespace Wyrwa
         public int pierce;
     }
 
-    /// <summary>Every hero has an attack of his own (HeroDef.weapons) in four versions. Crates hand out the rarer ones with limited shots.</summary>
+    /// <summary>Every hero has an attack of his own (HeroDef.weapons) in four versions. Only the first one is in play now; the rarer ones, with limited shots, wait for something that hands them out.</summary>
     public static class Weapons
     {
         /// <summary>Rocket.weapon of the doom bolt, the only thing that still flies as a Rocket. It is not a weapon: never look it up in a list.</summary>
@@ -181,6 +183,9 @@ namespace Wyrwa
         public V2 dragTo; public sbyte dragBy; public byte grip;      // grip: number of the hero whose skill it is, so that the screen knows what to draw
         public bool Held => bind > 0 || drag > 0;
         public float slow, slowTo;                    // seconds left of running slower, and how fast that is (1 = normal). World.Slow sets these
+        public bool armor; public float frenzy;       // from crates, until the end of this life: takes one strong hit; seconds left of running and attacking faster
+        /// <summary>How fast his normal attack goes, 1 is normal.</summary>
+        public float Haste => frenzy > 0 ? Tune.FrenzyAttack : 1;
         /// <summary>Nothing can hurt, push or silence him now: fresh from the spawn, or possessed on his way up. Host, bots and guests all ask here.</summary>
         public bool Untouchable => shield > 0 || slam != 0 && slam <= Tune.SlamSafe || (Heroes.Rules(hero)?.Safe(this) ?? false);
         /// <summary>In the middle of something that leaves no room for shooting or another skill.</summary>

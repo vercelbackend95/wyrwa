@@ -11,7 +11,7 @@ static partial class Program
     {
         var l = new List<PlayerSetup>(); for (int i = 0; i < each * 2; i++) l.Add(new PlayerSetup { team = (byte)(i % 2), hero = hero, name = "P" + i });
         var w = new World(l, seed); w.timer = 0; while (w.phase != Phase.Playing) { w.Step(); if (w.phase == Phase.DropIn) w.timer = Math.Min(w.timer, 0); }
-        for (int i = 0; i < l.Count; i++) { w.players[i].pos = new V2(4 + i, 55.2f); w.players[i].shield = 0; }
+        for (int i = 0; i < l.Count; i++) { w.players[i].pos = new V2(4 + i, 55.2f); w.players[i].vel = default; w.players[i].shield = 0; }
         if (awake) { w.SmithNow(); for (int n = 0; n < 150; n++) w.Step(); } return w;
     }
     static void SPut(World w, int i, float x, float y = 4) { ref var p = ref w.players[i]; p.alive = true; p.pos = new V2(x, y); p.vel = default; p.shield = 0; p.stun = 0; p.hp = 100; }
@@ -42,7 +42,7 @@ static partial class Program
         // what he does
         {
             var w = Smithy(); for (int n = 0; n < 400; n++) w.Step(); Check(w.players[Smi].does == SmithDoes.Forge && Math.Abs(w.players[Smi].pos.x - map.anvil.x) < .2f, "alone he works at his anvil");
-            SPut(w, 0, 60); float hp = 100; int raise = -1, blow = -1, s0 = w.score[0], s1 = w.score[1], n1 = 0; bool killed = false; for (; n1 < 900 && !killed; n1++) { ref var p = ref w.players[0]; w.Step(); foreach (var e in w.events) { if (e.type == Ev.SmithRaise && raise < 0) raise = n1; if (e.type == Ev.SmithBlow && blow < 0) blow = n1; if (e.type == Ev.Kill && e.b == 0 && e.a == Smi) killed = true; } hp = Math.Min(hp, p.hp); }
+            SPut(w, 0, 60); float hp = 100; int raise = -1, blow = -1, s0 = w.score[0], s1 = w.score[1], n1 = 0; bool killed = false; for (; n1 < 900 && !killed; n1++) { ref var p = ref w.players[0]; p.pos.x = 60; w.Step(); foreach (var e in w.events) { if (e.type == Ev.SmithRaise && raise < 0) raise = n1; if (e.type == Ev.SmithBlow && blow < 0) blow = n1; if (e.type == Ev.Kill && e.b == 0 && e.a == Smi) killed = true; } hp = Math.Min(hp, p.hp); }
             Check(raise >= 0 && blow - raise > 35, $"he raises the hammer {(blow - raise) / 60f:0.00} s before it falls"); Check(killed, $"whoever stands still is dead after {n1 / 60f:0.0} s"); Check(w.score[0] == s0 && w.score[1] == s1, "and that is a point for nobody");
         }
         {

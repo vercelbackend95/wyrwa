@@ -21,7 +21,7 @@ namespace Wyrwa
         void Want(bool ok, string what) { if (!ok) bad++; Debug.Log($"LOBBYTEST {(ok ? "ok" : "FAIL")} {what}"); }
 
         /// <summary>Loudest sound right now, buttons left out.</summary>
-        static float Loud(out string name) { float v = 0; name = ""; foreach (var a in Sfx.I.GetComponents<AudioSource>()) if (a.isPlaying && a.clip && a.clip.name != "click" && a.volume > v) { v = a.volume; name = a.clip.name; } return v; }
+        static float Loud(out string name) { float v = 0; name = ""; foreach (var a in Sfx.I.GetComponents<AudioSource>()) if (a.isPlaying && a.clip && !a.clip.name.StartsWith("click") && a.volume > v) { v = a.volume; name = a.clip.name; } return v; }
 
         /// <summary>Leaves the sounds one second to fade, then watches for three.</summary>
         IEnumerator Still(string where)

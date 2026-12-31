@@ -37,7 +37,7 @@ namespace Wyrwa
                 if (!s.players[i].used) continue; if (heroes[i] && heroes[i].hero != s.players[i].hero) { Destroy(heroes[i].gameObject); heroes[i] = null; } if (!heroes[i]) heroes[i] = HeroBody.Create(s.players[i].hero, s.Side(s.players[i].team), live);
                 heroes[i].Pose(s.players[i], FrostRules.Frozen(s.players[i]) ? 0 : dt, s.phase == Phase.Ended && s.winner == s.players[i].team); if (heroes[i].stepped) { sfx.At("step", P(i), .35f); fx.Dust(P(i), .55f, Pale(P(i)), 1); }
             }
-            foreach (var h in stages) h.Tick(dt); Things(dt); Flags(dt); Cam(dt); LightTick(dt); WorldTick(dt); UnderTick(dt);
+            foreach (var h in stages) h.Tick(dt); Things(dt); Flags(dt); Cam(dt); RingShown(); LightTick(dt); WorldTick(dt); UnderTick(dt);
         }
         // For the stages of the heroes
         /// <summary>Parent for moving things.</summary>
@@ -61,9 +61,11 @@ namespace Wyrwa
             {
                 var p = s.players[s.me]; if (p.alive) { spectate = -1; want = U(p.pos) + new Vector2(Mathf.Cos(p.aim) * 3.4f + p.vel.x * .16f, 1.3f + Mathf.Sin(p.aim) * 2.4f + Mathf.Clamp(p.vel.y * .07f, -1.6f, 1)); }
                 else if (spectate >= 0 && s.players[spectate].alive) { want = P(spectate) + Vector2.up; lag = 3; }
+                if (RingCam()) return; if (ringed) { focus = want; zoom = z; }      // back on the map: at once
             }
-            zoom = Mathf.Lerp(zoom, z, 1 - Mathf.Exp(-dt * 3)); float hh = zoom * Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), hw = hh * cam.aspect;
-            want.x = hw * 2 > Terrain.Width - 2 ? Terrain.Width / 2 : Mathf.Clamp(want.x, hw + .4f, Terrain.Width - hw - .4f); want.y = Mathf.Clamp(want.y, hh + .3f, 68 - hh * .5f); focus = Vector2.Lerp(focus, want, 1 - Mathf.Exp(-dt * lag)); Place();
+            // On a touch screen the picture goes on past the end of the map, or he would stand there under the buttons
+            zoom = Mathf.Lerp(zoom, z, 1 - Mathf.Exp(-dt * 3)); float hh = zoom * Mathf.Tan(Fov * .5f * Mathf.Deg2Rad), hw = hh * cam.aspect, thumbs = Controls.Touch && !demo && s.phase != Phase.HeroSelect ? hw * .5f : 0;
+            want.x = hw * 2 > Terrain.Width - 2 ? Terrain.Width / 2 : Mathf.Clamp(want.x, hw + .4f - thumbs * .3f, Terrain.Width - hw - .4f + thumbs); want.y = Mathf.Clamp(want.y, hh + .3f, 68 - hh * .5f); focus = Vector2.Lerp(focus, want, 1 - Mathf.Exp(-dt * lag)); Place();
         }
         void Place()
         {
