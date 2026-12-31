@@ -1,5 +1,7 @@
 // The browser's WebSocket for the game, used by Net/WebLink.cs. State: 0 opening, 1 open, 2 closed.
 mergeInto(LibraryManager.library, {
+  // Game/Edges.cs: how many pixels of the picture lie under the notch or the home bar. Side: 0 left, 1 top, 2 right, 3 bottom
+  WyrwaEdge: function (side) { var c = Module['canvas']; return window.edges && c && c.clientHeight ? window.edges(side) * c.height / c.clientHeight : 0; },
   $WyrwaWs: { all: {}, last: 0, coder: null },
   WyrwaWsOpen__deps: ['$WyrwaWs'],
   WyrwaWsOpen: function (url) {

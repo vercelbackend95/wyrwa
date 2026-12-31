@@ -5,21 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Wyrwa"><meta name="theme-color" content="#15130F">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <title>Wyrwa</title>
 <style>
 html, body { margin: 0; height: 100%; background: #15130F; color: #E9DFC9; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font: 600 18px/1.4 system-ui, sans-serif; }
-#stage { position: fixed; inset: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+/* The picture goes to the very edges, under the notch too. The game asks edges() how much to keep its buttons away */
+#stage { position: fixed; inset: 0; }
+#edge { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#tip { display: none; max-width: 30em; font-weight: 400; font-size: 15px; color: #B9AD95; }
 canvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
-#load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; background: #15130F; }
+#load { position: fixed; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; background: #15130F; }
 #bar { width: min(420px, 70vw); height: 10px; background: #2B2620; } #fill { height: 100%; width: 100%; background: #9E2B21; transform: scaleX(0); transform-origin: left; }
 #msg { max-width: 34em; }
 /* A phone whose screen does not turn (locked, or inside an app): the game lies on its side, and one simply holds the phone sideways */
-.side #stage, .side #load { inset: auto; left: 0; top: 0; box-sizing: border-box; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); padding: 0 env(safe-area-inset-bottom) 0 env(safe-area-inset-top); }
+.side #stage, .side #load { inset: auto; left: 0; top: 0; box-sizing: border-box; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+/* Opened from the home screen there are no bars. Some versions of iOS then count the page one status bar too short, only 100vh is the whole screen */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } #stage, #load { bottom: auto; height: 100vh; } .side #stage, .side #load { width: 100vh; height: 100vw; } }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
-<div id="load"><div id="msg">Wczytuję grę</div><div id="bar"><div id="fill"></div></div></div>
+<div id="load"><div id="msg">Wczytuję grę</div><div id="bar"><div id="fill"></div></div><div id="tip">Pełny ekran bez pasków Safari: Udostępnij, potem „Do ekranu początkowego”, i otwieraj grę ikoną Wyrwa.</div></div>
+<div id="edge"></div>
 <script>
 var phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 var msg = document.getElementById("msg"), fill = document.getElementById("fill"), load = document.getElementById("load");
@@ -29,6 +36,14 @@ var config = { dataUrl: "Build/{{{ DATA_FILENAME }}}", frameworkUrl: "Build/{{{ 
 var canvas = document.getElementById("unity-canvas"), side = false, tall = window.matchMedia("(orientation: portrait)");
 function lie() { side = phone && tall.matches && window.innerWidth < 600; document.documentElement.className = side ? "side" : ""; }
 lie(); tall.addEventListener("change", lie); window.addEventListener("resize", lie);
+// Only a page opened from the home screen gets rid of the bars on an iPhone: Safari hides them for no page
+var home = navigator.standalone || window.matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+if (/iPhone|iPod/.test(navigator.userAgent) && !home) document.getElementById("tip").style.display = "block";
+// Notch, round corners and home bar, in points, as the game lies: left, top, right, bottom
+var edge = document.getElementById("edge"), kept = [0, 0, 0, 0];
+function measure() { var c = getComputedStyle(edge), t = parseFloat(c.paddingTop) || 0, r = parseFloat(c.paddingRight) || 0, b = parseFloat(c.paddingBottom) || 0, l = parseFloat(c.paddingLeft) || 0; kept = side ? [t, r, b, l] : [l, t, r, b]; }
+measure(); setInterval(measure, 500); window.addEventListener("resize", measure);
+window.edges = function (i) { return kept[i] || 0; };
 // Lying on its side the canvas has other coordinates than the screen: the game gets its touches turned round
 var box = canvas.getBoundingClientRect.bind(canvas);
 canvas.getBoundingClientRect = function () { return side ? new DOMRect(0, 0, canvas.clientWidth, canvas.clientHeight) : box(); };

@@ -6,7 +6,7 @@ namespace Wyrwa
     public sealed partial class Effects
     {
         static readonly Color32 Stench = new Color32(140, 154, 40, 255), Mire = new Color32(92, 104, 36, 255), Bile = new Color32(196, 214, 84, 255);
-#if UNITY_WEBGL
+#if UNITY_WEBGL || UNITY_ANDROID || UNITY_IOS
         const float FumeRate = 26;
 #else
         const float FumeRate = 62;

@@ -9,7 +9,7 @@ namespace Wyrwa
     public sealed partial class MatchView
     {
         // Lights on screen at once. A browser on a phone gets the short list.
-#if UNITY_WEBGL
+#if UNITY_WEBGL || UNITY_ANDROID || UNITY_IOS
         const int MaxLamps = 4, MaxEmbers = 2;
 #else
         const int MaxLamps = 7, MaxEmbers = 4;
@@ -33,13 +33,13 @@ namespace Wyrwa
             var sun = theSun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.transform.rotation = Quaternion.Euler(46, 38, 0); sun.color = Hex(0xFFC98A); sun.intensity = 4.2f; sun.shadows = LightShadows.Soft; sun.shadowStrength = .88f; sun.shadowBias = .6f; sun.shadowNormalBias = .5f;
             var top = Profile("Post surface", 0); Grade(top, .30f, 12, 6, new Color(1, .985f, .96f), .24f, .50f, .95f);
             Split(top, new Vector4(.96f, 1.0f, 1.06f, 0), new Vector4(1.05f, 1.0f, .94f, 0)); top.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;
-            var low = Profile("Post deep", 1); Grade(low, .52f + .6f * (1 - Darkness), 18, -10, new Color(.94f, 1, 1.0f), .40f, .62f, .90f); Split(low, new Vector4(.80f, 1.02f, 1.12f, 0), new Vector4(1.07f, .99f, .90f, 0)); return c;
+            var low = Profile("Post deep", 1); Grade(low, .52f + .6f * (1 - Darkness), 18, -10, new Color(.94f, 1, 1.0f), .40f, .62f, .90f); Split(low, new Vector4(.80f, 1.02f, 1.12f, 0), new Vector4(1.07f, .99f, .90f, 0)); Phone.Lighten(sun); return c;
         }
         static VolumeProfile Profile(string name, int order) { var v = new GameObject(name).AddComponent<Volume>(); v.isGlobal = true; v.priority = order; v.weight = order == 0 ? 1 : 0; var p = ScriptableObject.CreateInstance<VolumeProfile>(); v.profile = p; if (order > 0) deepVolume = v; return p; }
         static void Grade(VolumeProfile p, float exposure, float contrast, float saturation, Color filter, float vignette, float bloom, float threshold)
         {
             var ca = p.Add<ColorAdjustments>(true); ca.postExposure.value = exposure; ca.contrast.value = contrast; ca.saturation.value = saturation; ca.colorFilter.value = filter; ca.hueShift.overrideState = false;
-            var b = p.Add<Bloom>(true); b.threshold.value = threshold; b.intensity.value = bloom; b.scatter.value = .62f; b.tint.value = Color.white; var v = p.Add<Vignette>(true); v.intensity.value = vignette; v.smoothness.value = .55f; v.color.value = Hex(0x04090B);
+            var b = p.Add<Bloom>(true); b.threshold.value = threshold; b.intensity.value = bloom; b.scatter.value = .62f; b.tint.value = Color.white; var v = p.Add<Vignette>(true); v.intensity.value = vignette; v.smoothness.value = .55f; v.color.value = Hex(0x04090B); Phone.Lighten(b);
         }
         static void Split(VolumeProfile p, Vector4 dark, Vector4 bright) { var s = p.Add<ShadowsMidtonesHighlights>(true); s.shadows.value = dark; s.midtones.value = new Vector4(1, 1, 1, 0); s.highlights.value = bright; }
 

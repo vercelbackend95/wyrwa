@@ -54,7 +54,7 @@ namespace Wyrwa
         void Update()
         {
             int sw = Mathf.Max(1, UnityEngine.Screen.width), sh = Mathf.Max(1, UnityEngine.Screen.height), tall = Mathf.Max((int)High, 700 * sh / sw); if (panel.referenceResolution.y != tall) panel.referenceResolution = new Vector2Int(874, tall);     // a tablet is less wide: shrink until 700 fit
-            float k = tall / (float)sh; var r = UnityEngine.Screen.safeArea; var n = Vector4.Max(new Vector4(20, 0, 20, 12), Vector4.Max(fake, new Vector4(r.xMin, UnityEngine.Screen.height - r.yMax, UnityEngine.Screen.width - r.xMax, r.yMin) * k)); if ((n - inset).sqrMagnitude > .1f) { inset = n; foreach (var e in safes) Fit(e); }
+            float k = tall / (float)sh; var r = Edges.Safe; var n = Vector4.Max(new Vector4(20, 0, 20, 12), Vector4.Max(fake, new Vector4(r.xMin, UnityEngine.Screen.height - r.yMax, UnityEngine.Screen.width - r.xMax, r.yMin) * k)); if ((n - inset).sqrMagnitude > .1f) { inset = n; foreach (var e in safes) Fit(e); }
             if (flicker != null) { float f = .90f + .10f * Mathf.PerlinNoise(Time.time * 2.3f, 0) + (Mathf.PerlinNoise(Time.time * .7f, 5) > .72f ? .05f * Mathf.PerlinNoise(Time.time * 11, 9) : 0); f = Mathf.Min(1, f + .06f); flicker.style.unityBackgroundImageTintColor = new Color(f, f * .985f, f * .97f, 1); }
         }
 

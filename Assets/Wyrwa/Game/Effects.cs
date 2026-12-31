@@ -46,8 +46,8 @@ namespace Wyrwa
         struct Tail { public Vector3 p; public float t; }
         [StructLayout(LayoutKind.Sequential)] struct Vert { public Vector3 p; public Color32 c; public Vector4 uv, e; }
 
-#if UNITY_WEBGL
-        const int Max = 620, MaxRocks = 150;
+#if UNITY_WEBGL || UNITY_ANDROID || UNITY_IOS
+        const int Max = 620, MaxRocks = 90;
 #else
         const int Max = 1700, MaxRocks = 320;
 #endif

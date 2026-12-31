@@ -3,7 +3,7 @@ The two big files stay packed and are unpacked in the browser. Their names hold 
 import gzip, hashlib, json, os, re, shutil, sys
 here = os.path.dirname(os.path.abspath(__file__)); src = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, 'page'); PART = 20 << 20
 if os.path.isdir(out):
-    if any(not re.fullmatch(r'index\.html|_headers|g', f) for f in os.listdir(out)): sys.exit(f'{out} holds other files, nothing done')
+    if any(not re.fullmatch(r'index\.html|_headers|g|app\.webmanifest|icon-\d+\.png', f) for f in os.listdir(out)): sys.exit(f'{out} holds other files, nothing done')
     shutil.rmtree(out)
 os.makedirs(os.path.join(out, 'g')); build = os.path.join(src, 'Build'); parts = {}; mark = lambda d: hashlib.sha256(d).hexdigest()[:10]
 def put(name, d): open(os.path.join(out, 'g', name), 'wb').write(d); return 'g/' + name
@@ -34,5 +34,6 @@ window.fetch = function (u, o) {
 var s = document.createElement("script");''' % json.dumps(parts))
 sub(r'function \(p\) \{ fill\.style\.transform = "scaleX\(" \+ p \+ "\)"; \}', 'function () { }')
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8', newline='\n').write(s)
+for f in ('app.webmanifest', 'icon-180.png', 'icon-512.png'): shutil.copy(os.path.join(src, f), os.path.join(out, f))
 open(os.path.join(out, '_headers'), 'w', newline='\n').write('/g/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n')
 print({f: os.path.getsize(os.path.join(out, 'g', f)) for f in sorted(os.listdir(os.path.join(out, 'g')))}, 'download', sum(p[1] for k in parts.values() for p in k['list']) >> 20, 'MB')

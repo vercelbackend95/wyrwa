@@ -108,7 +108,7 @@ namespace Wyrwa
         /// <summary>Finds the safe area and everything in the match display that was added after this element: buttons, sticks, score.</summary>
         void Scan()
         {
-            float w = layout.width, h = layout.height; var q = UnityEngine.Screen.safeArea; float sw = Mathf.Max(1, UnityEngine.Screen.width), sh = Mathf.Max(1, UnityEngine.Screen.height);
+            float w = layout.width, h = layout.height; var q = Edges.Safe; float sw = Mathf.Max(1, UnityEngine.Screen.width), sh = Mathf.Max(1, UnityEngine.Screen.height);
             area = Rect.MinMaxRect(q.xMin / sw * w + Margin, (1 - q.yMax / sh) * h + Margin, q.xMax / sw * w - Margin, (1 - q.yMin / sh) * h - Margin); if (area.width < 200 || area.height < 200) area = new Rect(Margin, Margin, w - 2 * Margin, h - 2 * Margin);
             blocks.Clear(); if (parent != null) for (int i = parent.IndexOf(this) + 1; i < parent.childCount; i++) Block(parent[i], w, h);
         }

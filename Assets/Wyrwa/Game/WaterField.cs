@@ -28,7 +28,7 @@ namespace Wyrwa
 
         public void Init(Terrain terrain)
         {
-            t = terrain; sim = new WaterSim(t); phone = Application.isMobilePlatform; if (phone) { sim.limit = 800; fine = .16f; }          // a phone gets half the parcels, a coarser grid and one sheet less
+            t = terrain; sim = new WaterSim(t); phone = Phone.On; if (phone) { sim.limit = 800; fine = .16f; }          // a phone gets half the parcels, a coarser grid and one sheet less
             if (!look) look = Resources.Load<Shader>("Shaders/Flood"); mat = new Material(look) { name = "Flood", renderQueue = 2990 };
             texA = Make("FloodA"); texB = Make("FloodB"); mat.SetTexture(AId, texA); mat.SetTexture(BId, texB); mesh = new Mesh { name = "Flood", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 }; mesh.MarkDynamic();
             var r = gameObject.AddComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off; gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -118,7 +118,7 @@ namespace Wyrwa
 
         // The water is moved and poured into the grid on another core, while the rest of the picture is being made; the result is shown one picture later.
         // Only the job touches the parcels and the grid while it runs: everybody else calls Settle first. It only reads the ground, and an explosion in the middle of that costs at most one odd drop.
-        readonly System.Threading.ManualResetEventSlim done = new System.Threading.ManualResetEventSlim(true); static readonly System.Threading.WaitCallback Work = o => ((WaterField)o).Job(); System.Exception broken; float step, cellNow = .1f; Vector2 middle; bool ready;
+        readonly System.Threading.ManualResetEventSlim done = new System.Threading.ManualResetEventSlim(true); static readonly System.Threading.WaitCallback Work = o => ((WaterField)o).Job(); System.Exception broken; float step, cellNow = .1f; Vector2 middle; bool ready; float held;
         #if UNITY_WEBGL && !UNITY_EDITOR
         const bool Alone = true;          // a browser has only one core for us
         #else
@@ -141,13 +141,14 @@ namespace Wyrwa
                 ready = false; mesh.Clear(); shown = pos.Count > 0;
                 if (shown) { texA.SetPixels32(a); texA.Apply(false); texB.SetPixels32(b); texB.Apply(false); mat.SetFloat(FlowId, flow); mat.SetFloat(CellId, cellNow); mesh.SetVertices(pos); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0, false); mesh.bounds = new Bounds(new Vector3(56, 32, 0), new Vector3(400, 300, 60)); }
             }
-            else if (shown) { shown = false; mesh.Clear(); } main.Stop();
+            else if (shown && held <= 0) { shown = false; mesh.Clear(); } main.Stop();
         }
         /// <summary>The last thing in a frame, when the skills have said what they want. focus: middle of the picture.</summary>
         public void Tick(float dt, Vector2 focus)
         {
             Settle(); main.Start(); flow += dt; bool any = false; foreach (var w in waves) { if (!w.on) continue; w.age += dt; if (!w.seen) { Release(w); continue; } Lie(w); Trail(w, dt); any = true; }
-            if (any || sim.n > 0) { step = dt; middle = focus; ready = true; done.Reset(); if (Alone || !System.Threading.ThreadPool.UnsafeQueueUserWorkItem(Work, this)) Job(); } main.Stop(); cost = (float)main.Elapsed.TotalMilliseconds; if (!ready) work = 0;
+            if (phone && !any && sim.n > 0 && held <= 0 && dt > 0) held = dt;          // puddles and splashes move thirty times a second on a phone, driven waves sixty
+            else if (any || sim.n > 0) { step = dt + held; held = 0; middle = focus; ready = true; done.Reset(); if (Alone || !System.Threading.ThreadPool.UnsafeQueueUserWorkItem(Work, this)) Job(); } else held = 0; main.Stop(); cost = (float)main.Elapsed.TotalMilliseconds; if (!ready) work = 0;
         }
 
         /// <summary>Height of the ground close to a place just above it.</summary>

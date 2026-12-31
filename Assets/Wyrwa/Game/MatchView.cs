@@ -23,7 +23,7 @@ namespace Wyrwa
         {
             ground = new GameObject("Ground").AddComponent<TerrainView>(); ground.transform.SetParent(transform, false); ground.Init(s.terrain, s.map, look0 = MapLook.Of(s.map.arena));
             props = new GameObject("Props").transform; props.SetParent(transform, false); live = new GameObject("Live").transform; live.SetParent(transform, false); fx = new GameObject("Effects").AddComponent<Effects>(); fx.transform.SetParent(transform, false); fx.Init(s); foreach (var h in stages) h.Enter(this, s, fx);
-            LightInit(); Decorate(); UnderInit(); Castles(); Treasury(); Cover(); focus = new Vector2(Terrain.Width / 2, 36);
+            LightInit(); Decorate(); UnderInit(); Castles(); Treasury(); Cover(); Phone.Lighten(props); focus = new Vector2(Terrain.Width / 2, 36);
         }
         // ---------- per frame ----------
 

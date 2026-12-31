@@ -27,7 +27,7 @@ namespace Wyrwa
             WholeScreen(); Online.Address = Relay();
             Application.targetFrameRate = Application.isMobilePlatform ? 60 : 144; Application.runInBackground = true; UnityEngine.Screen.sleepTimeout = SleepTimeout.NeverSleep; Controls.Touch = Application.isMobilePlatform;
             playerName = PlayerPrefs.GetString("name", "Gracz"); AudioListener.volume = PlayerPrefs.GetFloat("volume", .7f); RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            new GameObject("Sound").AddComponent<Sfx>(); cam = MatchView.MakeCamera(); ui = new GameObject("Interface").AddComponent<Ui>(); ui.Init(this, cam); string invited = Invited(); if (invited != "") JoinCode(invited); else ToMenu(); gameObject.AddComponent<Sharpness>(); gameObject.AddComponent<SelfTest>().Begin(this, cam, ui);
+            new GameObject("Sound").AddComponent<Sfx>(); cam = MatchView.MakeCamera(); ui = new GameObject("Interface").AddComponent<Ui>(); ui.Init(this, cam); string invited = Invited(); if (invited != "") JoinCode(invited); else ToMenu(); Rehearsal.Begin(cam); gameObject.AddComponent<Sharpness>(); gameObject.AddComponent<SelfTest>().Begin(this, cam, ui);
         }
         public void CycleVolume() { float v = AudioListener.volume; v = v > .85f ? 0 : v > .55f ? 1 : v > .2f ? .7f : .35f; AudioListener.volume = v; PlayerPrefs.SetFloat("volume", v); }
 
